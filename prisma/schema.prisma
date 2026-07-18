@@ -1,0 +1,39 @@
+datasource db {
+    provider = "mysql"
+}
+
+generator client {
+    provider = "prisma-client"
+    output   = "../app/generated/prisma"
+}
+
+model User {
+    id        String   @id @default(cuid())
+    firstName String
+    lastName  String
+    phone     String   @unique
+    password  String
+    isActive  Boolean  @default(true)
+    isAdmin   Boolean  @default(false)
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    refreshTokens RefreshToken[]
+
+    @@map("user")
+}
+
+model RefreshToken {
+    id        String   @id @default(cuid())
+    token     String   @unique @db.VarChar(500)
+    expiresAt DateTime
+    isRevoked Boolean  @default(false)
+
+    userId String
+    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    @@map("refresh_token")
+}

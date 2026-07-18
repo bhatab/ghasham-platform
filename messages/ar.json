@@ -1,0 +1,9 @@
+{
+  "HomePage": {
+    "title": "مرحبا بالعالم!"
+  },
+    "Auth": {
+        "fieldsRequired": "جميع الحقول مطلوبة",
+        "invalidCredentials": "بيانات الدخول غير صحيحة"
+    }
+}
