@@ -4,6 +4,10 @@
   },
     "Auth": {
         "fieldsRequired": "جميع الحقول مطلوبة",
-        "invalidCredentials": "بيانات الدخول غير صحيحة"
+        "invalidCredentials": "بيانات الدخول غير صحيحة",
+        "serverError": "حدث خطأ غير متوقع. يرجى المحاولة لاحقًا.",
+        "invalidPhoneNumberOrUnSupportedCountry": "رقم الجوال غير صحيح أو الدولة غير مدعومة",
+        "phoneAlreadyRegistered": "رقم الجوال مسجل مسبقًا، يرجى تسجيل الدخول",
+        "noQualifiedOrder": "لم يتم التعرف على رقم جوالك. تأكد من صحة الرقم أو من إتمام عملية الشراء"
     }
 }

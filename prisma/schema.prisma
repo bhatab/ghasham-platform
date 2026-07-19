@@ -9,8 +9,8 @@ generator client {
 
 model User {
     id        String   @id @default(cuid())
-    firstName String
-    lastName  String
+    firstName String?
+    lastName  String?
     phone     String   @unique
     password  String
     isActive  Boolean  @default(true)
@@ -18,16 +18,32 @@ model User {
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
 
-    refreshTokens RefreshToken[]
+    refreshTokens    RefreshToken[]
+    activatedCourses ActivatedCourses[]
 
-    @@map("user")
+    @@map("users")
+}
+
+model PendingRegistration {
+    phone     String   @id
+    firstName String?
+    lastName  String?
+    step      Int      @default(1)
+    courseId  String
+    expiresAt DateTime
+    createdAt DateTime @default(now())
+
+    @@index([expiresAt])
+    @@map("pending_registrations")
 }
 
 model RefreshToken {
-    id        String   @id @default(cuid())
-    token     String   @unique @db.VarChar(500)
-    expiresAt DateTime
-    isRevoked Boolean  @default(false)
+    id         String   @id @default(cuid())
+    token      String   @unique @db.VarChar(500)
+    deviceName String?
+    deviceType String?
+    expiresAt  DateTime
+    isRevoked  Boolean  @default(false)
 
     userId String
     user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -35,5 +51,56 @@ model RefreshToken {
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
 
-    @@map("refresh_token")
+    @@index([userId])
+    @@map("refresh_tokens")
+}
+
+model ApiTokens {
+    id           String   @id @default(cuid())
+    service      String   @unique
+    accessToken  String   @db.Text
+    refreshToken String   @db.Text
+    expiresAt    DateTime
+    updatedAt    DateTime @updatedAt
+
+    @@map("api_tokens")
+}
+
+model AvailableCourses {
+    id               String             @id @default(cuid())
+    courseName       String
+    shortCode        String             @unique
+    startingDate     DateTime
+    endingDate       DateTime
+    isActive         Boolean            @default(true)
+    activatedCourses ActivatedCourses[]
+
+    @@index([isActive])
+    @@map("available_courses")
+}
+
+model ActivatedCourses {
+    id          String   @id @default(cuid())
+    userId      String
+    courseId    String
+    activatedAt DateTime @default(now())
+
+    user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+    course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+    @@unique([userId, courseId])
+    @@index([userId])
+    @@index([courseId])
+    @@map("activated_courses")
+}
+
+model AuditLog {
+    id        String   @id @default(cuid())
+    action    String
+    metadata  Json?
+    createdAt DateTime @default(now())
+
+    @@index([action])
+    @@index([createdAt])
+    @@map("audit_logs")
 }

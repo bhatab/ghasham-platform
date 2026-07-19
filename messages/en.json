@@ -1,5 +1,13 @@
 {
   "HomePage": {
     "title": "Hello world!"
-  }
+  },
+    "Auth": {
+        "fieldsRequired": "All fields are required",
+        "invalidCredentials": "Invalid credentials",
+        "serverError": "An unexpected error occurred. Please try again later.",
+        "invalidPhoneNumberOrUnSupportedCountry": "Invalid phone number or unsupported country",
+        "phoneAlreadyRegistered": "Phone number is already registered, please log in",
+        "noQualifiedOrder":  "Your phone number was not recognized. Please ensure the number is correct or that you have completed a purchase"
+    }
 }

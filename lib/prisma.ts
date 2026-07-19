@@ -1,20 +1,56 @@
 import { PrismaClient } from "@/app/generated/prisma/client";
-import { PrismaPlanetScale } from "@prisma/adapter-planetscale";
-import { fetch as undiciFetch } from "undici";
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 
-const globalForPrisma = global as unknown as { prisma: PrismaClient };
+const globalForPrisma = global as unknown as {
+  prisma: PrismaClient | undefined;
+};
 
-const adapter = new PrismaPlanetScale({
-  url: process.env.DATABASE_URL,
-  fetch: undiciFetch,
-});
+/**
+ * Creates and configures a new Prisma Client instance with the MariaDB adapter.
+ *
+ * @returns {PrismaClient} A configured Prisma Client instance.
+ */
+const createPrismaClient = (): PrismaClient => {
+  if (
+    !process.env.DATABASE_HOST ||
+    !process.env.DATABASE_USER ||
+    !process.env.DATABASE_NAME
+  ) {
+    console.warn("Database environment variables are missing!");
+  }
 
-export const prisma =
-  globalForPrisma.prisma ||
-  new PrismaClient({
-    adapter,
+  const adapter = new PrismaMariaDb({
+    host: process.env.DATABASE_HOST,
+    port: parseInt(process.env.DATABASE_PORT || "3306", 10),
+    user: process.env.DATABASE_USER,
+    password: process.env.DATABASE_PASSWORD,
+    database: process.env.DATABASE_NAME,
+    ssl:
+      process.env.ENVIRONMENT === "production"
+        ? { rejectUnauthorized: true }
+        : false,
+    connectionLimit: process.env.ENVIRONMENT === "production" ? 15 : 5,
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+  return new PrismaClient({
+    adapter,
+    log:
+      process.env.NODE_ENV === "development"
+        ? ["query", "error", "warn"]
+        : ["error"],
+  });
+};
+
+/**
+ * Prisma Client Singleton Instance.
+ *
+ * This pattern ensures that only one database connection pool is created
+ * during development hot-reloading (Fast Refresh), preventing connection limit exhaustion.
+ */
+const prisma = globalForPrisma.prisma ?? createPrismaClient();
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = prisma;
+}
 
 export default prisma;
