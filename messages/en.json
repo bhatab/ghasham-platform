@@ -1,13 +1,60 @@
 {
   "HomePage": {
-    "title": "Hello world!"
+    "eyebrow": "A clear visual learning system",
+    "title": "An educational identity where every subject has its own color",
+    "description": "A visual prototype showing how color, shape, and small interface moments come together across Ghasham.",
+    "primaryAction": "Explore subjects",
+    "secondaryAction": "View components",
+    "previewLabel": "Identity preview",
+    "identityTitle": "Ghasham palette",
+    "brandColor": "Primary",
+    "physics": "Physics",
+    "chemistry": "Chemistry",
+    "math": "Mathematics",
+    "biology": "Biology",
+    "sampleTitle": "Clear system, visible energy",
+    "sampleDescription": "Contrasting colors help students focus and navigate.",
+    "ready": "Ready to learn",
+    "paletteEyebrow": "Subject colors",
+    "paletteTitle": "Every subject has a presence",
+    "paletteDescription": "A flexible palette balancing trust, energy, and clarity across every screen.",
+    "subjectTag": "Learning path"
   },
-    "Auth": {
-        "fieldsRequired": "All fields are required",
-        "invalidCredentials": "Invalid credentials",
-        "serverError": "An unexpected error occurred. Please try again later.",
-        "invalidPhoneNumberOrUnSupportedCountry": "Invalid phone number or unsupported country",
-        "phoneAlreadyRegistered": "Phone number is already registered, please log in",
-        "noQualifiedOrder":  "Your phone number was not recognized. Please ensure the number is correct or that you have completed a purchase"
-    }
+  "Navbar": {
+    "logoAlt": "Ghasham educational platform logo",
+    "brandPrefix": "Mr.",
+    "brandName": "Ghasham",
+    "education": "Educational Platform",
+    "files": "Files",
+    "lessons": "Lessons",
+    "plans": "Plans",
+    "tests": "Tests",
+    "onlineTests": "Online tests",
+    "mockTests": "Mock tests",
+    "paperTests": "Paper tests",
+    "tools": "Tools",
+    "freeContent": "Free content",
+    "toggleTheme": "Toggle theme",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "welcome": "Welcome,",
+    "profile": "Profile",
+    "logout": "Log out",
+    "login": "Log in"
+  },
+  "Auth": {
+    "fieldsRequired": "All fields are required",
+    "invalidCredentials": "Invalid credentials",
+    "serverError": "An unexpected error occurred. Please try again later.",
+    "invalidPhoneNumberOrUnSupportedCountry": "Invalid phone number or unsupported country",
+    "phoneAlreadyRegistered": "Phone number is already registered, please log in",
+    "noQualifiedOrder": "Your phone number was not recognized. Please ensure the number is correct or that you have completed a purchase",
+    "noPendingRegistration": "No pending registration found, please start a new one",
+    "invalidStep": "An error occurred in the registration process, please start a new one",
+    "registrationExpired": "The registration period has expired, please start a new one",
+    "invalidOtp": "Invalid OTP",
+    "weakPassword": "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number",
+    "waitBeforeResend": "You cannot resend the OTP for 2 minutes",
+    "tooManyRequests": "You have exceeded the allowed number of requests. Please try again later"
+  }
 }

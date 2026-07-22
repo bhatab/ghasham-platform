@@ -11,24 +11,7 @@ export async function logEvent(
   action: string,
   metadata: Record<string, any> = {},
 ) {
-  try {
-    await prisma.auditLog.create({
-      data: {
-        action,
-        metadata: metadata,
-      },
-    });
-  } catch (error) {
-    console.error(
-      `[SYSTEM-LOG-ERROR]: Failed to save log to DB. Action: ${action}`,
-      error,
-    );
-
-    const fallbackLog = {
-      action,
-      ...metadata,
-      timestamp: new Date().toISOString(),
-    };
-    console.log(`[SYSTEM-LOG-FALLBACK]: ${JSON.stringify(fallbackLog)}`);
-  }
+  console.log(
+    `[SYSTEM-LOG]: action: ${action}, metadata: ${JSON.stringify(metadata)}`,
+  );
 }

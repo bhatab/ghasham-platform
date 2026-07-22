@@ -21,7 +21,7 @@ model User {
     refreshTokens    RefreshToken[]
     activatedCourses ActivatedCourses[]
 
-    @@map("users")
+    @@map("user")
 }
 
 model PendingRegistration {
@@ -69,21 +69,24 @@ model ApiTokens {
 model AvailableCourses {
     id               String             @id @default(cuid())
     courseName       String
-    shortCode        String             @unique
+    shortCode        String             @unique @db.VarChar(6) // Format: 2 letters + 4 digits, e.g. en2023 (first letter: e/a, second: e/n, then year)
     startingDate     DateTime
     endingDate       DateTime
     isActive         Boolean            @default(true)
     activatedCourses ActivatedCourses[]
+    knownAlloweds    KnownAllowed[]
 
     @@index([isActive])
     @@map("available_courses")
 }
 
 model ActivatedCourses {
-    id          String   @id @default(cuid())
-    userId      String
-    courseId    String
-    activatedAt DateTime @default(now())
+    id           String   @id @default(cuid())
+    userId       String
+    courseId     String
+    activatedAt  DateTime @default(now())
+    isActive     Boolean  @default(true)
+    migratedFrom String?
 
     user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
     course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -103,4 +106,32 @@ model AuditLog {
     @@index([action])
     @@index([createdAt])
     @@map("audit_logs")
+}
+
+model KnownAllowed {
+    id                 String            @id @default(cuid())
+    phone              String
+    firstName          String?
+    lastName           String?
+    courseShortCode    String
+    createdAt          DateTime          @default(now())
+    updatedAt          DateTime          @updatedAt
+    availableCourses   AvailableCourses? @relation(fields: [availableCoursesId], references: [id])
+    availableCoursesId String?
+
+    @@unique([phone])
+    @@index([phone])
+    @@map("known_allowed")
+}
+
+model BannedUsers {
+    id        String   @id @default(cuid())
+    phone     String   @unique()
+    type      String   @default("P") // T or P
+    reason    String?
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    @@index([phone])
+    @@map("banned_users")
 }

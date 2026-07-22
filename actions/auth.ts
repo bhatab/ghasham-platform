@@ -10,13 +10,43 @@ import { normalizePhoneE164, sendOtpToPhone, verifyOtp } from "@/lib/utils";
 import { checkStoreOrder } from "@/lib/salla";
 import { generateAccessToken, generateRefreshToken } from "@/lib/jwt";
 import { logEvent } from "@/lib/logger";
+import { authRateLimit, otpRateLimit, sallaRateLimit } from "@/lib/ratelimit";
+import { redisClient } from "@/lib/redis";
 
 /**
- * Validates password strength.
- * Ensures minimum 8 characters, at least one uppercase letter, one lowercase letter, and one number.
+ * Data structure for pending registrations.
+ */
+interface PendingRegistrationData {
+  firstName: string;
+  lastName: string;
+  courseId: string;
+  step: number;
+}
+
+/**
+ * Time-to-live (TTL) for pending registrations.
+ */
+const REGISTRATION_TTL = 30 * 60;
+
+/**
+ * Retrieves the client's IP address.
  *
- * @param password The raw password string.
- * @returns True if password meets criteria, otherwise false.
+ * @returns {Promise<string>} The client's IP address.
+ */
+async function getClientIp(): Promise<string> {
+  const headersList = await headers();
+  const xForwardedFor = headersList.get("x-forwarded-for");
+  if (xForwardedFor) {
+    return xForwardedFor.split(",")[0].trim();
+  }
+  return headersList.get("x-real-ip") || "127.0.0.1";
+}
+
+/**
+ * Checks if a password is strong enough.
+ *
+ * @param {string} password - The password to check.
+ * @returns {boolean} True if the password is strong, false otherwise.
  */
 const isPasswordStrong = (password: string): boolean => {
   const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
@@ -24,15 +54,29 @@ const isPasswordStrong = (password: string): boolean => {
 };
 
 /**
- * Authenticates a user and sets session cookies.
+ * Logs in a user.
  *
- * @param formData FormData containing 'phone' and 'password'.
- * @returns Result object with success status or error message.
+ * @param {FormData} formData - The form data containing the user's phone and password.
+ * @returns {Promise<{ success?: boolean; error?: string; status?: number }>} An object containing the login result.
  */
 export async function login(formData: FormData) {
   const t = await getTranslations("Auth");
 
-  const phone = formData.get("phone") as string;
+  const ip = await getClientIp();
+  const { success: rateLimitOk } = await authRateLimit.limit(`login_${ip}`);
+  if (!rateLimitOk) {
+    return { error: t("tooManyRequests"), status: 429 };
+  }
+
+  const phone = normalizePhoneE164(formData.get("phone") as string);
+
+  const { success: phoneLimitOk } = await authRateLimit.limit(
+    `login_phone_${phone}`,
+  );
+  if (!phoneLimitOk) {
+    return { error: t("tooManyRequests"), status: 429 };
+  }
+
   const password = formData.get("password") as string;
 
   if (!phone || !password) {
@@ -45,13 +89,11 @@ export async function login(formData: FormData) {
     });
 
     if (!user) {
-      await logEvent("LOGIN_FAILED", { phone, reason: "User not found" });
       return { error: t("invalidCredentials"), status: 401 };
     }
 
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
-      await logEvent("LOGIN_FAILED", { phone, reason: "Invalid password" });
       return { error: t("invalidCredentials"), status: 401 };
     }
 
@@ -99,8 +141,6 @@ export async function login(formData: FormData) {
       maxAge: 7 * 24 * 60 * 60,
     });
 
-    await logEvent("LOGIN_SUCCESS", { phone, userId: user.id });
-
     return { success: true };
   } catch (error: any) {
     await logEvent("LOGIN_ERROR", { phone, error: error.message });
@@ -112,10 +152,10 @@ export async function login(formData: FormData) {
 }
 
 /**
- * Initiates the registration process by checking the store order and sending an OTP.
+ * Initiates the registration process for a user.
  *
- * @param phoneRaw The raw phone number string.
- * @returns Result object with status and potential metadata (e.g., firstName).
+ * @param {string} phoneRaw - The phone number of the user.
+ * @returns {Promise<{ success?: boolean; error?: string; status?: number }>} An object containing the registration result.
  */
 export async function initiateRegistration(phoneRaw: string) {
   const t = await getTranslations("Auth");
@@ -134,51 +174,81 @@ export async function initiateRegistration(phoneRaw: string) {
   });
 
   if (existingUser) {
-    await logEvent("REGISTRATION_INIT_FAILED", {
-      phone,
-      reason: "Phone already registered",
-    });
     return { success: false, status: 409, error: t("phoneAlreadyRegistered") };
   }
 
-  const sallaData = await checkStoreOrder(phone);
+  let courseShortCodes: string[] = [];
+  let firstName = "";
+  let lastName = "";
 
-  if (!sallaData) {
-    await logEvent("REGISTRATION_INIT_FAILED", {
-      phone,
-      reason: "No qualified order",
-    });
+  const dataFromDB = await prisma.knownAllowed.findUnique({
+    where: { phone },
+  });
+
+  if (dataFromDB) {
+    firstName = dataFromDB.firstName || "";
+    lastName = dataFromDB.lastName || "";
+
+    if (dataFromDB.courseShortCode) {
+      courseShortCodes = dataFromDB.courseShortCode
+        .split(",")
+        .map((code) => code.trim())
+        .filter(Boolean);
+    }
+  }
+
+  let sallaData = null;
+  if (!dataFromDB) {
+    const { success: sallaLimitOk } = await sallaRateLimit.limit(
+      `salla_${phone}`,
+    );
+
+    if (sallaLimitOk) {
+      sallaData = await checkStoreOrder(phone);
+    }
+  }
+
+  if (!dataFromDB && !sallaData) {
     return { success: false, status: 422, error: t("noQualifiedOrder") };
+  }
+
+  const finalFirstName = firstName || sallaData?.first_name || "";
+  const finalLastName = lastName || sallaData?.last_name || "";
+
+  let joinedCourseIds = "";
+  if (courseShortCodes.length > 0) {
+    const matchedCourses = await prisma.availableCourses.findMany({
+      where: {
+        shortCode: { in: courseShortCodes },
+        isActive: true,
+      },
+      select: { id: true },
+    });
+
+    joinedCourseIds = matchedCourses.map((c) => c.id).join(",");
   }
 
   try {
     await sendOtpToPhone(phone, "registration");
 
-    await prisma.pendingRegistration.upsert({
-      where: { phone },
-      update: {
-        firstName: sallaData.first_name,
-        lastName: sallaData.last_name,
-        courseId: sallaData.course_id,
-        step: 1,
-        expiresAt: new Date(Date.now() + 30 * 60 * 1000), // 30 minutes
-      },
-      create: {
-        phone,
-        firstName: sallaData.first_name,
-        lastName: sallaData.last_name,
-        courseId: sallaData.course_id,
-        step: 1,
-        expiresAt: new Date(Date.now() + 30 * 60 * 1000), // 30 minutes
-      },
-    });
+    const registrationPayload: PendingRegistrationData = {
+      firstName: finalFirstName,
+      lastName: finalLastName,
+      courseId: joinedCourseIds,
+      step: 1,
+    };
 
-    await logEvent("REGISTRATION_INIT_SUCCESS", { phone });
+    await redisClient.set(
+      `pending_registration:${phone}`,
+      JSON.stringify(registrationPayload),
+      "EX",
+      REGISTRATION_TTL,
+    );
 
     return {
       success: true,
       status: 200,
-      firstName: sallaData.first_name,
+      firstName: finalFirstName,
     };
   } catch (error: any) {
     await logEvent("REGISTRATION_INIT_ERROR", { phone, error: error.message });
@@ -187,11 +257,54 @@ export async function initiateRegistration(phoneRaw: string) {
 }
 
 /**
- * Verifies the OTP and advances the registration step to allow password creation.
+ * Resends the OTP for a user's registration.
  *
- * @param phoneRaw The raw phone number string.
- * @param otp The OTP code provided by the user.
- * @returns Result object with success status.
+ * @param {string} phoneRaw - The phone number of the user.
+ * @returns {Promise<{ success?: boolean; error?: string; status?: number }>} An object containing the resend OTP result.
+ */
+export async function resendOtpForRegistration(phoneRaw: string) {
+  const t = await getTranslations("Auth");
+
+  const phone = normalizePhoneE164(phoneRaw);
+  if (!phone) {
+    return {
+      success: false,
+      status: 400,
+      error: t("invalidPhoneNumberOrUnSupportedCountry"),
+    };
+  }
+
+  const ip = await getClientIp();
+  const { success: rateLimitOk } = await otpRateLimit.limit(
+    `resend_otp_${ip}_${phone}`,
+  );
+  if (!rateLimitOk) {
+    return { success: false, status: 429, error: t("waitBeforeResend") };
+  }
+
+  const rawData = await redisClient.get(`pending_registration:${phone}`);
+  if (!rawData) {
+    return { success: false, status: 404, error: t("noPendingRegistration") };
+  }
+
+  try {
+    await sendOtpToPhone(phone, "registration");
+
+    await redisClient.expire(`pending_registration:${phone}`, REGISTRATION_TTL);
+
+    return { success: true, status: 200 };
+  } catch (error: any) {
+    await logEvent("RESEND_OTP_ERROR", { phone, error: error.message });
+    return { success: false, status: 500, error: t("serverError") };
+  }
+}
+
+/**
+ * Verifies the OTP for a user's registration.
+ *
+ * @param {string} phoneRaw - The phone number of the user.
+ * @param {string} otp - The One-Time Password (OTP) to verify.
+ * @returns {Promise<{ success?: boolean; error?: string; status?: number }>} An object containing the OTP verification result.
  */
 export async function verifyOtpForRegistration(phoneRaw: string, otp: string) {
   const t = await getTranslations("Auth");
@@ -205,43 +318,49 @@ export async function verifyOtpForRegistration(phoneRaw: string, otp: string) {
     };
   }
 
-  const pendingRegistration = await prisma.pendingRegistration.findUnique({
-    where: { phone },
-  });
-
-  if (!pendingRegistration) {
-    return { success: false, status: 404, error: t("noPendingRegistration") };
+  const ip = await getClientIp();
+  const { success: rateLimitOk } = await authRateLimit.limit(
+    `verify_otp_${ip}_${phone}`,
+  );
+  if (!rateLimitOk) {
+    return { success: false, status: 429, error: t("tooManyRequests") };
   }
 
-  if (pendingRegistration.step !== 1) {
-    return { success: false, status: 400, error: t("invalidStep") };
-  }
-
-  if (pendingRegistration.expiresAt < new Date()) {
+  const rawData = await redisClient.get(`pending_registration:${phone}`);
+  if (!rawData) {
     return { success: false, status: 410, error: t("registrationExpired") };
+  }
+
+  const pendingData: PendingRegistrationData = JSON.parse(rawData);
+
+  if (pendingData.step !== 1) {
+    return { success: false, status: 400, error: t("invalidStep") };
   }
 
   const isOtpValid = await verifyOtp(phone, otp);
   if (!isOtpValid) {
-    await logEvent("OTP_VERIFICATION_FAILED", { phone, reason: "Invalid OTP" });
     return { success: false, status: 401, error: t("invalidOtp") };
   }
 
-  await prisma.pendingRegistration.update({
-    where: { phone },
-    data: { step: 2 },
-  });
+  pendingData.step = 2;
+  const currentTtl = await redisClient.ttl(`pending_registration:${phone}`);
+  const ttlToSet = currentTtl > 0 ? currentTtl : REGISTRATION_TTL;
 
-  await logEvent("OTP_VERIFICATION_SUCCESS", { phone });
+  await redisClient.set(
+    `pending_registration:${phone}`,
+    JSON.stringify(pendingData),
+    "EX",
+    ttlToSet,
+  );
 
   return { success: true, status: 200 };
 }
 
 /**
- * Finalizes user creation, validates the password, and logs the user in.
+ * Completes the registration process for a user.
  *
- * @param userData Object containing phone and password.
- * @returns Result object with success status or error.
+ * @param {Object} userData - An object containing the user's phone number and password.
+ * @returns {Promise<{ success?: boolean; error?: string; status?: number }>} An object containing the registration completion result.
  */
 export async function completeRegistration(userData: {
   phone: string;
@@ -259,21 +378,24 @@ export async function completeRegistration(userData: {
   }
 
   if (!isPasswordStrong(userData.password)) {
-    await logEvent("REGISTRATION_COMPLETE_FAILED", {
-      phone,
-      reason: "Weak Password",
-    });
     return { success: false, status: 400, error: t("weakPassword") };
   }
 
-  const registrationData = await prisma.pendingRegistration.findUnique({
-    where: { phone },
-  });
-
-  if (!registrationData || registrationData.step !== 2) {
+  const rawData = await redisClient.get(`pending_registration:${phone}`);
+  if (!rawData) {
     await logEvent("REGISTRATION_COMPLETE_FAILED", {
       phone,
-      reason: "Invalid Flow or Missing Data",
+      reason: "No registration data found or expired",
+    });
+    return { success: false, status: 500, error: t("serverError") };
+  }
+
+  const registrationData: PendingRegistrationData = JSON.parse(rawData);
+
+  if (registrationData.step !== 2) {
+    await logEvent("REGISTRATION_COMPLETE_FAILED", {
+      phone,
+      reason: "Invalid Step Flow",
     });
     return { success: false, status: 500, error: t("serverError") };
   }
@@ -293,19 +415,27 @@ export async function completeRegistration(userData: {
         },
       });
 
-      await tx.activatedCourses.create({
-        data: {
-          userId: user.id,
-          courseId: registrationData.courseId,
-        },
-      });
+      const courseIds = registrationData.courseId
+        ? registrationData.courseId
+            .split(",")
+            .map((id) => id.trim())
+            .filter(Boolean)
+        : [];
 
-      await tx.pendingRegistration.delete({ where: { phone } });
+      if (courseIds.length > 0) {
+        await tx.activatedCourses.createMany({
+          data: courseIds.map((courseId) => ({
+            userId: user.id,
+            courseId: courseId,
+          })),
+          skipDuplicates: true,
+        });
+      }
 
       return user;
     });
 
-    await logEvent("REGISTRATION_SUCCESS", { phone, userId: newUser.id });
+    await redisClient.del(`pending_registration:${phone}`);
 
     const formData = new FormData();
     formData.append("phone", phone);
@@ -314,6 +444,6 @@ export async function completeRegistration(userData: {
     return await login(formData);
   } catch (error: any) {
     await logEvent("REGISTRATION_ERROR", { phone, error: error.message });
-    return { success: false, status: 500, error: "Server Error" };
+    return { success: false, status: 500, error: t("serverError") };
   }
 }

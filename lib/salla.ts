@@ -1,29 +1,37 @@
 import { decrypt } from "@/lib/crypto";
 import prisma from "@/lib/prisma";
 import { logEvent } from "@/lib/logger";
-
+import { redisClient } from "@/lib/redis";
 /**
  * Retrieves and decrypts the Salla API access token from the database.
  *
  * @returns {Promise<string | null>} The decrypted access token, or null if not found or decryption fails.
  */
+// في ملف lib/salla.ts
 async function getSallaAccessToken(): Promise<string | null> {
+  const CACHE_KEY = "salla:access_token";
+
   try {
+    // 1. فحص الكاش في Redis أولاً
+    const cachedToken = await redisClient.get(CACHE_KEY);
+    if (cachedToken) return cachedToken;
+
+    // 2. إذا لم يكن موجوداً، نجيبه من DB
     const tokenRecord = await prisma.apiTokens.findFirst({
       where: { service: "salla" },
     });
 
-    if (!tokenRecord) {
-      await logEvent("SALLA_TOKEN_MISSING", {
-        reason: "No token record found in database",
-      });
-      return null;
-    }
+    if (!tokenRecord) return null;
 
     const decrypted = decrypt(tokenRecord.accessToken);
+
+    // 3. حفظ التوكين في Redis لمدة ساعة (3600 ثانية)
+    if (decrypted) {
+      await redisClient.set(CACHE_KEY, decrypted, "EX", 3600);
+    }
+
     return decrypted;
   } catch (error: any) {
-    await logEvent("SALLA_TOKEN_DECRYPTION_ERROR", { error: error.message });
     return null;
   }
 }
@@ -36,6 +44,13 @@ async function getSallaAccessToken(): Promise<string | null> {
  * @returns {Promise<{first_name: string, last_name: string, course_id: string} | null>} Order details if a match is found, otherwise null.
  */
 export async function checkStoreOrder(phone: string) {
+  const CACHE_KEY = `salla:order_check:${phone}`;
+
+  const cachedResult = await redisClient.get(CACHE_KEY);
+  if (cachedResult) {
+    return JSON.parse(cachedResult);
+  }
+
   const token = await getSallaAccessToken();
   if (!token) return null;
 
@@ -101,11 +116,16 @@ export async function checkStoreOrder(phone: string) {
           orderDate >= course.startingDate &&
           orderDate <= course.endingDate
         ) {
-          await logEvent("SALLA_ORDER_MATCHED", {
-            phone,
-            courseId: course.id,
-            orderId: order.id,
-          });
+          await redisClient.set(
+            CACHE_KEY,
+            JSON.stringify({
+              first_name: order.customer?.first_name || "",
+              last_name: order.customer?.last_name || "",
+              course_id: course.id,
+            }),
+            "EX",
+            86400, // 1 day
+          );
 
           return {
             first_name: order.customer?.first_name || "",
