@@ -2,8 +2,10 @@
 
 import { login } from "@/actions/auth";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 export function LoginForm() {
+  const t = useTranslations("Login");
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (formData: FormData) => {
@@ -21,10 +23,10 @@ export function LoginForm() {
     <form action={handleSubmit} className="flex flex-col gap-4">
       {error && <p className="text-red-500">{error}</p>}
 
-      <input type="text" name="phone" placeholder="رقم الجوال" />
-      <input type="password" name="password" placeholder="كلمة المرور" />
+      <input type="text" name="phone" placeholder={t("phonePlaceholder")} />
+      <input type="password" name="password" placeholder={t("passwordPlaceholder")} />
 
-      <button type="submit">تسجيل الدخول</button>
+      <button type="submit">{t("submit")}</button>
     </form>
   );
 }

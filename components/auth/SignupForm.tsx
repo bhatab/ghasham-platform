@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   initiateRegistration,
   verifyOtpForRegistration,
@@ -7,6 +8,7 @@ import {
 } from "@/actions/auth";
 
 export default function SignupForm() {
+  const t = useTranslations("Signup");
   const [step, setStep] = useState(1);
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
@@ -35,7 +37,7 @@ export default function SignupForm() {
       phone,
       password,
     });
-    if (res.success) alert("تم التسجيل بنجاح!");
+    if (res.success) alert(t("success"));
     else alert(res.error);
   };
 
@@ -45,11 +47,11 @@ export default function SignupForm() {
         <form onSubmit={handleInitiate}>
           <input
             type="text"
-            placeholder="رقم الهاتف"
+            placeholder={t("phonePlaceholder")}
             onChange={(e) => setPhone(e.target.value)}
             required
           />
-          <button type="submit">إرسال الرمز</button>
+          <button type="submit">{t("sendCode")}</button>
         </form>
       )}
 
@@ -57,11 +59,11 @@ export default function SignupForm() {
         <form onSubmit={handleVerify}>
           <input
             type="text"
-            placeholder="رمز التحقق (OTP)"
+            placeholder={t("otpPlaceholder")}
             onChange={(e) => setOtp(e.target.value)}
             required
           />
-          <button type="submit">تحقق</button>
+          <button type="submit">{t("verifyCode")}</button>
         </form>
       )}
 
@@ -69,11 +71,11 @@ export default function SignupForm() {
         <form onSubmit={handleComplete}>
           <input
             type="password"
-            placeholder="كلمة المرور"
+            placeholder={t("passwordPlaceholder")}
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          <button type="submit">إتمام التسجيل</button>
+          <button type="submit">{t("completeRegistration")}</button>
         </form>
       )}
     </div>

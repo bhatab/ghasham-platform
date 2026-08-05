@@ -13,6 +13,7 @@ model User {
     lastName  String?
     phone     String   @unique
     password  String
+    avatar    String?
     isActive  Boolean  @default(true)
     isAdmin   Boolean  @default(false)
     createdAt DateTime @default(now())
@@ -24,19 +25,6 @@ model User {
     @@map("user")
 }
 
-model PendingRegistration {
-    phone     String   @id
-    firstName String?
-    lastName  String?
-    step      Int      @default(1)
-    courseId  String
-    expiresAt DateTime
-    createdAt DateTime @default(now())
-
-    @@index([expiresAt])
-    @@map("pending_registrations")
-}
-
 model RefreshToken {
     id         String   @id @default(cuid())
     token      String   @unique @db.VarChar(500)
@@ -44,6 +32,7 @@ model RefreshToken {
     deviceType String?
     expiresAt  DateTime
     isRevoked  Boolean  @default(false)
+    revokedBy  String?
 
     userId String
     user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -75,6 +64,7 @@ model AvailableCourses {
     isActive         Boolean            @default(true)
     activatedCourses ActivatedCourses[]
     knownAlloweds    KnownAllowed[]
+    books            Books[]
 
     @@index([isActive])
     @@map("available_courses")
@@ -134,4 +124,28 @@ model BannedUsers {
 
     @@index([phone])
     @@map("banned_users")
+}
+
+model Books {
+    id          String   @id @default(cuid())
+    title       String
+    filePath    String
+    subject     BookSubject @default(math)
+    isSecondary Boolean  @default(false)
+    courseId    String
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+    @@index([courseId])
+    @@index([subject])
+    @@map("books")
+}
+
+enum BookSubject {
+    math
+    physics
+    chemistry
+    biology
 }

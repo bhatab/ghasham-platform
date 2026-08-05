@@ -1,112 +1,84 @@
-import Header from "@/components/header";
 import { getTranslations } from "next-intl/server";
+import { getCurrentUser } from "@/lib/auth";
 import {
-  ArrowUpLeft,
-  Atom,
-  Beaker,
-  Calculator,
-  Check,
-  FlaskConical,
   Sparkles,
+  Send,
+  BookOpen,
+  Laptop,
+  FileCode,
+  FileText,
+  Brain,
+  CheckCircle2,
+  ArrowUpRight,
 } from "lucide-react";
 
 export default async function Home() {
-  const t = await getTranslations("HomePage");
+  const t = await getTranslations("Home");
+  const user = await getCurrentUser();
+  const TELEGRAM_URL = process.env.NEXT_PUBLIC_TELEGRAM_URL ?? "#";
 
   return (
-    <main className="min-h-screen bg-background">
-      <Header />
+    <main className="min-h-screen bg-background text-foreground antialiased selection:bg-brand/20 selection:text-brand">
+      {/* 1. قسم الترحيب الرئيسي (Hero Section) */}
+      <section className="relative isolate overflow-hidden border-b border-border/40 py-16 lg:py-24">
+        <div className="pointer-events-none absolute inset-0 -z-10 opacity-50 dark:opacity-20 bg-brand/15"></div>
 
-      <section className="relative isolate overflow-hidden border-b border-border/60">
-        <div className="pointer-events-none absolute inset-0 -z-10 opacity-70 dark:opacity-40">
-          <div className="absolute -end-20 -top-24 h-72 w-72 rounded-full border-[32px] border-brand/10" />
-          <div className="absolute -bottom-32 -start-16 h-80 w-80 rotate-12 rounded-[4rem] border-[28px] border-chemistry/10" />
-          <div className="absolute end-1/3 top-20 h-16 w-16 rotate-45 bg-math/10" />
-        </div>
-
-        <div className="container mx-auto grid min-h-[calc(100vh-80px)] max-w-7xl items-center gap-12 px-5 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
+        <div className="container mx-auto grid max-w-7xl items-center gap-12 px-5 lg:grid-cols-[1.1fr_0.9fr] lg:px-8">
           <div className="max-w-2xl text-start">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1.5 text-xs font-bold text-brand dark:bg-brand/20 dark:text-blue-200">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>{t("eyebrow")}</span>
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-4 py-1.5 text-xs font-bold text-brand dark:bg-brand/20 dark:text-blue-200">
+              <Sparkles className="h-4 w-4" />
+              <span>{t("heroWelcome", { name: user?.firstName || "بك" })}</span>
             </div>
-            <h1 className="max-w-xl text-4xl font-black leading-[1.15] tracking-tight text-foreground sm:text-6xl">
+
+            <h1 className="text-4xl font-black leading-[1.25] tracking-tight text-foreground sm:text-6xl">
               {t("title")}
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-8 text-muted-foreground sm:text-lg">
+
+            <p className="mt-6 text-base leading-8 text-muted-foreground sm:text-lg">
               {t("description")}
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <a href="#palette" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white shadow-lg shadow-brand/20 transition-transform hover:-translate-y-0.5 hover:bg-brand-hover">
-                <span>{t("primaryAction")}</span>
-                <ArrowUpLeft className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" />
-              </a>
-              <a href="#preview" className="rounded-xl border border-border bg-background/70 px-5 py-3 text-sm font-bold text-foreground transition-colors hover:bg-muted">
-                {t("secondaryAction")}
-              </a>
-            </div>
           </div>
 
-          <div id="preview" className="relative mx-auto w-full max-w-xl scroll-mt-28">
-            <div className="absolute -inset-5 rounded-[2.5rem] bg-brand/5 blur-2xl dark:bg-brand/10" />
-            <div className="relative overflow-hidden rounded-[2rem] border border-border/70 bg-card/90 p-5 shadow-2xl shadow-brand/10 backdrop-blur sm:p-7">
-              <div className="flex items-center justify-between border-b border-border/70 pb-5">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
-                    {t("previewLabel")}
-                  </p>
-                  <h2 className="mt-1 text-xl font-black text-foreground">
-                    {t("identityTitle")}
-                  </h2>
+          <div className="relative mx-auto w-full max-w-lg lg:max-w-none">
+            <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/90 p-6 shadow-xl backdrop-blur sm:p-8">
+              <div className="flex items-center justify-between rounded-2xl bg-[#229ED9]/10 p-4 border border-[#229ED9]/20">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#229ED9] text-white shadow-md shadow-[#229ED9]/30">
+                    <Send className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-foreground text-sm">
+                      {t("telegramChannel")}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {t("telegramDescription")}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex h-11 w-11 rotate-3 items-center justify-center rounded-2xl bg-brand text-white shadow-lg shadow-brand/25">
-                  <Atom className="h-6 w-6" />
-                </div>
+                <a
+                  href={TELEGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#229ED9] p-2 text-white transition-transform hover:scale-105 cursor-pointer"
+                  aria-label="Telegram"
+                >
+                  <span className="font-bold text-sm">{t("joinTelegram")}</span>
+                  <ArrowUpRight className="h-5 w-5" />
+                </a>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 py-6 sm:grid-cols-4">
-                <div className="h-24 rounded-2xl bg-brand p-3 text-white shadow-lg shadow-brand/20">
-                  <span className="text-xs font-bold">{t("brandColor")}</span>
-                  <span className="mt-8 block text-xs font-medium text-white/70">
-                    #2543B1
-                  </span>
+              <div className="mt-6 space-y-3.5">
+                <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3 text-xs font-semibold text-foreground border border-border/40">
+                  <CheckCircle2 className="h-4 w-4 text-chemistry shrink-0" />
+                  <span>{t("dailyCollections")}</span>
                 </div>
-                <div className="h-24 rounded-2xl bg-physics p-3 text-white">
-                  <span className="text-xs font-bold">{t("physics")}</span>
-                  <span className="mt-8 block text-xs font-medium text-white/70">
-                    #2563EB
-                  </span>
+                <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3 text-xs font-semibold text-foreground border border-border/40">
+                  <CheckCircle2 className="h-4 w-4 text-physics shrink-0" />
+                  <span>{t("studentDiscussions")}</span>
                 </div>
-                <div className="h-24 rounded-2xl bg-chemistry p-3 text-white">
-                  <span className="text-xs font-bold">{t("chemistry")}</span>
-                  <span className="mt-8 block text-xs font-medium text-white/70">
-                    #10B981
-                  </span>
-                </div>
-                <div className="h-24 rounded-2xl bg-math p-3 text-white">
-                  <span className="text-xs font-bold">{t("math")}</span>
-                  <span className="mt-8 block text-xs font-medium text-white/70">
-                    #F59E0B
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid gap-3 rounded-2xl bg-muted/60 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
-                <div>
-                  <p className="text-sm font-black text-foreground">
-                    {t("sampleTitle")}
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    {t("sampleDescription")}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-chemistry text-white">
-                    <Check className="h-4 w-4" />
-                  </span>
-                  <span className="rounded-lg bg-background px-3 py-2 text-xs font-bold text-foreground shadow-sm">
-                    {t("ready")}
-                  </span>
+                <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3 text-xs font-semibold text-foreground border border-border/40">
+                  <CheckCircle2 className="h-4 w-4 text-math shrink-0" />
+                  <span>{t("freeDownloads")}</span>
                 </div>
               </div>
             </div>
@@ -114,81 +86,121 @@ export default async function Home() {
         </div>
       </section>
 
-      <section id="palette" className="container mx-auto max-w-7xl scroll-mt-28 px-5 py-16 lg:px-8">
-        <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-sm font-bold text-brand">
-              {t("paletteEyebrow")}
-            </p>
-            <h2 className="mt-2 text-3xl font-black tracking-tight text-foreground">
-              {t("paletteTitle")}
-            </h2>
-          </div>
-          <p className="max-w-md text-sm leading-6 text-muted-foreground sm:text-end">
-            {t("paletteDescription")}
+      {/* 2. قسم الخدمات وما تقدمه المنصة */}
+      <section
+        id="services"
+        className="container mx-auto max-w-7xl px-5 py-20 lg:px-8"
+      >
+        <div className="mb-12 text-center">
+          <h2 className="text-3xl font-black text-foreground sm:text-4xl">
+            {t("servicesTitle")}
+          </h2>
+          <p className="mt-3 text-sm text-muted-foreground sm:text-base max-w-lg mx-auto">
+            {t("servicesDescription")}
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              key: "physics",
-              color: "bg-physics",
-              icon: Atom,
-              light: "bg-physics-light",
-              text: "text-physics-strong",
-            },
-            {
-              key: "chemistry",
-              color: "bg-chemistry",
-              icon: Beaker,
-              light: "bg-chemistry-light",
-              text: "text-chemistry-strong",
-            },
-            {
-              key: "math",
-              color: "bg-math",
-              icon: Calculator,
-              light: "bg-math-light",
-              text: "text-math-strong",
-            },
-            {
-              key: "biology",
-              color: "bg-biology",
-              icon: FlaskConical,
-              light: "bg-biology-light",
-              text: "text-biology-strong",
-            },
-          ].map(({ key, color, icon: Icon, light, text }) => (
-            <div
-              key={key}
-              className="group overflow-hidden rounded-2xl border border-border/70 bg-card transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-black/5 dark:hover:shadow-black/20"
-            >
-              <div
-                className={`flex h-28 items-center justify-between ${color} p-5 text-white`}
-              >
-                <Icon className="h-10 w-10 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110" />
-                <span className="text-4xl font-black opacity-20">
-                  0
-                  {key === "physics"
-                    ? 1
-                    : key === "chemistry"
-                      ? 2
-                      : key === "math"
-                        ? 3
-                        : 4}
-                </span>
-              </div>
-              <div className="p-5">
-                <h3 className="text-lg font-black text-foreground">{t(key)}</h3>
-                <div
-                  className={`mt-4 inline-flex rounded-lg px-2.5 py-1 text-xs font-bold ${light} ${text}`}
-                >
-                  {t("subjectTag")}
-                </div>
-              </div>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-brand/40">
+            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand">
+              <Laptop className="h-6 w-6" />
             </div>
-          ))}
+            <h3 className="text-lg font-bold text-foreground">
+              {t("onlineTestsTitle")}
+            </h3>
+            <p className="mt-2 text-xs leading-6 text-muted-foreground">
+              {t("onlineTestsDescription")}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-physics/40">
+            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-physics/10 text-physics">
+              <FileCode className="h-6 w-6" />
+            </div>
+            <h3 className="text-lg font-bold text-foreground">
+              {t("mockCollectionsTitle")}
+            </h3>
+            <p className="mt-2 text-xs leading-6 text-muted-foreground">
+              {t("mockCollectionsDescription")}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-chemistry/40">
+            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-chemistry/10 text-chemistry">
+              <FileText className="h-6 w-6" />
+            </div>
+            <h3 className="text-lg font-bold text-foreground">
+              {t("paperFilesTitle")}
+            </h3>
+            <p className="mt-2 text-xs leading-6 text-muted-foreground">
+              {t("paperFilesDescription")}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-math/40">
+            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-math/10 text-math">
+              <Brain className="h-6 w-6" />
+            </div>
+            <h3 className="text-lg font-bold text-foreground">
+              {t("explanationsTitle")}
+            </h3>
+            <p className="mt-2 text-xs leading-6 text-muted-foreground">
+              {t("explanationsDescription")}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-biology/40">
+            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-biology/10 text-biology">
+              <BookOpen className="h-6 w-6" />
+            </div>
+            <h3 className="text-lg font-bold text-foreground">
+              {t("freeContentTitle")}
+            </h3>
+            <p className="mt-2 text-xs leading-6 text-muted-foreground">
+              {t("freeContentDescription")}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-[#229ED9]/40">
+            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#229ED9]/10 text-[#229ED9]">
+              <Send className="h-6 w-6" />
+            </div>
+            <h3 className="text-lg font-bold text-foreground">
+              {t("telegramCommunityTitle")}
+            </h3>
+            <p className="mt-2 text-xs leading-6 text-muted-foreground">
+              {t("telegramCommunityDescription")}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. بنر التلجرام العريض البارز (Call to Action) */}
+      <section className="container mx-auto max-w-7xl px-5 py-8 lg:px-8">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#229ED9] via-[#1d8cb0] to-brand p-8 text-white shadow-xl lg:p-12">
+          <div className="relative z-10 flex flex-col items-center justify-between gap-6 text-center lg:flex-row lg:text-start">
+            <div className="max-w-2xl">
+              <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur">
+                <Send className="h-3.5 w-3.5" />
+                <span>{t("joinToday")}</span>
+              </div>
+              <h2 className="text-2xl font-black sm:text-3xl">
+                {t("updatesTitle")}
+              </h2>
+              <p className="mt-2 text-xs text-white/85 sm:text-sm">
+                {t("updatesDescription")}
+              </p>
+            </div>
+            <a
+              href={TELEGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-2.5 rounded-xl bg-white px-7 py-3.5 text-sm font-bold text-[#229ED9] shadow-md transition-transform hover:scale-105"
+            >
+              <Send className="h-4 w-4" />
+              <span>{t("joinTelegramChannel")}</span>
+            </a>
+          </div>
         </div>
       </section>
     </main>

@@ -2,13 +2,18 @@
 
 import bcrypt from "bcrypt";
 import { cookies, headers } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { userAgent } from "next/server";
 
 import prisma from "@/lib/prisma";
 import { normalizePhoneE164, sendOtpToPhone, verifyOtp } from "@/lib/utils";
 import { checkStoreOrder } from "@/lib/salla";
-import { generateAccessToken, generateRefreshToken } from "@/lib/jwt";
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  verifyToken,
+} from "@/lib/jwt";
 import { logEvent } from "@/lib/logger";
 import { authRateLimit, otpRateLimit, sallaRateLimit } from "@/lib/ratelimit";
 import { redisClient } from "@/lib/redis";
@@ -102,7 +107,14 @@ export async function login(formData: FormData) {
       return { error: t("serverError"), status: 401 };
     }
 
-    const tokenPayload = { userId: user.id, isAdmin: user.isAdmin };
+    const tokenPayload = {
+      userId: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone,
+      avatar: user.avatar,
+      isAdmin: user.isAdmin,
+    };
     const accessToken = await generateAccessToken(tokenPayload);
     const refreshToken = await generateRefreshToken({ userId: user.id });
 
@@ -111,6 +123,23 @@ export async function login(formData: FormData) {
 
     const headersList = await headers();
     const ua = userAgent({ headers: headersList });
+
+    const activeDevices = await prisma.refreshToken.findMany({
+      where: {
+        userId: user.id,
+        isRevoked: false,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+
+    if (activeDevices.length >= 3) {
+      await prisma.refreshToken.update({
+        where: { id: activeDevices[0].id },
+        data: { isRevoked: true, revokedBy: "System" },
+      });
+    }
 
     await prisma.refreshToken.create({
       data: {
@@ -149,6 +178,187 @@ export async function login(formData: FormData) {
       status: 500,
     };
   }
+}
+
+export async function logout() {
+  const cookieStore = await cookies();
+  const refreshToken = cookieStore.get("refresh_token")?.value;
+
+  if (refreshToken) {
+    await prisma.refreshToken.updateMany({
+      where: { token: refreshToken },
+      data: { isRevoked: true, revokedBy: "User" },
+    });
+  }
+
+  cookieStore.delete("access_token");
+  cookieStore.delete("refresh_token");
+
+  return { success: true };
+}
+
+/**
+ * Refreshes the short-lived access token from the active refresh-token session.
+ * This Server Action reads the HttpOnly cookie directly; it never accepts a
+ * refresh token from the client.
+ */
+export async function refreshSession() {
+  const refreshToken = (await cookies()).get("refresh_token")?.value;
+
+  if (!refreshToken) return { refreshed: false };
+
+  const session = await prisma.refreshToken.findUnique({
+    where: { token: refreshToken },
+    select: {
+      userId: true,
+      isRevoked: true,
+      expiresAt: true,
+      user: {
+        select: {
+          isActive: true,
+          firstName: true,
+          lastName: true,
+          phone: true,
+          avatar: true,
+          isAdmin: true,
+        },
+      },
+    },
+  });
+
+  if (
+    !session ||
+    session.isRevoked ||
+    session.expiresAt <= new Date() ||
+    !session.user.isActive
+  ) {
+    return { refreshed: false };
+  }
+
+  const accessToken = await generateAccessToken({
+    userId: session.userId,
+    firstName: session.user.firstName,
+    lastName: session.user.lastName,
+    phone: session.user.phone,
+    avatar: session.user.avatar,
+    isAdmin: session.user.isAdmin,
+  });
+
+  (await cookies()).set("access_token", accessToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: 15 * 60,
+  });
+
+  return { refreshed: true };
+}
+
+async function getAuthenticatedUserId() {
+  const token = (await cookies()).get("access_token")?.value;
+  const payload = token ? await verifyToken(token) : null;
+  return payload?.userId || null;
+}
+
+export async function disableDevice(deviceId: string) {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return { error: "UNAUTHORIZED", status: 401 };
+
+  const result = await prisma.refreshToken.updateMany({
+    where: { id: deviceId, userId, isRevoked: false },
+    data: { isRevoked: true, revokedBy: "User" },
+  });
+
+  revalidatePath("/devices");
+  return { success: result.count > 0 };
+}
+
+export async function deleteDisabledDevice(deviceId: string) {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return { error: "UNAUTHORIZED", status: 401 };
+
+  await prisma.refreshToken.deleteMany({
+    where: { id: deviceId, userId, isRevoked: true },
+  });
+
+  revalidatePath("/devices");
+  return { success: true };
+}
+
+export async function updateProfile(formData: FormData) {
+  const t = await getTranslations("Auth");
+  const token = (await cookies()).get("access_token")?.value;
+  const payload = token ? await verifyToken(token) : null;
+
+  if (!payload?.userId) {
+    return { error: t("sessionExpired"), status: 401 };
+  }
+
+  const firstName = String(formData.get("firstName") || "").trim();
+  const lastName = String(formData.get("lastName") || "").trim();
+  const currentPassword = String(formData.get("currentPassword") || "");
+  const newPassword = String(formData.get("newPassword") || "");
+  const confirmPassword = String(formData.get("confirmPassword") || "");
+
+  if (!firstName && !lastName && !newPassword) {
+    return { error: t("noProfileChanges"), status: 400 };
+  }
+
+  if (newPassword) {
+    if (!currentPassword || newPassword !== confirmPassword) {
+      return { error: t("passwordsDoNotMatch"), status: 400 };
+    }
+    if (!isPasswordStrong(newPassword)) {
+      return { error: t("weakPassword"), status: 400 };
+    }
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: payload.userId } });
+  if (!user || !user.isActive) {
+    return { error: t("sessionExpired"), status: 401 };
+  }
+
+  if (newPassword && !(await bcrypt.compare(currentPassword, user.password))) {
+    return { error: t("currentPasswordIncorrect"), status: 400 };
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      ...(firstName ? { firstName } : {}),
+      ...(lastName ? { lastName } : {}),
+      ...(newPassword ? { password: await bcrypt.hash(newPassword, 10) } : {}),
+    },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      avatar: true,
+      isAdmin: true,
+    },
+  });
+
+  const accessToken = await generateAccessToken({
+    userId: updatedUser.id,
+    firstName: updatedUser.firstName,
+    lastName: updatedUser.lastName,
+    phone: updatedUser.phone,
+    avatar: updatedUser.avatar,
+    isAdmin: updatedUser.isAdmin,
+  });
+  (await cookies()).set("access_token", accessToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: 15 * 60,
+  });
+
+  revalidatePath("/");
+  revalidatePath("/profile");
+  return { success: true };
 }
 
 /**

@@ -1,24 +1,29 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTheme } from "next-themes";
 import { useLocale, useTranslations } from "next-intl";
+import { logout } from "@/actions/auth";
+import type { CurrentUser } from "@/lib/auth";
 import {
   ChevronDown,
   Laptop,
   FileText,
   FileCode,
+  BookCopy,
   Sun,
   Moon,
-  Languages,
+  Monitor,
+  MonitorSmartphone,
   LogOut,
   User as UserIcon,
   Menu,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import {
   DropdownMenu,
@@ -26,59 +31,72 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/ui/DropdownMenu";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/Avatar";
 
-export default function Header() {
-  const { resolvedTheme, setTheme } = useTheme();
+export default function Header({ user }: { user: CurrentUser | null }) {
+  const { theme, setTheme } = useTheme();
   const locale = useLocale();
-  const t = useTranslations("Navbar");
+  const t = useTranslations("Header");
   const router = useRouter();
+  const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileTestsOpen, setMobileTestsOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
-  const [isLoggedIn, setIsLoggedIn] = useState(true);
-  const [user] = useState({
-    name: "براء ابوحطب",
-    avatar:
-      "https://api.dicebear.com/10.x/glyphs/svg?shapeVariant=variant26&seed=k58fc5an",
-  });
+  const isLoggedIn = Boolean(user);
+  const displayName = [user?.firstName, user?.lastName]
+    .filter(Boolean)
+    .join(" ");
+  const initials =
+    [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join("") || "؟";
 
-  const toggleLanguage = () => {
-    const nextLocale = locale === "ar" ? "en" : "ar";
+  const selectLanguage = (nextLocale: "ar" | "en") => {
     document.cookie = `locale=${nextLocale}; path=/; max-age=31536000`;
-    startTransition(() => router.refresh());
+    setAccountMenuOpen(false);
+    startTransition(() => {
+      router.refresh();
+    });
   };
 
-  const toggleTheme = () => {
-    setTheme(resolvedTheme === "dark" ? "light" : "dark");
+  const selectTheme = (nextTheme: "light" | "dark" | "system") => {
+    document.cookie = `theme=${nextTheme}; path=/; max-age=31536000`;
+    setTheme(nextTheme);
+    setAccountMenuOpen(false);
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    setAccountMenuOpen(false);
+    router.refresh();
   };
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-md transition-colors">
       <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-8">
         <div className="flex items-center">
-          <a href="#" aria-label={t("brandName")}>
+          <Link href="/" aria-label={t("brandName")}>
             <Image
               src="https://ghasham1.cc/assets/logo-Chx_waP3.avif"
               alt={t("logoAlt")}
               width={100}
               height={44}
-              className="object-cover rounded-lg"
+              className="rounded-lg object-cover"
+              priority
             />
-          </a>
+          </Link>
         </div>
 
         {/* 2. القائمة الرئيسية (Desktop Navigation) */}
         <nav className="hidden lg:flex items-center gap-1 font-semibold text-sm">
-          <a
-            href="#"
-            className="px-3 py-2 rounded-lg hover:bg-muted transition-colors"
+          <Link
+            href="/books"
+            className="rounded-lg px-3 py-2 transition-colors hover:bg-muted"
           >
-            {t("files")}
-          </a>
+            {t("books")}
+          </Link>
 
           <a
             href="#"
@@ -105,17 +123,17 @@ export default function Header() {
               align="start"
               className="w-56 space-y-1 p-2"
             >
-              <DropdownMenuItem className="flex items-center gap-3 p-2.5 rounded-lg cursor-pointer hover:bg-physics-light hover:text-physics-strong font-medium transition-colors">
+              <DropdownMenuItem className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-physics-light hover:text-physics-strong font-medium transition-colors">
                 <Laptop className="h-4 w-4 text-physics" />
                 <span>{t("onlineTests")}</span>
               </DropdownMenuItem>
 
-              <DropdownMenuItem className="flex items-center gap-3 p-2.5 rounded-lg cursor-pointer hover:bg-chemistry-light hover:text-chemistry-strong font-medium transition-colors">
+              <DropdownMenuItem className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-chemistry-light hover:text-chemistry-strong font-medium transition-colors">
                 <FileCode className="h-4 w-4 text-chemistry" />
                 <span>{t("mockTests")}</span>
               </DropdownMenuItem>
 
-              <DropdownMenuItem className="flex items-center gap-3 p-2.5 rounded-lg cursor-pointer hover:bg-math-light hover:text-math-strong font-medium transition-colors">
+              <DropdownMenuItem className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-math-light hover:text-math-strong font-medium transition-colors">
                 <FileText className="h-4 w-4 text-math" />
                 <span>{t("paperTests")}</span>
               </DropdownMenuItem>
@@ -151,21 +169,27 @@ export default function Header() {
               <Menu className="h-5 w-5" />
             )}
           </button>
-          {isLoggedIn ? (
-            <DropdownMenu>
+          {isLoggedIn && user ? (
+            <DropdownMenu
+              open={accountMenuOpen}
+              onOpenChange={setAccountMenuOpen}
+            >
               <DropdownMenuTrigger className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-muted transition-colors outline-none">
                 <Avatar className="h-9 w-9 border border-brand/30">
-                  <AvatarImage src={user.avatar} alt={user.name} />
+                  <AvatarImage
+                    src={user.avatar ?? "/avatar.svg"}
+                    alt={displayName}
+                  />
                   <AvatarFallback className="bg-brand text-white font-bold">
-                    غ
+                    {initials}
                   </AvatarFallback>
                 </Avatar>
                 <div className="hidden sm:flex flex-col text-right">
-                  <span className="text-xs text-muted-foreground font-medium">
+                  <span className="text-xs text-muted-foreground font-medium text-start">
                     {t("welcome")}
                   </span>
                   <span className="text-xs font-bold text-foreground">
-                    {user.name}
+                    {displayName || user.phone}
                   </span>
                 </div>
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -175,34 +199,105 @@ export default function Header() {
                 align="end"
                 className="w-60 p-2"
               >
-                <DropdownMenuItem className="flex items-center gap-2 p-2 rounded-lg cursor-pointer">
+                <DropdownMenuItem
+                  onSelect={() => router.push("/profile")}
+                  className={`flex items-center gap-2 p-2 rounded-lg ${pathname === "/profile" ? "bg-accent text-accent-foreground" : ""}`}
+                >
                   <UserIcon className="h-4 w-4 text-muted-foreground" />
                   <span>{t("profile")}</span>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onSelect={toggleTheme}
-                  className="flex items-center gap-2 p-2 rounded-lg cursor-pointer"
+                  onSelect={() => router.push("/my-content")}
+                  className={`flex items-center gap-2 p-2 rounded-lg ${pathname === "/my-content" ? "bg-accent text-accent-foreground" : ""}`}
                 >
-                  {resolvedTheme === "dark" ? (
-                    <Sun className="h-4 w-4 text-amber-400" />
-                  ) : (
-                    <Moon className="h-4 w-4 text-slate-700" />
-                  )}
-                  <span>{t("toggleTheme")}</span>
+                  <BookCopy className="h-4 w-4 text-muted-foreground" />
+                  <span>{t("learningContent")}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onSelect={toggleLanguage}
+                  onSelect={() => router.push("/devices")}
+                  className={`flex items-center gap-2 p-2 rounded-lg ${pathname === "/devices" ? "bg-accent text-accent-foreground" : ""}`}
+                >
+                  <MonitorSmartphone className="h-4 w-4 text-muted-foreground" />
+                  <span>{t("manageDevices")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <div className="px-2 py-1.5">
+                  <span className="mb-2 block text-xs font-semibold text-muted-foreground">
+                    {t("appearance")}
+                  </span>
+                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/10 border border-border/40 p-1">
+                    <button
+                      type="button"
+                      onClick={() => selectTheme("light")}
+                      aria-label={t("lightTheme")}
+                      aria-pressed={theme === "light"}
+                      className="flex min-w-0 flex-col items-center gap-1 rounded-lg px-2 py-2 text-foreground transition-colors hover:bg-muted/20 hover:text-foreground aria-pressed:bg-muted/30 aria-pressed:text-foreground aria-pressed:shadow-sm cursor-pointer"
+                    >
+                      <Sun className="h-4 w-4 text-amber-500" />
+                      <span className="text-[11px] font-medium">
+                        {t("lightTheme")}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectTheme("dark")}
+                      aria-label={t("darkTheme")}
+                      aria-pressed={theme === "dark"}
+                      className="flex min-w-0 flex-col items-center gap-1 rounded-lg px-2 py-2 text-foreground transition-colors hover:bg-muted/20 hover:text-foreground aria-pressed:bg-muted/30 aria-pressed:text-foreground aria-pressed:shadow-sm cursor-pointer"
+                    >
+                      <Moon className="h-4 w-4 text-slate-500" />
+                      <span className="text-[11px] font-medium">
+                        {t("darkTheme")}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectTheme("system")}
+                      aria-label={t("systemTheme")}
+                      aria-pressed={theme === "system"}
+                      className="flex min-w-0 flex-col items-center gap-1 rounded-lg px-2 py-2 text-foreground transition-colors hover:bg-muted/20 hover:text-foreground aria-pressed:bg-muted/30 aria-pressed:text-foreground aria-pressed:shadow-sm cursor-pointer"
+                    >
+                      <Monitor className="h-4 w-4 text-brand" />
+                      <span className="text-[11px] font-medium">
+                        {t("systemTheme")}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                <div className="px-2 py-1.5">
+                  <span className="mb-2 block text-xs font-semibold text-muted-foreground">
+                    {t("language")}
+                  </span>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/10 border border-border/40 p-1">
+                    <button
+                      type="button"
+                      onClick={() => selectLanguage("ar")}
+                      disabled={isPending}
+                      aria-label={t("arabicLanguage")}
+                      title={t("arabicLanguage")}
+                      aria-pressed={locale === "ar"}
+                      className="flex min-w-0 items-center justify-center rounded-lg px-2 py-2 text-foreground transition-colors hover:bg-muted/20 hover:text-foreground aria-pressed:bg-muted/30 aria-pressed:text-foreground aria-pressed:shadow-sm disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                    >
+                      العربية
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectLanguage("en")}
+                      disabled={isPending}
+                      aria-label={t("englishLanguage")}
+                      title={t("englishLanguage")}
+                      aria-pressed={locale === "en"}
+                      className="flex min-w-0 items-center justify-center rounded-lg px-2 py-2 text-foreground transition-colors hover:bg-muted/20 hover:text-foreground aria-pressed:bg-muted/30 aria-pressed:text-foreground aria-pressed:shadow-sm disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                    >
+                      English
+                    </button>
+                  </div>
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={handleLogout}
                   disabled={isPending}
-                  className="flex items-center gap-2 p-2 rounded-lg cursor-pointer"
-                >
-                  <Languages className="h-4 w-4 text-brand" />
-                  <span>{locale === "ar" ? "English" : "العربية"}</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => setIsLoggedIn(false)}
-                  className="flex items-center gap-2 p-2 rounded-lg cursor-pointer text-destructive focus:bg-destructive/10"
+                  className="flex items-center gap-2 p-2 rounded-lg text-destructive focus:bg-destructive/10"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>{t("logout")}</span>
@@ -213,7 +308,7 @@ export default function Header() {
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              onClick={() => setIsLoggedIn(true)}
+              onClick={() => router.push("/login")}
               className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-bold shadow-md shadow-brand/20 transition-colors"
             >
               {t("login")}

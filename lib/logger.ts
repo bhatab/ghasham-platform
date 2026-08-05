@@ -14,4 +14,13 @@ export async function logEvent(
   console.log(
     `[SYSTEM-LOG]: action: ${action}, metadata: ${JSON.stringify(metadata)}`,
   );
+
+  try {
+    await prisma.auditLog.create({
+      data: { action, metadata },
+    });
+  } catch (error) {
+    // Audit logging must not prevent authentication or protected-file delivery.
+    console.error("[SYSTEM-LOG]: unable to persist audit event", error);
+  }
 }

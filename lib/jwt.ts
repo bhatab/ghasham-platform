@@ -15,6 +15,10 @@ const SECRET = new TextEncoder().encode(
  */
 export interface TokenPayload {
   userId: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string;
+  avatar: string | null;
   isAdmin: boolean;
 }
 
