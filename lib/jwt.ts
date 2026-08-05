@@ -20,6 +20,7 @@ export interface TokenPayload {
   phone: string;
   avatar: string | null;
   isAdmin: boolean;
+  permissions: string;
 }
 
 /**

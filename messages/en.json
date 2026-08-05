@@ -167,5 +167,17 @@
     "subscriptionDescription": "Unlock the rest of the files, lessons, and full services through your subscription to Ghasham Educational Platform.",
     "alreadySubscribed": "If you are already subscribed,",
     "loginFromHere": "log in from here"
+  },
+  "AdminHeader": {
+    "brandName": "Ghasham Educational Platform",
+    "logoAlt": "Ghasham Educational Platform logo",
+    "adminPanel": "Admin Panel",
+    "backToHome": "Back to the platform",
+    "welcome": "Welcome,",
+    "appearance": "Appearance",
+    "language": "Language",
+    "lightTheme": "Light",
+    "darkTheme": "Dark",
+    "systemTheme": "Auto"
   }
 }

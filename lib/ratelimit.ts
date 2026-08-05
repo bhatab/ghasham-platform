@@ -3,7 +3,7 @@ import { Ratelimit } from "@upstash/ratelimit";
 
 export const authRateLimit = new Ratelimit({
   redis: redisAdapter as any,
-  limiter: Ratelimit.slidingWindow(10, "5 m"),
+  limiter: Ratelimit.slidingWindow(100, "5 m"),
   analytics: false,
   prefix: "ratelimit:auth",
 });

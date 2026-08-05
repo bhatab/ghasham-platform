@@ -19,6 +19,7 @@ import {
   Monitor,
   MonitorSmartphone,
   LogOut,
+  ShieldCheck,
   User as UserIcon,
   Menu,
   X,
@@ -112,17 +113,12 @@ export default function Header({ user }: { user: CurrentUser | null }) {
             {t("plans")}
           </a>
 
-          {/* قائمة الاختبارات المنسدلة */}
-          <DropdownMenu>
+          <DropdownMenu dir={locale === "ar" ? "rtl" : "ltr"}>
             <DropdownMenuTrigger className="flex items-center gap-1 px-3 py-2 rounded-lg hover:bg-muted transition-colors outline-none">
               <span>{t("tests")}</span>
               <ChevronDown className="h-4 w-4 opacity-70" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-              dir={locale === "ar" ? "rtl" : "ltr"}
-              align="start"
-              className="w-56 space-y-1 p-2"
-            >
+            <DropdownMenuContent align="start" className="w-56 space-y-1 p-2">
               <DropdownMenuItem className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-physics-light hover:text-physics-strong font-medium transition-colors">
                 <Laptop className="h-4 w-4 text-physics" />
                 <span>{t("onlineTests")}</span>
@@ -220,6 +216,15 @@ export default function Header({ user }: { user: CurrentUser | null }) {
                   <MonitorSmartphone className="h-4 w-4 text-muted-foreground" />
                   <span>{t("manageDevices")}</span>
                 </DropdownMenuItem>
+                {(user.isAdmin || user.permissions !== "0") && (
+                  <DropdownMenuItem
+                    onSelect={() => router.push("/admin")}
+                    className={`flex items-center gap-2 p-2 rounded-lg ${pathname.startsWith("/admin") ? "bg-accent text-accent-foreground" : ""}`}
+                  >
+                    <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+                    <span>{t("adminPanel")}</span>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <div className="px-2 py-1.5">
                   <span className="mb-2 block text-xs font-semibold text-muted-foreground">

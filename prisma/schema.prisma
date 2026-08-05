@@ -8,16 +8,17 @@ generator client {
 }
 
 model User {
-    id        String   @id @default(cuid())
-    firstName String?
-    lastName  String?
-    phone     String   @unique
-    password  String
-    avatar    String?
-    isActive  Boolean  @default(true)
-    isAdmin   Boolean  @default(false)
-    createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
+    id          String   @id @default(cuid())
+    firstName   String?
+    lastName    String?
+    phone       String   @unique
+    password    String
+    avatar      String?
+    isActive    Boolean  @default(true)
+    isAdmin     Boolean  @default(false)
+    permissions String   @default("0") @db.VarChar(128)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
 
     refreshTokens    RefreshToken[]
     activatedCourses ActivatedCourses[]
@@ -127,14 +128,14 @@ model BannedUsers {
 }
 
 model Books {
-    id          String   @id @default(cuid())
+    id          String      @id @default(cuid())
     title       String
     filePath    String
     subject     BookSubject @default(math)
-    isSecondary Boolean  @default(false)
+    isSecondary Boolean     @default(false)
     courseId    String
-    createdAt   DateTime @default(now())
-    updatedAt   DateTime @updatedAt
+    createdAt   DateTime    @default(now())
+    updatedAt   DateTime    @updatedAt
 
     course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
 

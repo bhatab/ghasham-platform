@@ -6,9 +6,6 @@ import { Tajawal } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/themeProvider";
 import SessionRefresh from "@/components/auth/SessionRefresh";
-import { getCurrentUser } from "@/lib/auth";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import "./globals.css";
 
 const tajawal = Tajawal({
@@ -30,7 +27,6 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const user = await getCurrentUser();
   const messages = await getMessages();
   const locale = await getLocale();
   const isArabic = locale === "ar";
@@ -45,7 +41,6 @@ export default async function RootLayout({
       className={cn(tajawal.variable, themeCookie === "dark" ? "dark" : "")}
       suppressHydrationWarning
     >
-      {/* تم إضافة flex flex-col هنا لتمكين تمدد flex-1 */}
       <body
         className={cn(
           "flex min-h-screen flex-col bg-background text-foreground antialiased font-arabic",
@@ -60,9 +55,7 @@ export default async function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            <Header user={user} />
-            <div className="flex-1">{children}</div>
-            <Footer />
+            {children}
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>

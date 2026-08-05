@@ -91,6 +91,17 @@ export async function login(formData: FormData) {
   try {
     const user = await prisma.user.findUnique({
       where: { phone },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        avatar: true,
+        isAdmin: true,
+        permissions: true,
+        password: true,
+        isActive: true,
+      },
     });
 
     if (!user) {
@@ -114,6 +125,7 @@ export async function login(formData: FormData) {
       phone: user.phone,
       avatar: user.avatar,
       isAdmin: user.isAdmin,
+      permissions: user.permissions ?? "0",
     };
     const accessToken = await generateAccessToken(tokenPayload);
     const refreshToken = await generateRefreshToken({ userId: user.id });
@@ -221,6 +233,7 @@ export async function refreshSession() {
           phone: true,
           avatar: true,
           isAdmin: true,
+          permissions: true,
         },
       },
     },
@@ -242,6 +255,7 @@ export async function refreshSession() {
     phone: session.user.phone,
     avatar: session.user.avatar,
     isAdmin: session.user.isAdmin,
+    permissions: session.user.permissions ?? "0",
   });
 
   (await cookies()).set("access_token", accessToken, {
@@ -337,6 +351,7 @@ export async function updateProfile(formData: FormData) {
       phone: true,
       avatar: true,
       isAdmin: true,
+      permissions: true,
     },
   });
 
@@ -347,6 +362,7 @@ export async function updateProfile(formData: FormData) {
     phone: updatedUser.phone,
     avatar: updatedUser.avatar,
     isAdmin: updatedUser.isAdmin,
+    permissions: updatedUser.permissions ?? "0",
   });
   (await cookies()).set("access_token", accessToken, {
     httpOnly: true,

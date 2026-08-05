@@ -10,6 +10,7 @@ export interface CurrentUser {
   phone: string;
   avatar: string | null;
   isAdmin: boolean;
+  permissions: string;
 }
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -25,5 +26,6 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     phone: payload.phone,
     avatar: payload.avatar,
     isAdmin: payload.isAdmin,
+    permissions: payload.permissions ?? "0",
   };
 });

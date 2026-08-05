@@ -167,5 +167,17 @@
     "subscriptionDescription": "افتح بقية الملفات، الشروحات، والخدمات الكاملة من خلال اشتراكك في منصة أ.غشام التعليمية.",
     "alreadySubscribed": "إذا كنت مشتركًا بالفعل",
     "loginFromHere": "فسجل الدخول من هنا"
+  },
+  "AdminHeader": {
+    "brandName": "منصة أ. غشام التعليمية",
+    "logoAlt": "شعار منصة أ. غشام التعليمية",
+    "adminPanel": "لوحة الإدارة",
+    "backToHome": "العودة للمنصة",
+    "welcome": "مرحبًا،",
+    "appearance": "المظهر",
+    "language": "اللغة",
+    "lightTheme": "فاتح",
+    "darkTheme": "داكن",
+    "systemTheme": "تلقائي"
   }
 }
