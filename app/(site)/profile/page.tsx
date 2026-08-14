@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import Image from "next/image";
 
 import ProfileForm from "@/components/profile/ProfileForm";
 import { getCurrentUser } from "@/lib/auth";
+import { getPageMetadata } from "@/lib/seo";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return getPageMetadata({ page: "profile", path: "/profile", index: false });
+}
 
 export default async function ProfilePage() {
   const user = await getCurrentUser();

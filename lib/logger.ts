@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import type { Prisma } from "@/app/generated/prisma/client";
 
 /**
  * Internal logger to track system events.
@@ -9,11 +10,11 @@ import prisma from "@/lib/prisma";
  */
 export async function logEvent(
   action: string,
-  metadata: Record<string, any> = {},
+  metadata: Prisma.InputJsonObject = {},
 ) {
-  console.log(
-    `[SYSTEM-LOG]: action: ${action}, metadata: ${JSON.stringify(metadata)}`,
-  );
+  if (process.env.NODE_ENV === "development") {
+    console.info(`[SYSTEM-LOG]: ${action}`);
+  }
 
   try {
     await prisma.auditLog.create({

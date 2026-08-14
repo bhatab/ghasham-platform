@@ -58,8 +58,7 @@ model ApiTokens {
 
 model AvailableCourses {
     id               String             @id @default(cuid())
-    courseName       String
-    shortCode        String             @unique @db.VarChar(6) // Format: 2 letters + 4 digits, e.g. en2023 (first letter: e/a, second: e/n, then year)
+    shortCode        String             @unique @db.VarChar(6) // Format: 2 letters + 4 digits, e.g. en2023
     startingDate     DateTime
     endingDate       DateTime
     isActive         Boolean            @default(true)
@@ -132,6 +131,8 @@ model Books {
     title       String
     filePath    String
     subject     BookSubject @default(math)
+    status      BookStatus  @default(available)
+    isVisible   Boolean     @default(true)
     isSecondary Boolean     @default(false)
     courseId    String
     createdAt   DateTime    @default(now())
@@ -149,4 +150,9 @@ enum BookSubject {
     physics
     chemistry
     biology
+}
+
+enum BookStatus {
+    available
+    coming_soon
 }

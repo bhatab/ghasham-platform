@@ -16,7 +16,8 @@ export interface CourseAccessOption {
 export const getCourseAccessOptions = cache(
   async (user: CurrentUser | null): Promise<CourseAccessOption[]> => {
     const courses = await prisma.availableCourses.findMany({
-      orderBy: [{ isActive: "desc" }, { startingDate: "desc" }],
+      where: { isActive: true },
+      orderBy: { startingDate: "desc" },
       select: {
         id: true,
         shortCode: true,
@@ -41,7 +42,8 @@ export const getCourseAccessOptions = cache(
       shortCode: course.shortCode,
       isAvailable: course.isActive,
       isActivated:
-        "activatedCourses" in course && course.activatedCourses.length > 0,
+        Boolean(user?.isAdmin) ||
+        ("activatedCourses" in course && course.activatedCourses.length > 0),
     }));
   },
 );

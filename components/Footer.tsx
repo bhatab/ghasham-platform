@@ -1,157 +1,57 @@
-"use client";
-
 import Link from "next/link";
-import { SiTelegram, SiWhatsapp, SiX, SiSnapchat } from "react-icons/si";
-import { ShieldCheck, FileText, Scale } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { ExternalLink, Send } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 
-const SOCIAL_LINKS = {
-  telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL || "https://t.me/ghasham_1",
-  whatsapp:
-    process.env.NEXT_PUBLIC_WHATSAPP_URL || "https://wa.me/966000000000",
-  twitter: process.env.NEXT_PUBLIC_TWITTER_URL || "https://x.com",
-  snapchat: process.env.NEXT_PUBLIC_SNAPCHAT_URL || "https://snapchat.com",
-  store: process.env.NEXT_PUBLIC_STORE_URL || "/store",
-};
-
-export default function Footer() {
-  const t = useTranslations("Footer");
+export default async function Footer() {
+  const t = await getTranslations("Footer");
+  const storeUrl = process.env.NEXT_PUBLIC_STORE_URL ?? "https://ghasham1.com";
+  const socialLinks = [
+    { label: "Telegram", href: process.env.NEXT_PUBLIC_TELEGRAM_URL ?? "https://t.me/ghasham_1" },
+    { label: "WhatsApp", href: process.env.NEXT_PUBLIC_WHATSAPP_URL },
+    { label: "X", href: process.env.NEXT_PUBLIC_TWITTER_URL },
+    { label: "Snapchat", href: process.env.NEXT_PUBLIC_SNAPCHAT_URL },
+  ].filter((item): item is { label: string; href: string } => Boolean(item.href));
 
   return (
     <footer className="mt-auto border-t border-border/50 bg-card text-card-foreground">
-      <div className="container mx-auto max-w-7xl px-5 py-12 lg:px-8">
-        <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5">
-          <div className="space-y-4 lg:col-span-2">
-            <h3 className="text-base font-black text-foreground">
-              {t("platformTitle")}
-            </h3>
-            <p className="max-w-sm text-xs leading-6 text-muted-foreground">
-              {t("description")}
-            </p>
-          </div>
+      <div className="container mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr] lg:px-8">
+        <div className="space-y-4">
+          <h2 className="text-base font-black text-foreground">{t("platformTitle")}</h2>
+          <p className="max-w-md text-xs leading-6 text-muted-foreground">{t("description")}</p>
+        </div>
 
-          <div className="space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-foreground">
-              {t("quickLinks")}
-            </p>
+        <div className="space-y-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-foreground">{t("platformLinks")}</p>
+          <nav aria-label={t("platformLinks")}>
             <ul className="space-y-2 text-xs font-medium text-muted-foreground">
+              <li><Link href="/" className="transition-colors hover:text-brand">{t("home")}</Link></li>
+              <li><Link href="/books" className="transition-colors hover:text-brand">{t("books")}</Link></li>
+              <li><Link href="/#services" className="transition-colors hover:text-brand">{t("services")}</Link></li>
               <li>
-                <a
-                  href="#services"
-                  className="transition-colors hover:text-brand"
-                >
-                  {t("services")}
+                <a href={storeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 transition-colors hover:text-brand">
+                  {t("store")}<ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
-              </li>
-              <li>
-                <a href="#tests" className="transition-colors hover:text-brand">
-                  {t("onlineTests")}
-                </a>
-              </li>
-              <li>
-                <a href="#files" className="transition-colors hover:text-brand">
-                  {t("collectionsAndFiles")}
-                </a>
-              </li>
-              <li>
-                <Link
-                  href={SOCIAL_LINKS.store}
-                  className="transition-colors hover:text-brand"
-                >
-                  {t("store")}
-                </Link>
               </li>
             </ul>
-          </div>
+          </nav>
+        </div>
 
-          <div className="space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-foreground">
-              {t("policies")}
-            </p>
-            <ul className="space-y-2 text-xs font-medium text-muted-foreground">
-              <li>
-                <Link
-                  href="/terms"
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-brand"
-                >
-                  <Scale className="h-3.5 w-3.5 opacity-70" />
-                  <span>{t("terms")}</span>
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/privacy"
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-brand"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 opacity-70" />
-                  <span>{t("privacy")}</span>
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/refund-policy"
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-brand"
-                >
-                  <FileText className="h-3.5 w-3.5 opacity-70" />
-                  <span>{t("refund")}</span>
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-foreground">
-              {t("contactUs")}
-            </p>
-            <div className="flex flex-wrap gap-2.5">
-              <a
-                href={SOCIAL_LINKS.telegram}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Telegram"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#229ED9]/10 text-[#229ED9] transition-all hover:-translate-y-0.5 hover:bg-[#229ED9] hover:text-white"
-              >
-                <SiTelegram className="h-4 w-4" />
+        <div className="space-y-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-foreground">{t("followUs")}</p>
+          <div className="flex flex-wrap gap-2">
+            {socialLinks.map((item) => (
+              <a key={item.label} href={item.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-brand/40 hover:text-brand">
+                {item.label}
+                {item.label === "Telegram" ? <Send className="h-3.5 w-3.5" aria-hidden="true" /> : <ExternalLink className="h-3 w-3" aria-hidden="true" />}
               </a>
-
-              <a
-                href={SOCIAL_LINKS.whatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Whatsapp"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#25D366]/10 text-[#25D366] transition-all hover:-translate-y-0.5 hover:bg-[#25D366] hover:text-white"
-              >
-                <SiWhatsapp className="h-4 w-4" />
-              </a>
-
-              <a
-                href={SOCIAL_LINKS.twitter}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="X (Twitter)"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-foreground/10 text-foreground transition-all hover:-translate-y-0.5 hover:bg-foreground hover:text-background"
-              >
-                <SiX className="h-3.5 w-3.5" />
-              </a>
-
-              <a
-                href={SOCIAL_LINKS.snapchat}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Snapchat"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFFC00]/20 text-amber-500 transition-all hover:-translate-y-0.5 hover:bg-[#FFFC00] hover:text-black"
-              >
-                <SiSnapchat className="h-4 w-4" />
-              </a>
-            </div>
+            ))}
           </div>
         </div>
       </div>
+
       <div className="border-t border-border/40 bg-muted/40 py-6 text-xs text-muted-foreground">
-        <div className="container mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 text-center sm:flex-row sm:text-start">
-          <p>
-            © {new Date().getFullYear()} {t("copyright")}.
-          </p>
+        <div className="container mx-auto max-w-7xl px-5 text-center sm:text-start lg:px-8">
+          <p>© {new Date().getFullYear()} {t("copyright")}.</p>
         </div>
       </div>
     </footer>

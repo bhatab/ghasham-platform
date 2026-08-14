@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import DeviceList from "@/components/devices/DeviceList";
 import { getCurrentUser } from "@/lib/auth";
+import { getPageMetadata } from "@/lib/seo";
 import { getCurrentUserDevices } from "@/lib/devices";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return getPageMetadata({ page: "devices", path: "/devices", index: false });
+}
 
 export default async function DevicesPage() {
   const user = await getCurrentUser();

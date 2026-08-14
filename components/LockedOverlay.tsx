@@ -2,10 +2,6 @@ import Link from "next/link";
 import { LockKeyhole } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
-interface LockedOverlayProps {
-  translationKey?: string;
-}
-
 export async function LockedOverlay() {
   const t = await getTranslations("LockedOverlay");
 

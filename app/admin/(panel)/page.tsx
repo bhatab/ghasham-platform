@@ -1,65 +1,62 @@
+import { getAdminMetadata } from "@/lib/seo";
+import Link from "next/link";
+import { ShieldCheck, Users } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+
+import type { Prisma } from "@/app/generated/prisma/client";
+
+import { PageHeader } from "@/components/admin/PageHeader";
+import { Button } from "@/components/ui/Button";
 import { requireAdminUser } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 
-export default async function AdminDashboardPage() {
-  const { user } = await requireAdminUser();
+export async function generateMetadata() {
+  return getAdminMetadata("dashboardTitle");
+}
 
-  const [totalUsers, activeUsers, totalCourses, totalBooks, activeCourses] =
-    await Promise.all([
-      prisma.user.count(),
-      prisma.user.count({ where: { isActive: true } }),
-      prisma.availableCourses.count(),
-      prisma.books.count(),
-      prisma.availableCourses.count({ where: { isActive: true } }),
-    ]);
+export default async function AdminDashboardPage() {
+  const { user, permissions } = await requireAdminUser();
+  const t = await getTranslations("Admin");
+
+  const courseScope: Prisma.AvailableCoursesWhereInput = user.isAdmin
+    ? {}
+    : { activatedCourses: { some: { userId: user.id, isActive: true } } };
+  const studentScope: Prisma.UserWhereInput = user.isAdmin
+    ? {}
+    : { activatedCourses: { some: { course: courseScope, isActive: true } } };
+
+  const definitions = [
+    permissions.can("USERS_VIEW") ? { key: "students", label: t("studentsStat"), href: "/admin/students", value: prisma.user.count({ where: { isAdmin: false, permissions: "0", ...studentScope } }) } : null,
+    permissions.can("COURSES_VIEW") ? { key: "content", label: t("educationalContentCount"), href: "/admin/content", value: prisma.availableCourses.count({ where: courseScope }) } : null,
+    permissions.canAny(["BOOKS_VIEW", "FILES_VIEW"]) ? { key: "books", label: t("filesStat"), href: "/admin/content", value: prisma.books.count({ where: { course: courseScope } }) } : null,
+    permissions.can("ADMINS_VIEW") ? { key: "admins", label: t("adminsCount"), href: "/admin/admins", value: prisma.user.count({ where: { OR: [{ isAdmin: true }, { permissions: { not: "0" } }] } }) } : null,
+  ].filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+  const values = await Promise.all(definitions.map((item) => item.value));
 
   return (
-    <div className="space-y-8">
-      <div className="rounded-[2rem] border border-border/70 bg-slate-950 px-8 py-10 text-white shadow-xl shadow-slate-950/10">
-        <p className="text-xs uppercase tracking-[0.3em] text-brand/70">
-          نظرة عامة
-        </p>
-        <h2 className="mt-3 text-3xl font-black">لوحة التحكم الرئيسية</h2>
-        <p className="mt-3 max-w-2xl text-sm text-slate-300">
-          هذه الصفحة تعرض ملخصًا سريعًا لأهم بيانات المنصة. يمكنك الانتقال إلى إدارة الطلاب أو إدارة الكتب من الشريط الجانبي.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title={t("dashboardTitle")} />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm">
-          <p className="text-sm font-semibold text-muted-foreground">عدد الطلاب</p>
-          <p className="mt-5 text-4xl font-black text-foreground">{totalUsers}</p>
-          <p className="mt-3 text-sm text-muted-foreground">الطلاب المسجلين في النظام</p>
+      {definitions.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {definitions.map((item, index) => {
+            return (
+              <Link key={item.key} href={item.href} className="group rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-brand/40 hover:shadow-md">
+                <p className="text-sm font-bold text-muted-foreground">{item.label}</p>
+                <p className="mt-4 text-3xl font-black text-foreground">{values[index]}</p>
+              </Link>
+            );
+          })}
         </div>
-        <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm">
-          <p className="text-sm font-semibold text-muted-foreground">الطلاب النشطين</p>
-          <p className="mt-5 text-4xl font-black text-foreground">{activeUsers}</p>
-          <p className="mt-3 text-sm text-muted-foreground">الطلاب المفعلين الآن</p>
-        </div>
-        <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm">
-          <p className="text-sm font-semibold text-muted-foreground">عدد الدورات</p>
-          <p className="mt-5 text-4xl font-black text-foreground">{totalCourses}</p>
-          <p className="mt-3 text-sm text-muted-foreground">الدورات المسجلة في المنصة</p>
-        </div>
-        <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm">
-          <p className="text-sm font-semibold text-muted-foreground">عدد الكتب</p>
-          <p className="mt-5 text-4xl font-black text-foreground">{totalBooks}</p>
-          <p className="mt-3 text-sm text-muted-foreground">الكتب المتاحة عبر جميع الدورات</p>
-        </div>
-      </div>
+      ) : (
+        <section className="rounded-2xl border border-border bg-card p-8 text-center"><ShieldCheck className="mx-auto size-8 text-brand" /><p className="mt-3 font-bold text-foreground">{t("noDashboardMetrics")}</p></section>
+      )}
 
-      <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="text-xl font-black text-foreground">مرحبا {user.firstName || user.phone}</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              اختر مهمة من الشريط الجانبي لإدارة الطلاب أو إدارة الكتب.
-            </p>
-          </div>
-          <div className="rounded-3xl bg-brand/10 px-4 py-3 text-sm font-semibold text-brand">
-            حالة الحساب: {user.isAdmin ? "مدير" : "مستخدم"}
-          </div>
-        </div>
+      <div className="flex flex-wrap gap-2">
+        {permissions.can("USERS_VIEW") && <Link href="/admin/students"><Button variant="outline"><Users className="size-4" />{t("students")}</Button></Link>}
+        {permissions.can("COURSES_VIEW") && <Link href="/admin/content"><Button variant="outline">{t("content")}</Button></Link>}
+        {permissions.can("BANS_VIEW") && <Link href="/admin/bans"><Button variant="outline"><ShieldCheck className="size-4" />{t("bannedUsers")}</Button></Link>}
       </div>
     </div>
   );

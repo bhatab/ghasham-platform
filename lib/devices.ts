@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 
-import prisma from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
+import prisma from "@/lib/prisma";
 
 export async function getCurrentUserDevices() {
   const cookieStore = await cookies();
@@ -11,27 +11,27 @@ export async function getCurrentUserDevices() {
 
   if (!payload?.userId) return null;
 
-  const currentDevice = currentRefreshToken
-    ? await prisma.refreshToken.findUnique({
-        where: { token: currentRefreshToken, userId: payload.userId },
-        select: { id: true },
-      })
-    : null;
-
-  const devices = await prisma.refreshToken.findMany({
-    where: { userId: payload.userId },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      deviceName: true,
-      deviceType: true,
-      createdAt: true,
-      updatedAt: true,
-      expiresAt: true,
-      isRevoked: true,
-      revokedBy: true,
-    },
-  });
+  const [currentDevice, devices] = await Promise.all([
+    currentRefreshToken
+      ? prisma.refreshToken.findUnique({
+          where: { token: currentRefreshToken, userId: payload.userId },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+    prisma.refreshToken.findMany({
+      where: { userId: payload.userId },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        deviceName: true,
+        deviceType: true,
+        createdAt: true,
+        expiresAt: true,
+        isRevoked: true,
+        revokedBy: true,
+      },
+    }),
+  ]);
 
   const currentTime = new Date();
   return devices.map((device) => ({

@@ -6,7 +6,7 @@ const IV_LENGTH = 16;
 
 const rawKey = process.env.ENCRYPTION_KEY || "";
 if (!rawKey && process.env.NODE_ENV === "production") {
-  console.error("ENCRYPTION_KEY is missing in production environment!");
+  throw new Error("ENCRYPTION_KEY is required in production");
 } else if (Buffer.from(rawKey, "utf-8").length !== 32) {
   console.warn(
     " ENCRYPTION_KEY should be exactly 32 bytes long for AES-256. It will be padded/truncated safely.",
@@ -36,8 +36,8 @@ export function encrypt(text: string): string | null {
     encrypted += cipher.final("hex");
 
     return iv.toString("hex") + ":" + encrypted;
-  } catch (error: any) {
-    logEvent("ENCRYPTION_FAILED", { error: error.message }).catch(
+  } catch (error: unknown) {
+    logEvent("ENCRYPTION_FAILED", { error: error instanceof Error ? error.message : String(error) }).catch(
       console.error,
     );
     return null;
@@ -71,8 +71,8 @@ export function decrypt(text: string): string | null {
     decrypted += decipher.final("utf8");
 
     return decrypted;
-  } catch (error: any) {
-    logEvent("DECRYPTION_FAILED", { error: error.message }).catch(
+  } catch (error: unknown) {
+    logEvent("DECRYPTION_FAILED", { error: error instanceof Error ? error.message : String(error) }).catch(
       console.error,
     );
     return null;

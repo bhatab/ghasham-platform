@@ -58,6 +58,78 @@ const isPasswordStrong = (password: string): boolean => {
   return passwordRegex.test(password);
 };
 
+
+interface SessionUser {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string;
+  avatar: string | null;
+  isAdmin: boolean;
+  permissions: string | null;
+}
+
+async function createSession(user: SessionUser) {
+  const accessToken = await generateAccessToken({
+    userId: user.id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    phone: user.phone,
+    avatar: user.avatar,
+    isAdmin: user.isAdmin,
+    permissions: user.permissions ?? "0",
+  });
+  const refreshToken = await generateRefreshToken({ userId: user.id });
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const ua = userAgent({ headers: await headers() });
+
+  const activeDevices = await prisma.refreshToken.findMany({
+    where: {
+      userId: user.id,
+      isRevoked: false,
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { createdAt: "asc" },
+    select: { id: true },
+    take: 3,
+  });
+
+  if (activeDevices.length >= 3) {
+    await prisma.refreshToken.update({
+      where: { id: activeDevices[0].id },
+      data: { isRevoked: true, revokedBy: "System" },
+    });
+  }
+
+  await prisma.refreshToken.create({
+    data: {
+      userId: user.id,
+      token: refreshToken,
+      deviceName: ua.device.model || "Unknown Device",
+      deviceType: ua.device.type || "Unknown Type",
+      isRevoked: false,
+      expiresAt,
+    },
+  });
+
+  const cookieStore = await cookies();
+  const cookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict" as const,
+    path: "/",
+  };
+
+  cookieStore.set("access_token", accessToken, {
+    ...cookieOptions,
+    maxAge: 15 * 60,
+  });
+  cookieStore.set("refresh_token", refreshToken, {
+    ...cookieOptions,
+    maxAge: 7 * 24 * 60 * 60,
+  });
+}
+
 /**
  * Logs in a user.
  *
@@ -67,25 +139,24 @@ const isPasswordStrong = (password: string): boolean => {
 export async function login(formData: FormData) {
   const t = await getTranslations("Auth");
 
+  const phone = normalizePhoneE164(String(formData.get("phone") || ""));
+  const password = String(formData.get("password") || "");
+
+  if (!phone || !password) {
+    return { error: t("fieldsRequired"), status: 400 };
+  }
+
   const ip = await getClientIp();
   const { success: rateLimitOk } = await authRateLimit.limit(`login_${ip}`);
   if (!rateLimitOk) {
     return { error: t("tooManyRequests"), status: 429 };
   }
 
-  const phone = normalizePhoneE164(formData.get("phone") as string);
-
   const { success: phoneLimitOk } = await authRateLimit.limit(
     `login_phone_${phone}`,
   );
   if (!phoneLimitOk) {
     return { error: t("tooManyRequests"), status: 429 };
-  }
-
-  const password = formData.get("password") as string;
-
-  if (!phone || !password) {
-    return { error: t("fieldsRequired"), status: 400 };
   }
 
   try {
@@ -115,76 +186,14 @@ export async function login(formData: FormData) {
 
     if (!user.isActive) {
       await logEvent("LOGIN_FAILED", { phone, reason: "Account inactive" });
-      return { error: t("serverError"), status: 401 };
+      return { error: t("accountInactive"), status: 403 };
     }
 
-    const tokenPayload = {
-      userId: user.id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      phone: user.phone,
-      avatar: user.avatar,
-      isAdmin: user.isAdmin,
-      permissions: user.permissions ?? "0",
-    };
-    const accessToken = await generateAccessToken(tokenPayload);
-    const refreshToken = await generateRefreshToken({ userId: user.id });
-
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 7);
-
-    const headersList = await headers();
-    const ua = userAgent({ headers: headersList });
-
-    const activeDevices = await prisma.refreshToken.findMany({
-      where: {
-        userId: user.id,
-        isRevoked: false,
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { createdAt: "asc" },
-      select: { id: true },
-    });
-
-    if (activeDevices.length >= 3) {
-      await prisma.refreshToken.update({
-        where: { id: activeDevices[0].id },
-        data: { isRevoked: true, revokedBy: "System" },
-      });
-    }
-
-    await prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        token: refreshToken,
-        deviceName: ua.device.model || "Unknown Device",
-        deviceType: ua.device.type || "Unknown Type",
-        isRevoked: false,
-        expiresAt,
-      },
-    });
-
-    const cookieStore = await cookies();
-    const cookieOptions = {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict" as const,
-      path: "/",
-    };
-
-    cookieStore.set("access_token", accessToken, {
-      ...cookieOptions,
-      maxAge: 15 * 60,
-    });
-
-    cookieStore.set("refresh_token", refreshToken, {
-      ...cookieOptions,
-      maxAge: 7 * 24 * 60 * 60,
-    });
+    await createSession(user);
 
     return { success: true };
-  } catch (error: any) {
-    await logEvent("LOGIN_ERROR", { phone, error: error.message });
+  } catch (error: unknown) {
+    await logEvent("LOGIN_ERROR", { phone, error: error instanceof Error ? error.message : String(error) });
     return {
       error: t("serverError"),
       status: 500,
@@ -197,10 +206,16 @@ export async function logout() {
   const refreshToken = cookieStore.get("refresh_token")?.value;
 
   if (refreshToken) {
-    await prisma.refreshToken.updateMany({
-      where: { token: refreshToken },
-      data: { isRevoked: true, revokedBy: "User" },
-    });
+    try {
+      await prisma.refreshToken.updateMany({
+        where: { token: refreshToken },
+        data: { isRevoked: true, revokedBy: "User" },
+      });
+    } catch (error: unknown) {
+      await logEvent("LOGOUT_SESSION_REVOKE_ERROR", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   cookieStore.delete("access_token");
@@ -215,9 +230,10 @@ export async function logout() {
  * refresh token from the client.
  */
 export async function refreshSession() {
-  const refreshToken = (await cookies()).get("refresh_token")?.value;
+  const cookieStore = await cookies();
+  const refreshToken = cookieStore.get("refresh_token")?.value;
 
-  if (!refreshToken) return { refreshed: false };
+  if (!refreshToken) return { refreshed: false, invalidated: false };
 
   const session = await prisma.refreshToken.findUnique({
     where: { token: refreshToken },
@@ -245,7 +261,9 @@ export async function refreshSession() {
     session.expiresAt <= new Date() ||
     !session.user.isActive
   ) {
-    return { refreshed: false };
+    cookieStore.delete("access_token");
+    cookieStore.delete("refresh_token");
+    return { refreshed: false, invalidated: true };
   }
 
   const accessToken = await generateAccessToken({
@@ -258,7 +276,7 @@ export async function refreshSession() {
     permissions: session.user.permissions ?? "0",
   });
 
-  (await cookies()).set("access_token", accessToken, {
+  cookieStore.set("access_token", accessToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
@@ -266,7 +284,7 @@ export async function refreshSession() {
     maxAge: 15 * 60,
   });
 
-  return { refreshed: true };
+  return { refreshed: true, invalidated: false };
 }
 
 async function getAuthenticatedUserId() {
@@ -292,12 +310,16 @@ export async function deleteDisabledDevice(deviceId: string) {
   const userId = await getAuthenticatedUserId();
   if (!userId) return { error: "UNAUTHORIZED", status: 401 };
 
-  await prisma.refreshToken.deleteMany({
-    where: { id: deviceId, userId, isRevoked: true },
+  const result = await prisma.refreshToken.deleteMany({
+    where: {
+      id: deviceId,
+      userId,
+      OR: [{ isRevoked: true }, { expiresAt: { lte: new Date() } }],
+    },
   });
 
   revalidatePath("/devices");
-  return { success: true };
+  return { success: result.count > 0 };
 }
 
 export async function updateProfile(formData: FormData) {
@@ -309,13 +331,14 @@ export async function updateProfile(formData: FormData) {
     return { error: t("sessionExpired"), status: 401 };
   }
 
+  const hasNameFields = formData.has("firstName") || formData.has("lastName");
   const firstName = String(formData.get("firstName") || "").trim();
   const lastName = String(formData.get("lastName") || "").trim();
   const currentPassword = String(formData.get("currentPassword") || "");
   const newPassword = String(formData.get("newPassword") || "");
   const confirmPassword = String(formData.get("confirmPassword") || "");
 
-  if (!firstName && !lastName && !newPassword) {
+  if (!hasNameFields && !newPassword) {
     return { error: t("noProfileChanges"), status: 400 };
   }
 
@@ -328,7 +351,10 @@ export async function updateProfile(formData: FormData) {
     }
   }
 
-  const user = await prisma.user.findUnique({ where: { id: payload.userId } });
+  const user = await prisma.user.findUnique({
+    where: { id: payload.userId },
+    select: { id: true, password: true, isActive: true },
+  });
   if (!user || !user.isActive) {
     return { error: t("sessionExpired"), status: 401 };
   }
@@ -340,8 +366,7 @@ export async function updateProfile(formData: FormData) {
   const updatedUser = await prisma.user.update({
     where: { id: user.id },
     data: {
-      ...(firstName ? { firstName } : {}),
-      ...(lastName ? { lastName } : {}),
+      ...(hasNameFields ? { firstName: firstName || null, lastName: lastName || null } : {}),
       ...(newPassword ? { password: await bcrypt.hash(newPassword, 10) } : {}),
     },
     select: {
@@ -397,6 +422,7 @@ export async function initiateRegistration(phoneRaw: string) {
 
   const existingUser = await prisma.user.findUnique({
     where: { phone },
+    select: { id: true },
   });
 
   if (existingUser) {
@@ -409,6 +435,7 @@ export async function initiateRegistration(phoneRaw: string) {
 
   const dataFromDB = await prisma.knownAllowed.findUnique({
     where: { phone },
+    select: { firstName: true, lastName: true, courseShortCode: true },
   });
 
   if (dataFromDB) {
@@ -441,7 +468,7 @@ export async function initiateRegistration(phoneRaw: string) {
   const finalFirstName = firstName || sallaData?.first_name || "";
   const finalLastName = lastName || sallaData?.last_name || "";
 
-  let joinedCourseIds = "";
+  const joinedCourseIdSet = new Set<string>();
   if (courseShortCodes.length > 0) {
     const matchedCourses = await prisma.availableCourses.findMany({
       where: {
@@ -450,12 +477,31 @@ export async function initiateRegistration(phoneRaw: string) {
       },
       select: { id: true },
     });
+    for (const course of matchedCourses) joinedCourseIdSet.add(course.id);
+  }
 
-    joinedCourseIds = matchedCourses.map((c) => c.id).join(",");
+  for (const courseId of sallaData?.course_ids ?? []) joinedCourseIdSet.add(courseId);
+  if (sallaData?.course_id) joinedCourseIdSet.add(sallaData.course_id);
+
+  if (joinedCourseIdSet.size === 0) {
+    return { success: false, status: 422, error: t("noQualifiedOrder") };
+  }
+
+  const joinedCourseIds = Array.from(joinedCourseIdSet).join(",");
+
+  const ip = await getClientIp();
+  const { success: otpLimitOk } = await otpRateLimit.limit(
+    `registration_otp_${ip}_${phone}`,
+  );
+  if (!otpLimitOk) {
+    return { success: false, status: 429, error: t("waitBeforeResend") };
   }
 
   try {
-    await sendOtpToPhone(phone, "registration");
+    const otpSent = await sendOtpToPhone(phone, "registration");
+    if (!otpSent) {
+      return { success: false, status: 502, error: t("otpSendFailed") };
+    }
 
     const registrationPayload: PendingRegistrationData = {
       firstName: finalFirstName,
@@ -476,8 +522,8 @@ export async function initiateRegistration(phoneRaw: string) {
       status: 200,
       firstName: finalFirstName,
     };
-  } catch (error: any) {
-    await logEvent("REGISTRATION_INIT_ERROR", { phone, error: error.message });
+  } catch (error: unknown) {
+    await logEvent("REGISTRATION_INIT_ERROR", { phone, error: error instanceof Error ? error.message : String(error) });
     return { success: false, status: 500, error: t("serverError") };
   }
 }
@@ -514,13 +560,16 @@ export async function resendOtpForRegistration(phoneRaw: string) {
   }
 
   try {
-    await sendOtpToPhone(phone, "registration");
+    const otpSent = await sendOtpToPhone(phone, "registration");
+    if (!otpSent) {
+      return { success: false, status: 502, error: t("otpSendFailed") };
+    }
 
     await redisClient.expire(`pending_registration:${phone}`, REGISTRATION_TTL);
 
     return { success: true, status: 200 };
-  } catch (error: any) {
-    await logEvent("RESEND_OTP_ERROR", { phone, error: error.message });
+  } catch (error: unknown) {
+    await logEvent("RESEND_OTP_ERROR", { phone, error: error instanceof Error ? error.message : String(error) });
     return { success: false, status: 500, error: t("serverError") };
   }
 }
@@ -613,7 +662,7 @@ export async function completeRegistration(userData: {
       phone,
       reason: "No registration data found or expired",
     });
-    return { success: false, status: 500, error: t("serverError") };
+    return { success: false, status: 410, error: t("registrationExpired") };
   }
 
   const registrationData: PendingRegistrationData = JSON.parse(rawData);
@@ -623,21 +672,30 @@ export async function completeRegistration(userData: {
       phone,
       reason: "Invalid Step Flow",
     });
-    return { success: false, status: 500, error: t("serverError") };
+    return { success: false, status: 400, error: t("invalidStep") };
   }
 
   try {
     const hashedPassword = await bcrypt.hash(userData.password, 10);
 
-    const newUser = await prisma.$transaction(async (tx) => {
+    const user = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
-          phone: phone,
+          phone,
           password: hashedPassword,
           firstName: registrationData.firstName,
           lastName: registrationData.lastName,
           isActive: true,
           isAdmin: false,
+        },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          phone: true,
+          avatar: true,
+          isAdmin: true,
+          permissions: true,
         },
       });
 
@@ -662,14 +720,11 @@ export async function completeRegistration(userData: {
     });
 
     await redisClient.del(`pending_registration:${phone}`);
+    await createSession(user);
 
-    const formData = new FormData();
-    formData.append("phone", phone);
-    formData.append("password", userData.password);
-
-    return await login(formData);
-  } catch (error: any) {
-    await logEvent("REGISTRATION_ERROR", { phone, error: error.message });
+    return { success: true, status: 200 };
+  } catch (error: unknown) {
+    await logEvent("REGISTRATION_ERROR", { phone, error: error instanceof Error ? error.message : String(error) });
     return { success: false, status: 500, error: t("serverError") };
   }
 }

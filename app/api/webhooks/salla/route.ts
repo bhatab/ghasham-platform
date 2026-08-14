@@ -4,6 +4,24 @@ import { normalizePhoneE164 } from "@/lib/utils";
 import { logEvent } from "@/lib/logger";
 import crypto from "crypto";
 import { encrypt } from "@/lib/crypto";
+import { redisClient } from "@/lib/redis";
+
+interface SallaWebhookPayload {
+  event?: string;
+  merchant?: unknown;
+  data?: {
+    access_token?: string;
+    refresh_token?: string;
+    expires?: number;
+    customer?: {
+      mobile_code?: string;
+      mobile?: string;
+      first_name?: string;
+      last_name?: string;
+    };
+    items?: Array<{ name?: string }>;
+  };
+}
 
 /**
  * Handles incoming Salla webhook requests.
@@ -44,7 +62,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = JSON.parse(rawBody);
+    const body = JSON.parse(rawBody) as SallaWebhookPayload;
     const { event, merchant, data } = body;
 
     if (!event || !merchant || !data) {
@@ -56,23 +74,33 @@ export async function POST(request: Request) {
 
     if (event === "app.store.authorize") {
       const { access_token, refresh_token, expires } = data;
+      if (!access_token || !refresh_token || !expires) {
+        return NextResponse.json({ success: false, error: "Bad Request" }, { status: 400 });
+      }
+      const encryptedAccessToken = encrypt(access_token);
+      const encryptedRefreshToken = encrypt(refresh_token);
+      if (!encryptedAccessToken || !encryptedRefreshToken) {
+        return NextResponse.json({ success: false, error: "Encryption failed" }, { status: 500 });
+      }
       const expiresAt = new Date(expires * 1000);
-      const serviceKey = `sallaPending`;
+      const serviceKey = "salla";
 
       await prisma.apiTokens.upsert({
         where: { service: serviceKey },
         update: {
-          accessToken: encrypt(access_token) as string,
-          refreshToken: encrypt(refresh_token) as string,
+          accessToken: encryptedAccessToken,
+          refreshToken: encryptedRefreshToken,
           expiresAt,
         },
         create: {
           service: serviceKey,
-          accessToken: encrypt(access_token) as string,
-          refreshToken: encrypt(refresh_token) as string,
+          accessToken: encryptedAccessToken,
+          refreshToken: encryptedRefreshToken,
           expiresAt,
         },
       });
+
+      await redisClient.del("salla:access_token").catch(() => undefined);
     } else if (event === "order.created") {
       const customerPhone = normalizePhoneE164(
         `${data.customer?.mobile_code || ""}${data.customer?.mobile || ""}`,
@@ -97,20 +125,20 @@ export async function POST(request: Request) {
       }
 
       const sallaProductNames = Array.from(
-        new Set(items.map((item: any) => item.name).filter(Boolean)),
+        new Set(items.map((item) => item.name).filter((name): name is string => Boolean(name))),
       ) as string[];
 
       const allAvailableCourses = await prisma.availableCourses.findMany({
+        where: { isActive: true },
         select: {
           id: true,
-          courseName: true,
           shortCode: true,
         },
       });
 
       const matchedCourses = allAvailableCourses.filter((course) =>
         sallaProductNames.some((productName) =>
-          productName.toLowerCase().includes(course.courseName.toLowerCase()),
+          productName.toLowerCase().includes(course.shortCode.toLowerCase()),
         ),
       );
 
@@ -120,6 +148,7 @@ export async function POST(request: Request) {
 
       const isBanned = await prisma.bannedUsers.findUnique({
         where: { phone: customerPhone },
+        select: { id: true },
       });
 
       if (isBanned) {
@@ -128,16 +157,24 @@ export async function POST(request: Request) {
 
       const isRegistered = await prisma.user.findUnique({
         where: { phone: customerPhone },
+        select: { id: true },
       });
 
       if (isRegistered) {
-        await prisma.activatedCourses.createMany({
-          data: matchedCourses.map((course) => ({
-            userId: isRegistered.id,
-            courseId: course.id,
-          })),
-          skipDuplicates: true,
-        });
+        await prisma.$transaction(
+          matchedCourses.map((course) =>
+            prisma.activatedCourses.upsert({
+              where: {
+                userId_courseId: {
+                  userId: isRegistered.id,
+                  courseId: course.id,
+                },
+              },
+              create: { userId: isRegistered.id, courseId: course.id },
+              update: { isActive: true, activatedAt: new Date() },
+            }),
+          ),
+        );
 
         return NextResponse.json({ success: true }, { status: 200 });
       }
@@ -182,8 +219,8 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true }, { status: 200 });
-  } catch (error: any) {
-    await logEvent("WEBHOOK_ERROR", { error: error.message });
+  } catch (error: unknown) {
+    await logEvent("WEBHOOK_ERROR", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json(
       { success: false, error: "Internal Server Error" },
       { status: 500 },

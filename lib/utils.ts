@@ -41,7 +41,7 @@ export function normalizePhoneE164(
     if (phoneNumber && phoneNumber.isValid()) {
       return phoneNumber.format("E.164");
     }
-  } catch (e) {}
+  } catch {}
 
   // Attempt 2
   if (!cleaned.startsWith("+") && /^\d{10,14}$/.test(cleaned)) {
@@ -50,7 +50,7 @@ export function normalizePhoneE164(
       if (phoneNumber && phoneNumber.isValid()) {
         return phoneNumber.format("E.164");
       }
-    } catch (e) {}
+    } catch {}
   }
 
   return null;
@@ -65,7 +65,7 @@ export function normalizePhoneE164(
  */
 export async function sendOtpToPhone(
   phone: string,
-  reason: string,
+  reason: "registration" | "reset-password",
 ): Promise<boolean> {
   const apiKey = process.env.AUTHENTICA_API_KEY;
   if (!apiKey) {
@@ -92,15 +92,14 @@ export async function sendOtpToPhone(
       },
       body: JSON.stringify({
         method: "sms",
-        phone: phone,
+        phone,
         template_id: templateId,
       }),
+      signal: AbortSignal.timeout(10_000),
     });
 
-    console.log("DEBUG: OTP send response status:", response);
-
     return response.ok;
-  } catch (error) {
+  } catch {
     return false;
   }
 }
@@ -127,16 +126,13 @@ export async function verifyOtp(phone: string, otp: string): Promise<boolean> {
           "Content-Type": "application/json",
           "X-Authorization": apiKey,
         },
-        body: JSON.stringify({
-          phone: phone,
-          otp: otp,
-        }),
+        body: JSON.stringify({ phone, otp }),
+        signal: AbortSignal.timeout(10_000),
       },
     );
 
-    console.log("DEBUG: OTP verify response status:", response);
     return response.ok;
-  } catch (error) {
+  } catch {
     return false;
   }
 }

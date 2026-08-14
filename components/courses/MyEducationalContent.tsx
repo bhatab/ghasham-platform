@@ -8,6 +8,7 @@ import { BookLock, BookOpenText, Check, ShoppingCart } from "lucide-react";
 import { selectActiveCourse } from "@/actions/courses";
 import type { CourseAccessOption } from "@/lib/courses";
 import { Button } from "@/components/ui/Button";
+import { getCourseDisplayName } from "@/lib/course-code";
 
 interface MyEducationalContentProps {
   courses: CourseAccessOption[];
@@ -21,22 +22,6 @@ interface MyEducationalContentProps {
     buy: string;
     noCourses: string;
   };
-}
-
-function getEducationalContentName(
-  shortCode: string,
-  t: ReturnType<typeof useTranslations>,
-) {
-  const normalized = shortCode.trim().toLowerCase();
-  const match = /^([ea])([en])(\d{4})$/.exec(normalized);
-  if (!match) return shortCode;
-
-  const [, examType, sessionType, year] = match;
-  const exam = examType === "e" ? t("saat") : t("tahsili");
-  const prefix = t("bundleFor");
-  const early = sessionType === "e" ? ` ${t("early")}` : "";
-
-  return `${prefix} ${exam}${early} ${year}`;
 }
 
 export default function MyEducationalContent({
@@ -101,7 +86,7 @@ export default function MyEducationalContent({
                   </div>
                   <div className="min-w-0">
                     <h3 className="truncate font-bold text-foreground">
-                      {getEducationalContentName(course.shortCode, t)}
+                      {getCourseDisplayName(course.shortCode, (key) => t(key))}
                     </h3>
                     {errorCourseId === course.id && (
                       <p className="mt-1 text-xs font-semibold text-destructive">

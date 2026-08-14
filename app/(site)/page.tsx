@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/lib/auth";
+import { getSiteUrl } from "@/lib/seo";
 import {
   Sparkles,
   Send,
@@ -13,12 +14,27 @@ import {
 } from "lucide-react";
 
 export default async function Home() {
-  const t = await getTranslations("Home");
-  const user = await getCurrentUser();
-  const TELEGRAM_URL = process.env.NEXT_PUBLIC_TELEGRAM_URL ?? "#";
+  const [t, seoT, user] = await Promise.all([
+    getTranslations("Home"),
+    getTranslations("Seo"),
+    getCurrentUser(),
+  ]);
+  const telegramUrl = process.env.NEXT_PUBLIC_TELEGRAM_URL ?? "https://t.me/ghasham_1";
+  const siteUrl = getSiteUrl();
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "EducationalOrganization",
+    name: seoT("site.name"),
+    url: siteUrl.toString(),
+    description: seoT("site.description"),
+  };
 
   return (
     <main className="min-h-screen bg-background text-foreground antialiased selection:bg-brand/20 selection:text-brand">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       {/* 1. قسم الترحيب الرئيسي (Hero Section) */}
       <section className="relative isolate overflow-hidden border-b border-border/40 py-16 lg:py-24">
         <div className="pointer-events-none absolute inset-0 -z-10 opacity-50 dark:opacity-20 bg-brand/15"></div>
@@ -27,7 +43,7 @@ export default async function Home() {
           <div className="max-w-2xl text-start">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-4 py-1.5 text-xs font-bold text-brand dark:bg-brand/20 dark:text-blue-200">
               <Sparkles className="h-4 w-4" />
-              <span>{t("heroWelcome", { name: user?.firstName || "بك" })}</span>
+              <span>{t("heroWelcome", { name: user?.firstName || t("guestName") })}</span>
             </div>
 
             <h1 className="text-4xl font-black leading-[1.25] tracking-tight text-foreground sm:text-6xl">
@@ -56,7 +72,7 @@ export default async function Home() {
                   </div>
                 </div>
                 <a
-                  href={TELEGRAM_URL}
+                  href={telegramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 rounded-lg bg-[#229ED9] p-2 text-white transition-transform hover:scale-105 cursor-pointer"
@@ -192,7 +208,7 @@ export default async function Home() {
               </p>
             </div>
             <a
-              href={TELEGRAM_URL}
+              href={telegramUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex shrink-0 items-center gap-2.5 rounded-xl bg-white px-7 py-3.5 text-sm font-bold text-[#229ED9] shadow-md transition-transform hover:scale-105"

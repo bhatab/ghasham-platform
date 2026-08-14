@@ -1,42 +1,45 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 import { refreshSession } from "@/actions/auth";
 
-const REFRESH_INTERVAL = 10 * 60 * 1000;
+const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 
-export default function SessionRefresh() {
+export default function SessionRefresh({
+  initialDelayMs,
+}: {
+  initialDelayMs: number | null;
+}) {
   const router = useRouter();
 
   useEffect(() => {
-    let isRefreshing = false;
+    if (initialDelayMs === null) return;
 
-    const refreshAccessToken = async () => {
-      if (isRefreshing || document.visibilityState === "hidden") return;
-      isRefreshing = true;
+    let cancelled = false;
+    let intervalId: ReturnType<typeof setInterval> | undefined;
 
+    const refresh = async () => {
       try {
         const result = await refreshSession();
-        if (result.refreshed) router.refresh();
-      } finally {
-        isRefreshing = false;
+        if (!cancelled && (result.refreshed || result.invalidated)) router.refresh();
+      } catch {
+        // A transient network/server failure can be retried on the next interval.
       }
     };
 
-    void refreshAccessToken();
-    const intervalId = window.setInterval(refreshAccessToken, REFRESH_INTERVAL);
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") void refreshAccessToken();
-    };
+    const timeoutId = setTimeout(() => {
+      void refresh();
+      intervalId = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
+    }, initialDelayMs);
 
-    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      cancelled = true;
+      clearTimeout(timeoutId);
+      if (intervalId) clearInterval(intervalId);
     };
-  }, [router]);
+  }, [initialDelayMs, router]);
 
   return null;
 }
