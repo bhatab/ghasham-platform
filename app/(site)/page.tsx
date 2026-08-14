@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getSiteUrl } from "@/lib/seo";
+import { siteConfig } from "@/lib/site-config";
 import {
   Sparkles,
   Send,
@@ -19,7 +20,7 @@ export default async function Home() {
     getTranslations("Seo"),
     getCurrentUser(),
   ]);
-  const telegramUrl = process.env.NEXT_PUBLIC_TELEGRAM_URL ?? "https://t.me/ghasham_1";
+  const telegramUrl = siteConfig.social.telegram;
   const siteUrl = getSiteUrl();
   const structuredData = {
     "@context": "https://schema.org",
@@ -117,7 +118,7 @@ export default async function Home() {
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-brand/40">
+          <div id="online-tests" className="scroll-mt-28 rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-brand/40">
             <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand">
               <Laptop className="h-6 w-6" />
             </div>
@@ -129,7 +130,7 @@ export default async function Home() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-physics/40">
+          <div id="mock-tests" className="scroll-mt-28 rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-physics/40">
             <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-physics/10 text-physics">
               <FileCode className="h-6 w-6" />
             </div>
@@ -141,7 +142,7 @@ export default async function Home() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-chemistry/40">
+          <div id="paper-tests" className="scroll-mt-28 rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-chemistry/40">
             <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-chemistry/10 text-chemistry">
               <FileText className="h-6 w-6" />
             </div>
@@ -153,7 +154,7 @@ export default async function Home() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-math/40">
+          <div id="lessons" className="scroll-mt-28 rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-math/40">
             <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-math/10 text-math">
               <Brain className="h-6 w-6" />
             </div>
@@ -165,7 +166,7 @@ export default async function Home() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-biology/40">
+          <div id="free-content" className="scroll-mt-28 rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-biology/40">
             <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-biology/10 text-biology">
               <BookOpen className="h-6 w-6" />
             </div>

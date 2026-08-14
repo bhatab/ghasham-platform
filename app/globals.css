@@ -460,3 +460,34 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
 @media (prefers-reduced-motion: reduce) {
   .admin-modal[open], .admin-modal[open]::backdrop, .admin-modal[data-closing="true"], .admin-modal[data-closing="true"]::backdrop { animation-duration: 1ms; }
 }
+
+.auth-phone-field {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  min-height: 3rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--background);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.auth-phone-field:focus-within {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand), transparent 85%);
+}
+
+.auth-phone-field :where(input, select) {
+  min-width: 0;
+  height: 3rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.auth-phone-field select {
+  cursor: pointer;
+  border-inline-end: 1px solid var(--border);
+  background: color-mix(in oklch, var(--muted), transparent 35%);
+}

@@ -9,14 +9,15 @@ import { useTheme } from "next-themes";
 import {
   BookCopy,
   ChevronDown,
-  Home,
+  FileCode,
+  FileText,
+  Laptop,
   LogOut,
   Menu,
   Monitor,
   MonitorSmartphone,
   Moon,
   ShieldCheck,
-  Store,
   Sun,
   User as UserIcon,
   X,
@@ -33,6 +34,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/DropdownMenu";
 
+const futureLinks = {
+  lessons: "/#lessons",
+  plans: "/#plans",
+  tools: "/#tools",
+  freeContent: "/#free-content",
+  onlineTests: "/#online-tests",
+  mockTests: "/#mock-tests",
+  paperTests: "/#paper-tests",
+} as const;
+
 export default function Header({ user }: { user: CurrentUser | null }) {
   const { theme, setTheme } = useTheme();
   const locale = useLocale();
@@ -41,12 +52,10 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileTestsOpen, setMobileTestsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const storeUrl = process.env.NEXT_PUBLIC_STORE_URL ?? "https://ghasham1.com";
 
-  const displayName = [user?.firstName, user?.lastName]
-    .filter(Boolean)
-    .join(" ");
+  const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
   const initials =
     [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join("") || "؟";
 
@@ -69,8 +78,13 @@ export default function Header({ user }: { user: CurrentUser | null }) {
     router.refresh();
   };
 
-  const navClass = (active: boolean) =>
+  const navClass = (active = false) =>
     `rounded-lg px-3 py-2 transition-colors hover:bg-muted ${active ? "bg-muted text-brand" : ""}`;
+
+  const closeMobileMenu = () => {
+    setMobileOpen(false);
+    setMobileTestsOpen(false);
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/85 backdrop-blur-md">
@@ -87,18 +101,35 @@ export default function Header({ user }: { user: CurrentUser | null }) {
         </Link>
 
         <nav className="hidden items-center gap-1 text-sm font-semibold lg:flex" aria-label={t("mainNavigation")}>
-          <Link href="/" className={navClass(pathname === "/")} aria-current={pathname === "/" ? "page" : undefined}>
-            {t("home")}
-          </Link>
           <Link href="/books" className={navClass(pathname === "/books")} aria-current={pathname === "/books" ? "page" : undefined}>
             {t("books")}
           </Link>
-          <Link href="/#services" className={navClass(false)}>
-            {t("services")}
-          </Link>
-          <a href={storeUrl} target="_blank" rel="noopener noreferrer" className={navClass(false)}>
-            {t("store")}
-          </a>
+          <Link href={futureLinks.lessons} className={navClass()}>{t("lessons")}</Link>
+          <Link href={futureLinks.plans} className={navClass()}>{t("plans")}</Link>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger className="flex items-center gap-1 rounded-lg px-3 py-2 outline-none transition-colors hover:bg-muted">
+              <span>{t("tests")}</span>
+              <ChevronDown className="h-4 w-4 opacity-70" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent dir={locale === "ar" ? "rtl" : "ltr"} align="start" className="w-56 p-2">
+              <DropdownMenuItem onSelect={() => router.push(futureLinks.onlineTests)} className="flex items-center gap-3 rounded-lg p-2.5">
+                <Laptop className="h-4 w-4 text-physics" />
+                <span>{t("onlineTests")}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => router.push(futureLinks.mockTests)} className="flex items-center gap-3 rounded-lg p-2.5">
+                <FileCode className="h-4 w-4 text-chemistry" />
+                <span>{t("mockTests")}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => router.push(futureLinks.paperTests)} className="flex items-center gap-3 rounded-lg p-2.5">
+                <FileText className="h-4 w-4 text-math" />
+                <span>{t("paperTests")}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Link href={futureLinks.tools} className={navClass()}>{t("tools")}</Link>
+          <Link href={futureLinks.freeContent} className={`${navClass()} font-bold text-brand`}>{t("freeContent")}</Link>
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -140,7 +171,7 @@ export default function Header({ user }: { user: CurrentUser | null }) {
                   <span>{t("manageDevices")}</span>
                 </DropdownMenuItem>
                 {(user.isAdmin || user.permissions !== "0") && (
-                  <DropdownMenuItem onSelect={() => router.push("/admin")} className="flex items-center gap-2 rounded-lg p-2">
+                  <DropdownMenuItem onSelect={() => router.push("/admin")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname.startsWith("/admin") ? "bg-accent text-accent-foreground" : ""}`}>
                     <ShieldCheck className="h-4 w-4 text-muted-foreground" />
                     <span>{t("adminPanel")}</span>
                   </DropdownMenuItem>
@@ -200,18 +231,39 @@ export default function Header({ user }: { user: CurrentUser | null }) {
       {mobileOpen && (
         <nav className="border-t border-border/50 bg-background lg:hidden" aria-label={t("mobileNavigation")}>
           <div className="container mx-auto grid gap-1 px-4 py-3 text-sm font-semibold">
-            <Link href="/" onClick={() => setMobileOpen(false)} className={navClass(pathname === "/")}>
-              <span className="inline-flex items-center gap-2"><Home className="h-4 w-4" />{t("home")}</span>
-            </Link>
-            <Link href="/books" onClick={() => setMobileOpen(false)} className={navClass(pathname === "/books")}>
-              <span className="inline-flex items-center gap-2"><BookCopy className="h-4 w-4" />{t("books")}</span>
-            </Link>
-            <Link href="/#services" onClick={() => setMobileOpen(false)} className={navClass(false)}>
-              {t("services")}
-            </Link>
-            <a href={storeUrl} target="_blank" rel="noopener noreferrer" onClick={() => setMobileOpen(false)} className={navClass(false)}>
-              <span className="inline-flex items-center gap-2"><Store className="h-4 w-4" />{t("store")}</span>
-            </a>
+            <Link href="/books" onClick={closeMobileMenu} className={navClass(pathname === "/books")}>{t("books")}</Link>
+            <Link href={futureLinks.lessons} onClick={closeMobileMenu} className={navClass()}>{t("lessons")}</Link>
+            <Link href={futureLinks.plans} onClick={closeMobileMenu} className={navClass()}>{t("plans")}</Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileTestsOpen((open) => !open)}
+              className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-start transition-colors hover:bg-muted"
+              aria-expanded={mobileTestsOpen}
+            >
+              <span>{t("tests")}</span>
+              <ChevronDown className={`h-4 w-4 opacity-70 transition-transform ${mobileTestsOpen ? "rotate-180" : ""}`} />
+            </button>
+
+            {mobileTestsOpen && (
+              <div className="grid gap-1 border-s-2 border-brand/20 py-1 ps-3">
+                <Link href={futureLinks.onlineTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                  <Laptop className="h-4 w-4 text-physics" />
+                  <span>{t("onlineTests")}</span>
+                </Link>
+                <Link href={futureLinks.mockTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                  <FileCode className="h-4 w-4 text-chemistry" />
+                  <span>{t("mockTests")}</span>
+                </Link>
+                <Link href={futureLinks.paperTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                  <FileText className="h-4 w-4 text-math" />
+                  <span>{t("paperTests")}</span>
+                </Link>
+              </div>
+            )}
+
+            <Link href={futureLinks.tools} onClick={closeMobileMenu} className={navClass()}>{t("tools")}</Link>
+            <Link href={futureLinks.freeContent} onClick={closeMobileMenu} className={`${navClass()} font-bold text-brand`}>{t("freeContent")}</Link>
           </div>
         </nav>
       )}

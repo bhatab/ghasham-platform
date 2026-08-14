@@ -23,7 +23,7 @@ pnpm install
 pnpm dev
 ```
 
-Prisma Client is generated automatically during install, development, and build. If the schema changes, run `pnpm exec prisma generate` explicitly when needed.
+Prisma Client is generated automatically during install, development, build, and start. If the schema changes, run `pnpm exec prisma generate` explicitly when needed.
 
 ## Environment
 
@@ -86,3 +86,17 @@ Public discoverable pages expose localized metadata, canonical URLs, `robots.txt
 5. Verify Salla webhook signature delivery and Authentica OTP delivery.
 6. Confirm protected book storage is mounted/persistent and not publicly exposed.
 7. Verify `NEXT_PUBLIC_SITE_URL` resolves to the canonical production domain and inspect `/robots.txt` and `/sitemap.xml`.
+
+## Public links and social accounts
+
+Public links are configured from environment variables rather than hard-coded in components. Set these in `.env`/your production environment and restart the app:
+
+- `NEXT_PUBLIC_SITE_URL`
+- `NEXT_PUBLIC_STORE_URL`
+- `NEXT_PUBLIC_SUPPORT_EMAIL`
+- `NEXT_PUBLIC_TELEGRAM_URL`
+- `NEXT_PUBLIC_WHATSAPP_URL`
+- `NEXT_PUBLIC_X_URL`
+- `NEXT_PUBLIC_SNAPCHAT_URL`
+
+The legal pages are available at `/terms`, `/privacy`, `/refund-policy`, and `/cookie-policy`.

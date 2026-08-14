@@ -6,11 +6,14 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { login } from "@/actions/auth";
+import { PhoneField, type PhoneCountry } from "@/components/auth/PhoneField";
 
 export function LoginForm() {
   const t = useTranslations("Login");
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>("SA");
+  const [phone, setPhone] = useState("");
   const [isPending, startTransition] = useTransition();
 
   const handleSubmit = (formData: FormData) => {
@@ -32,10 +35,18 @@ export function LoginForm() {
     <form action={handleSubmit} className="grid gap-4">
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm font-bold text-destructive">{error}</p>}
 
-      <label className="grid gap-2 text-sm font-bold text-foreground">
-        <span>{t("phoneLabel")}</span>
-        <input type="tel" name="phone" inputMode="tel" autoComplete="tel" placeholder={t("phonePlaceholder")} required disabled={isPending} className="h-12 rounded-xl border border-border bg-background px-4 outline-none transition focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:opacity-60" />
-      </label>
+      <PhoneField
+        id="login-phone"
+        name="phone"
+        label={t("phoneLabel")}
+        countryLabel={t("countryCode")}
+        placeholder={t("phonePlaceholder")}
+        country={phoneCountry}
+        value={phone}
+        onCountryChange={setPhoneCountry}
+        onChange={setPhone}
+        disabled={isPending}
+      />
 
       <label className="grid gap-2 text-sm font-bold text-foreground">
         <span>{t("passwordLabel")}</span>

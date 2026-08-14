@@ -65,7 +65,7 @@
   },
   "Login": {
     "title": "Log in",
-    "phonePlaceholder": "Phone number",
+    "phonePlaceholder": "5XXXXXXXX",
     "passwordPlaceholder": "Password",
     "submit": "Log in",
     "description": "Enter your phone number and password to access your educational content.",
@@ -73,11 +73,12 @@
     "passwordLabel": "Password",
     "submitting": "Signing in...",
     "noAccount": "No account yet?",
-    "createAccount": "Create an account"
+    "createAccount": "Create an account",
+    "countryCode": "Country code"
   },
   "Signup": {
     "title": "Create an account",
-    "phonePlaceholder": "Phone number",
+    "phonePlaceholder": "5XXXXXXXX",
     "otpPlaceholder": "Verification code",
     "passwordPlaceholder": "Password",
     "sendCode": "Send code",
@@ -96,7 +97,12 @@
     "hasAccount": "Already have an account?",
     "login": "Sign in",
     "progressLabel": "Account creation steps",
-    "unknownError": "The request could not be completed. Please try again."
+    "unknownError": "The request could not be completed. Please try again.",
+    "countryCode": "Country code",
+    "legalNotice": "By continuing, you acknowledge the",
+    "termsLink": "Terms and Conditions",
+    "and": "and",
+    "privacyLink": "Privacy Policy"
   },
   "Profile": {
     "avatarAlt": "Profile picture",
@@ -148,11 +154,16 @@
     "platformTitle": "Ghasham Educational Platform",
     "description": "An educational platform that brings books, study resources, and learning services together to help you prepare and study efficiently.",
     "platformLinks": "Platform links",
-    "home": "Home",
     "books": "Books",
     "services": "Services",
     "store": "Online store",
-    "followUs": "Follow us",
+    "policies": "Terms and policies",
+    "terms": "Terms and conditions",
+    "privacy": "Privacy policy",
+    "refund": "Return and refund policy",
+    "cookies": "Cookie policy",
+    "contactUs": "Contact us",
+    "socialNotConfigured": "Add social links to the environment file to show them here.",
     "copyright": "All rights reserved to Ghasham Educational Platform"
   },
   "Auth": {
@@ -553,6 +564,22 @@
     "myContent": {
       "title": "My educational content",
       "description": "Manage the educational content activated on your account."
+    },
+    "terms": {
+      "title": "Terms and Conditions",
+      "description": "Terms governing the use of Ghasham Educational Platform and its digital services."
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "description": "How personal data is collected, used, and protected on Ghasham Educational Platform."
+    },
+    "refund": {
+      "title": "Return and Refund Policy",
+      "description": "Policy for return and refund requests relating to digital products and services."
+    },
+    "cookies": {
+      "title": "Cookie Policy",
+      "description": "Details about cookies, sessions, and preferences used by the platform."
     }
   },
   "Errors": {
@@ -563,5 +590,225 @@
     "unexpectedTitle": "Something went wrong",
     "unexpectedDescription": "The request could not be completed. Try again or return to the home page.",
     "tryAgain": "Try again"
+  },
+  "Legal": {
+    "terms": {
+      "title": "Terms and Conditions",
+      "intro": "These terms govern the use of Ghasham Educational Platform and its digital services. By using the platform or creating an account, you agree to these terms and the applicable laws of the Kingdom of Saudi Arabia.",
+      "updatedAt": "Last updated: August 15, 2026",
+      "contactLabel": "Questions",
+      "sections": [
+        {
+          "title": "1. Platform use",
+          "paragraphs": [
+            "The platform provides digital educational content and services. Available features may differ by course, product, or subscription status."
+          ],
+          "bullets": [
+            "Use your account only for personal and lawful purposes.",
+            "Do not share login credentials or bypass access and device restrictions.",
+            "Do not copy or redistribute protected content without authorization."
+          ]
+        },
+        {
+          "title": "2. Accounts and registration",
+          "paragraphs": [
+            "Access to some content may require the phone number used for a purchase and verification that you control it. You are responsible for the accuracy of information you provide and for keeping your account credentials confidential."
+          ]
+        },
+        {
+          "title": "3. Content and intellectual property",
+          "paragraphs": [
+            "Educational content, designs, and materials made available through the platform are protected by applicable rights. A subscription does not transfer ownership or grant a right to resell or republish the materials."
+          ]
+        },
+        {
+          "title": "4. Purchases and activation",
+          "paragraphs": [
+            "Purchases may be verified with the store or e-commerce provider to activate the course or content linked to an order. Pricing, included benefits, and access duration are governed by the information presented at purchase."
+          ]
+        },
+        {
+          "title": "5. Prohibited use",
+          "bullets": [
+            "Attempting to compromise, disrupt, or misuse the platform or its interfaces.",
+            "Circumventing security controls, device limits, or content permissions.",
+            "Using an account or content in a way that violates law or the rights of others."
+          ]
+        },
+        {
+          "title": "6. Changes and availability",
+          "paragraphs": [
+            "We may update the platform, these terms, or certain features for operational, security, or regulatory reasons. Material updates will be reflected in the posted version and effective date where appropriate."
+          ]
+        },
+        {
+          "title": "7. Applicable law",
+          "paragraphs": [
+            "These terms are governed by the laws and regulations applicable in the Kingdom of Saudi Arabia, without limiting mandatory consumer or data-subject rights that cannot legally be waived."
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "intro": "This policy explains the personal data Ghasham Educational Platform may collect, why it is used, how it is protected, and the choices and rights associated with it.",
+      "updatedAt": "Last updated: August 15, 2026",
+      "contactLabel": "Privacy requests",
+      "sections": [
+        {
+          "title": "1. Data we may collect",
+          "bullets": [
+            "Phone number and account information such as name and hashed password.",
+            "Purchase and activation data needed to link an order to educational content.",
+            "Device and session information, including device type and IP address where needed for security and operations.",
+            "Technical, audit, and error logs used to protect and improve the platform.",
+            "Preferences such as language and appearance."
+          ]
+        },
+        {
+          "title": "2. How we use data",
+          "bullets": [
+            "Create accounts, verify phone numbers, and authenticate users.",
+            "Verify eligibility and activate purchased courses and content.",
+            "Manage devices and sessions and prevent abuse or fraud.",
+            "Operate the platform, support users, troubleshoot issues, and improve security.",
+            "Meet applicable legal obligations and respond to lawful requests where required."
+          ]
+        },
+        {
+          "title": "3. Service providers and sharing",
+          "paragraphs": [
+            "We may process or share the minimum data needed with service providers that help operate the platform, such as messaging/verification providers, the store or e-commerce platform, and hosting or database providers. We do not sell personal data to advertisers."
+          ],
+          "bullets": [
+            "Sharing is limited to what is necessary for the specified purpose.",
+            "If personal data is transferred outside Saudi Arabia, applicable transfer requirements and safeguards must be observed."
+          ]
+        },
+        {
+          "title": "4. Retention",
+          "paragraphs": [
+            "We retain data for as long as needed to provide the service, administer accounts and security records, meet legal obligations, or resolve disputes. When retention is no longer required, data is deleted, destroyed, or anonymized as appropriate."
+          ]
+        },
+        {
+          "title": "5. Your rights",
+          "paragraphs": [
+            "Subject to applicable law, you may have rights to understand how your data is processed, access it, request correction or destruction, and withdraw consent where processing is based on consent, subject to cases where continued processing is permitted or required by law."
+          ]
+        },
+        {
+          "title": "6. Security",
+          "paragraphs": [
+            "We use appropriate technical and organizational measures, including access controls, credential hashing/encryption measures, session management, and security logging. No electronic system is completely risk-free, so controls are reviewed and updated over time."
+          ]
+        },
+        {
+          "title": "7. Cookies",
+          "paragraphs": [
+            "The platform uses cookies needed for sessions and for language and appearance preferences. See the separate Cookie Policy for details."
+          ]
+        },
+        {
+          "title": "8. Policy updates",
+          "paragraphs": [
+            "We may update this policy when services or regulatory requirements change. The latest revision date appears at the top of the page, and material changes will be highlighted where appropriate."
+          ]
+        }
+      ]
+    },
+    "refund": {
+      "title": "Return and Refund Policy",
+      "intro": "This policy explains how return and refund requests are handled for digital products and services connected to Ghasham Educational Platform, while preserving rights provided by applicable law.",
+      "updatedAt": "Last updated: August 15, 2026",
+      "contactLabel": "Refund requests",
+      "sections": [
+        {
+          "title": "1. Digital products",
+          "paragraphs": [
+            "Some educational products are digital and may be activated or delivered immediately after an order is verified. Refund eligibility therefore depends on the order status, whether content has been delivered or used, the product terms, and applicable statutory rights."
+          ]
+        },
+        {
+          "title": "2. Cases that warrant review",
+          "bullets": [
+            "Payment was completed but the purchased product or content was not activated.",
+            "A materially different product was activated from the one purchased.",
+            "A defect prevents use of the content and is not resolved within a reasonable period.",
+            "Another statutory return or refund right applies to the transaction."
+          ]
+        },
+        {
+          "title": "3. Cases that may not qualify",
+          "paragraphs": [
+            "To the extent permitted by law, a digital product may not qualify for a refund after it has been delivered or substantially used when it was provided as described and is not defective. This does not limit mandatory consumer rights."
+          ]
+        },
+        {
+          "title": "4. Submitting a request",
+          "paragraphs": [
+            "Provide the phone number used for the purchase, order number, reason for the request, and any information needed to verify the issue. We may check activation and usage status before deciding the request."
+          ]
+        },
+        {
+          "title": "5. Refund processing",
+          "paragraphs": [
+            "Approved refunds are processed through the available method associated with the payment gateway or store used for the transaction. The time for funds to appear may vary by bank or payment provider."
+          ]
+        },
+        {
+          "title": "6. Mandatory rights",
+          "paragraphs": [
+            "If any part of this policy conflicts with a mandatory consumer right under applicable law, the mandatory right prevails to the required extent."
+          ]
+        }
+      ]
+    },
+    "cookies": {
+      "title": "Cookie Policy",
+      "intro": "This policy explains how cookies and similar technologies are used by Ghasham Educational Platform, why they are used, and how you can control some of them.",
+      "updatedAt": "Last updated: August 15, 2026",
+      "contactLabel": "Privacy questions",
+      "sections": [
+        {
+          "title": "1. What are cookies?",
+          "paragraphs": [
+            "Cookies are small files or values stored by a browser to help a website remember a session or preference and perform essential functions securely."
+          ]
+        },
+        {
+          "title": "2. Cookies used by the platform",
+          "bullets": [
+            "Essential session and authentication cookies used to sign in and protect accounts.",
+            "A language preference cookie used to remember your selected language.",
+            "An appearance preference cookie used to remember light, dark, or system mode."
+          ]
+        },
+        {
+          "title": "3. Non-essential cookies",
+          "paragraphs": [
+            "The core platform code does not currently rely on advertising cookies. If analytics, marketing, or third-party services that use non-essential cookies are added later, this policy and the consent mechanism should be updated before those cookies are enabled where required."
+          ]
+        },
+        {
+          "title": "4. Managing cookies",
+          "paragraphs": [
+            "You can delete or block cookies through your browser settings. Blocking essential cookies may prevent sign-in, stop preferences from being remembered, or cause parts of the platform to stop working correctly."
+          ]
+        },
+        {
+          "title": "5. Storage duration",
+          "paragraphs": [
+            "Duration varies by purpose. Some session cookies are short-lived, while language and appearance preferences may persist longer so your choice can be remembered. You can remove them at any time in your browser."
+          ]
+        },
+        {
+          "title": "6. Updates",
+          "paragraphs": [
+            "We update this policy when cookie types or purposes change or when new services affect cookie usage."
+          ]
+        }
+      ]
+    }
   }
 }

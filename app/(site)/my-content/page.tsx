@@ -6,6 +6,7 @@ import MyEducationalContent from "@/components/courses/MyEducationalContent";
 import { getCurrentUser } from "@/lib/auth";
 import { getPageMetadata } from "@/lib/seo";
 import { getSelectedCourse } from "@/lib/courses";
+import { siteConfig } from "@/lib/site-config";
 
 export async function generateMetadata(): Promise<Metadata> {
   return getPageMetadata({ page: "myContent", path: "/my-content", index: false });
@@ -17,7 +18,7 @@ export default async function MyContentPage() {
 
   const t = await getTranslations("MyContent");
   const { courseOptions, selectedCourse } = await getSelectedCourse(user);
-  const storeUrl = process.env.NEXT_PUBLIC_STORE_URL ?? "https://ghasham1.com";
+  const storeUrl = siteConfig.storeUrl;
 
   return (
     <main className="min-h-screen bg-background">
