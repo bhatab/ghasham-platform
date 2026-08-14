@@ -16,22 +16,14 @@ import {
 } from "@/lib/jwt";
 import { logEvent } from "@/lib/logger";
 import { authRateLimit, otpRateLimit, sallaRateLimit } from "@/lib/ratelimit";
-import { redisClient } from "@/lib/redis";
+import {
+  deletePendingRegistration,
+  getPendingRegistration,
+  refreshPendingRegistration,
+  savePendingRegistration,
+  type PendingRegistrationData,
+} from "@/lib/pending-registration";
 
-/**
- * Data structure for pending registrations.
- */
-interface PendingRegistrationData {
-  firstName: string;
-  lastName: string;
-  courseId: string;
-  step: number;
-}
-
-/**
- * Time-to-live (TTL) for pending registrations.
- */
-const REGISTRATION_TTL = 30 * 60;
 
 /**
  * Retrieves the client's IP address.
@@ -91,12 +83,12 @@ async function createSession(user: SessionUser) {
     },
     orderBy: { createdAt: "asc" },
     select: { id: true },
-    take: 3,
   });
 
-  if (activeDevices.length >= 3) {
-    await prisma.refreshToken.update({
-      where: { id: activeDevices[0].id },
+  const sessionsToRevoke = activeDevices.slice(0, Math.max(0, activeDevices.length - 2));
+  if (sessionsToRevoke.length > 0) {
+    await prisma.refreshToken.updateMany({
+      where: { id: { in: sessionsToRevoke.map((session) => session.id) } },
       data: { isRevoked: true, revokedBy: "System" },
     });
   }
@@ -184,6 +176,15 @@ export async function login(formData: FormData) {
       return { error: t("invalidCredentials"), status: 401 };
     }
 
+    const banned = await prisma.bannedUsers.findUnique({
+      where: { phone: user.phone },
+      select: { id: true },
+    });
+    if (banned) {
+      await logEvent("LOGIN_FAILED", { phone, reason: "Account banned" });
+      return { error: t("accountBanned"), status: 403 };
+    }
+
     if (!user.isActive) {
       await logEvent("LOGIN_FAILED", { phone, reason: "Account inactive" });
       return { error: t("accountInactive"), status: 403 };
@@ -263,6 +264,20 @@ export async function refreshSession() {
   ) {
     cookieStore.delete("access_token");
     cookieStore.delete("refresh_token");
+    return { refreshed: false, invalidated: true };
+  }
+
+  const banned = await prisma.bannedUsers.findUnique({
+    where: { phone: session.user.phone },
+    select: { id: true },
+  });
+  if (banned) {
+    cookieStore.delete("access_token");
+    cookieStore.delete("refresh_token");
+    await prisma.refreshToken.updateMany({
+      where: { userId: session.userId, isRevoked: false },
+      data: { isRevoked: true, revokedBy: "Ban" },
+    });
     return { refreshed: false, invalidated: true };
   }
 
@@ -510,12 +525,7 @@ export async function initiateRegistration(phoneRaw: string) {
       step: 1,
     };
 
-    await redisClient.set(
-      `pending_registration:${phone}`,
-      JSON.stringify(registrationPayload),
-      "EX",
-      REGISTRATION_TTL,
-    );
+    await savePendingRegistration(phone, registrationPayload);
 
     return {
       success: true,
@@ -554,8 +564,8 @@ export async function resendOtpForRegistration(phoneRaw: string) {
     return { success: false, status: 429, error: t("waitBeforeResend") };
   }
 
-  const rawData = await redisClient.get(`pending_registration:${phone}`);
-  if (!rawData) {
+  const pendingData = await getPendingRegistration(phone);
+  if (!pendingData) {
     return { success: false, status: 404, error: t("noPendingRegistration") };
   }
 
@@ -565,7 +575,7 @@ export async function resendOtpForRegistration(phoneRaw: string) {
       return { success: false, status: 502, error: t("otpSendFailed") };
     }
 
-    await redisClient.expire(`pending_registration:${phone}`, REGISTRATION_TTL);
+    await refreshPendingRegistration(phone);
 
     return { success: true, status: 200 };
   } catch (error: unknown) {
@@ -601,12 +611,10 @@ export async function verifyOtpForRegistration(phoneRaw: string, otp: string) {
     return { success: false, status: 429, error: t("tooManyRequests") };
   }
 
-  const rawData = await redisClient.get(`pending_registration:${phone}`);
-  if (!rawData) {
+  const pendingData = await getPendingRegistration(phone);
+  if (!pendingData) {
     return { success: false, status: 410, error: t("registrationExpired") };
   }
-
-  const pendingData: PendingRegistrationData = JSON.parse(rawData);
 
   if (pendingData.step !== 1) {
     return { success: false, status: 400, error: t("invalidStep") };
@@ -618,15 +626,7 @@ export async function verifyOtpForRegistration(phoneRaw: string, otp: string) {
   }
 
   pendingData.step = 2;
-  const currentTtl = await redisClient.ttl(`pending_registration:${phone}`);
-  const ttlToSet = currentTtl > 0 ? currentTtl : REGISTRATION_TTL;
-
-  await redisClient.set(
-    `pending_registration:${phone}`,
-    JSON.stringify(pendingData),
-    "EX",
-    ttlToSet,
-  );
+  await savePendingRegistration(phone, pendingData, true);
 
   return { success: true, status: 200 };
 }
@@ -656,16 +656,14 @@ export async function completeRegistration(userData: {
     return { success: false, status: 400, error: t("weakPassword") };
   }
 
-  const rawData = await redisClient.get(`pending_registration:${phone}`);
-  if (!rawData) {
+  const registrationData = await getPendingRegistration(phone);
+  if (!registrationData) {
     await logEvent("REGISTRATION_COMPLETE_FAILED", {
       phone,
       reason: "No registration data found or expired",
     });
     return { success: false, status: 410, error: t("registrationExpired") };
   }
-
-  const registrationData: PendingRegistrationData = JSON.parse(rawData);
 
   if (registrationData.step !== 2) {
     await logEvent("REGISTRATION_COMPLETE_FAILED", {
@@ -719,7 +717,7 @@ export async function completeRegistration(userData: {
       return user;
     });
 
-    await redisClient.del(`pending_registration:${phone}`);
+    await deletePendingRegistration(phone);
     await createSession(user);
 
     return { success: true, status: 200 };

@@ -22,6 +22,7 @@ model User {
 
     refreshTokens    RefreshToken[]
     activatedCourses ActivatedCourses[]
+    bookDownloads    BookDownload[]
 
     @@map("user")
 }
@@ -138,11 +139,56 @@ model Books {
     createdAt   DateTime    @default(now())
     updatedAt   DateTime    @updatedAt
 
-    course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+    course     AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+    downloads  BookDownload[]
 
     @@index([courseId])
     @@index([subject])
     @@map("books")
+}
+
+
+
+model PendingRegistration {
+    phone      String   @id @db.VarChar(32)
+    firstName  String?  @db.VarChar(80)
+    lastName   String?  @db.VarChar(80)
+    courseIds  String   @db.Text
+    step       Int      @default(1)
+    expiresAt  DateTime
+    createdAt  DateTime @default(now())
+    updatedAt  DateTime @updatedAt
+
+    @@index([expiresAt])
+    @@map("pending_registrations")
+}
+
+model BookDownload {
+    id          String             @id @default(cuid())
+    userId      String
+    bookId      String
+    fileName    String
+    ipAddress   String?            @db.VarChar(64)
+    userAgent   String?            @db.VarChar(500)
+    status      BookDownloadStatus @default(preparing)
+    failureCode String?            @db.VarChar(80)
+    createdAt   DateTime           @default(now())
+    completedAt DateTime?
+
+    user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+    book Books @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+    @@index([userId, createdAt])
+    @@index([bookId, createdAt])
+    @@index([status, createdAt])
+    @@map("book_downloads")
+}
+
+enum BookDownloadStatus {
+    preparing
+    success
+    failed
+    blocked
 }
 
 enum BookSubject {

@@ -7,24 +7,25 @@ import { useTranslations } from "next-intl";
 
 import { login } from "@/actions/auth";
 import { PhoneField, type PhoneCountry } from "@/components/auth/PhoneField";
+import { useToast } from "@/components/ui/Toast";
 
 export function LoginForm() {
   const t = useTranslations("Login");
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>("SA");
   const [phone, setPhone] = useState("");
   const [isPending, startTransition] = useTransition();
 
   const handleSubmit = (formData: FormData) => {
-    setError(null);
     startTransition(async () => {
       const result = await login(formData);
       if (result?.error) {
-        setError(result.error);
+        toast.error(t("loginFailed"), result.error);
         return;
       }
       if (result?.success) {
+        toast.success(t("loginSuccess"));
         router.replace("/");
         router.refresh();
       }
@@ -33,8 +34,6 @@ export function LoginForm() {
 
   return (
     <form action={handleSubmit} className="grid gap-4">
-      {error && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm font-bold text-destructive">{error}</p>}
-
       <PhoneField
         id="login-phone"
         name="phone"

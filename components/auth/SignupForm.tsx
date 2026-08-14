@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { PhoneField, toInternationalPhone, type PhoneCountry } from "@/components/auth/PhoneField";
+import { useToast } from "@/components/ui/Toast";
 import {
   completeRegistration,
   initiateRegistration,
@@ -16,23 +17,20 @@ import {
 export default function SignupForm() {
   const t = useTranslations("Signup");
   const router = useRouter();
+  const toast = useToast();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>("SA");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const submittedPhone = toInternationalPhone(phoneCountry, phone);
 
   const run = (action: () => Promise<{ success?: boolean; error?: string }>, onSuccess: () => void) => {
-    setError(null);
-    setNotice(null);
     startTransition(async () => {
       const result = await action();
       if (!result.success) {
-        setError(result.error || t("unknownError"));
+        toast.error(t("actionFailed"), result.error || t("unknownError"));
         return;
       }
       onSuccess();
@@ -47,8 +45,6 @@ export default function SignupForm() {
         ))}
       </div>
 
-      {error && <p role="alert" className="mb-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm font-bold text-destructive">{error}</p>}
-      {notice && <p role="status" className="mb-4 rounded-xl bg-brand/10 px-4 py-3 text-sm font-bold text-brand">{notice}</p>}
 
       {step === 1 && (
         <form onSubmit={(event) => { event.preventDefault(); run(() => initiateRegistration(submittedPhone), () => setStep(2)); }} className="grid gap-4">
@@ -81,7 +77,7 @@ export default function SignupForm() {
             <input type="text" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={t("otpPlaceholder")} required disabled={isPending} className="h-12 rounded-xl border border-border bg-background px-4 text-center tracking-[0.35em] outline-none transition focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:opacity-60" />
           </label>
           <button type="submit" disabled={isPending} className="h-12 rounded-xl bg-brand px-5 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-60">{isPending ? t("working") : t("verifyCode")}</button>
-          <button type="button" disabled={isPending} onClick={() => run(() => resendOtpForRegistration(submittedPhone), () => setNotice(t("codeResent")))} className="text-sm font-bold text-brand hover:underline disabled:opacity-60">{t("resendCode")}</button>
+          <button type="button" disabled={isPending} onClick={() => run(() => resendOtpForRegistration(submittedPhone), () => toast.success(t("codeResent")))} className="text-sm font-bold text-brand hover:underline disabled:opacity-60">{t("resendCode")}</button>
         </form>
       )}
 

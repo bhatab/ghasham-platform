@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Ban,
   BookOpen,
+  Bug,
   ChevronLeft,
   GraduationCap,
   Home,
@@ -72,8 +73,10 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
     { href: "/admin", label: t("dashboard"), icon: Home, permissions: null },
     { href: "/admin/students", label: t("students"), icon: Users, permissions: ["USERS_VIEW", "USERS_CREATE", "USERS_EDIT", "USERS_DELETE"] },
     { href: "/admin/admins", label: t("admins"), icon: ShieldCheck, permissions: ["ADMINS_VIEW", "ADMINS_CREATE", "ADMINS_EDIT", "ADMINS_DELETE"] },
-    { href: "/admin/content", label: t("content"), icon: BookOpen, permissions: ["COURSES_VIEW", "COURSES_CREATE", "COURSES_EDIT", "COURSES_DELETE"] },
+    { href: "/admin/content", label: t("content"), icon: GraduationCap, permissions: ["COURSES_VIEW", "COURSES_CREATE", "COURSES_EDIT", "COURSES_DELETE"] },
+    { href: "/admin/books", label: t("books"), icon: BookOpen, permissions: ["BOOKS_VIEW", "BOOKS_CREATE", "BOOKS_EDIT", "BOOKS_DELETE", "FILES_VIEW", "FILES_UPLOAD", "FILES_DELETE"] },
     { href: "/admin/bans", label: t("bannedUsers"), icon: Ban, permissions: ["BANS_VIEW", "BANS_EDIT"] },
+    { href: "/admin/errors", label: t("errors"), icon: Bug, permissions: ["SETTINGS_VIEW", "ADMIN_DASHBOARD_VIEW"] },
     { href: "/admin/settings", label: t("settings"), icon: Settings, permissions: ["SETTINGS_VIEW", "SETTINGS_EDIT"] },
   ];
 
@@ -195,9 +198,11 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
 }
 
 function SidebarLink({ item, active, onClick }: { item: NavItem; active: boolean; onClick: () => void }) {
+  const Icon = item.icon;
   return (
     <Link href={item.href} onClick={onClick} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${active ? "bg-brand text-white shadow-sm shadow-brand/20" : "text-foreground hover:bg-muted"}`}>
-      <span>{item.label}</span>
+      <Icon className="size-[18px] shrink-0" aria-hidden="true" />
+      <span className="truncate">{item.label}</span>
     </Link>
   );
 }

@@ -10,6 +10,7 @@ import { getTokenExpiry } from "@/lib/jwt";
 import { getSiteUrl } from "@/lib/seo";
 import { ThemeProvider } from "@/components/themeProvider";
 import SessionRefresh from "@/components/auth/SessionRefresh";
+import { ToastProvider } from "@/components/ui/Toast";
 
 const tajawal = Tajawal({
   subsets: ["arabic", "latin"],
@@ -101,8 +102,10 @@ export default async function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            <SessionRefresh initialDelayMs={initialRefreshDelayMs} />
-            {children}
+            <ToastProvider>
+              <SessionRefresh initialDelayMs={initialRefreshDelayMs} />
+              {children}
+            </ToastProvider>
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>

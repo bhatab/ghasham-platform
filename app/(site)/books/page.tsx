@@ -37,9 +37,11 @@ export default async function BooksPage() {
   if (!user) {
     return (
       <main className="flex min-h-[calc(100vh-80px)] flex-1 flex-col bg-background">
-        <section className="container mx-auto flex min-h-[calc(100vh-80px)] max-w-7xl flex-1 flex-col justify-between px-5 py-12 lg:px-8">
-          <h1 className="mb-8 text-3xl font-black text-foreground">{t("title")}</h1>
-          <LockedOverlay />
+        <section className="container mx-auto w-full max-w-7xl px-5 py-10 lg:px-8 lg:py-12">
+          <h1 className="mb-6 text-3xl font-black text-foreground">{t("title")}</h1>
+          <div className="max-w-3xl">
+            <LockedOverlay />
+          </div>
         </section>
       </main>
     );
