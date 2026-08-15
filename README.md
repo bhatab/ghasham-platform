@@ -88,13 +88,13 @@ For PDF downloads the server uses a two-stage design to keep normal traffic ligh
 
 If a trackable PDF cannot be prepared, the API refuses to send an untracked raw copy. The student UI reports unsupported embedded browsers and download failures with the platform toast system.
 
-Books are managed only inside each course, split by the four subjects and linked to a curriculum. Administrators can order books within each subject, open per-book download logs, inspect a student's recent downloads, and upload a returned/student PDF from the main students page to identify its embedded Download ID and resolve the student, book, course, curriculum, IP, User-Agent, status, and original download time. `/admin/books` is retained only as a backwards-compatible redirect and is not part of the admin navigation.
+Books are managed only inside a course. Every curriculum subject entry owns exactly one book slot; administrators cannot create standalone books. The book title follows the curriculum name. When the slot has no PDF, the student interface derives the “Coming soon” state automatically. Administrators can upload or replace the PDF, remove only the file while preserving download history, hide the slot, reorder it inside its subject, open its download log, and identify returned student PDFs from the main students page. `/admin/books` remains only as a backwards-compatible redirect and is not part of admin navigation.
 
 ## Curricula, sections, and lessons
 
-Each course owns its own curriculum structure. Curricula are grouped under the four subjects (`math`, `physics`, `chemistry`, and `biology`); the same curriculum name may exist once per subject, and each curriculum has independent capability flags for books, explanations, and online tests plus visibility and ordering. Books reference a curriculum, so the same curriculum names drive both administration and the student-facing content structure.
+A new curriculum is unified across Math, Physics, Chemistry, and Biology by default. This creates one subject entry for each subject under a shared curriculum group, while still allowing each subject to own its own book and lesson structure. An administrator can instead create a curriculum for one subject only.
 
-A curriculum can contain ordered sections, and each section can contain ordered lessons. A curriculum may also point to another curriculum in the same subject as its lesson-structure source. Linked curricula do not duplicate lessons; they resolve to the canonical source curriculum so later edits remain synchronized and relation chains are avoided.
+Curricula can enable explanations and online tests and can be hidden from students. Each subject entry can contain ordered sections and lessons. A subject entry may point to another curriculum in the same subject as its lesson-structure source. Linked curricula do not duplicate lesson data; they resolve to the canonical source so edits stay synchronized and circular links are rejected.
 
 The student explanations entry point is `/lessons`. It shows the four subjects and only visible curricula that have explanations enabled for the student's active course. `/lessons/[curriculumId]` is intentionally a clean player placeholder for now; the route and authorization model are ready for the future lesson player.
 

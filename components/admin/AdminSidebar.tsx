@@ -15,6 +15,7 @@ import {
   GraduationCap,
   Home,
   Languages,
+  ListTree,
   LogOut,
   Menu,
   Moon,
@@ -81,6 +82,7 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
 
   const courseItems: NavItem[] = currentCourse
     ? [
+        { href: `/admin/courses/${currentCourse.id}/curricula`, label: t("curriculaAndLessons"), icon: ListTree, permissions: ["COURSES_VIEW", "COURSES_EDIT"] },
         { href: `/admin/courses/${currentCourse.id}/books`, label: t("books"), icon: BookOpen, permissions: ["BOOKS_VIEW", "BOOKS_CREATE", "BOOKS_EDIT", "BOOKS_DELETE", "FILES_VIEW", "FILES_UPLOAD", "FILES_DELETE"] },
         { href: `/admin/courses/${currentCourse.id}/students`, label: t("courseStudents"), icon: Users, permissions: ["ENROLLMENTS_VIEW", "ENROLLMENTS_EDIT"] },
         { href: `/admin/courses/${currentCourse.id}/settings`, label: t("courseSettings"), icon: Settings, permissions: ["COURSES_VIEW", "COURSES_EDIT", "COURSES_DELETE"] },

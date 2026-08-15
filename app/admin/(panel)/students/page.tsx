@@ -1,6 +1,5 @@
 import { getAdminMetadata } from "@/lib/seo";
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { Ban, Download, Eye, FileSearch, Plus, ShieldCheck, Smartphone } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -16,7 +15,9 @@ import {
 } from "@/actions/admin/users/write";
 import { AdminActionsMenu } from "@/components/admin/AdminActionsMenu";
 import { AdminListFilters } from "@/components/admin/AdminListFilters";
+import { AdminPagination } from "@/components/admin/AdminPagination";
 import { AdminModal } from "@/components/admin/AdminModal";
+import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { PhoneField } from "@/components/admin/PhoneField";
@@ -280,17 +281,7 @@ export default async function AdminStudentsPage({
         />
       )}
 
-      {totalPages > 1 && (
-        <nav className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3" aria-label={t("pagination")}>
-          <Button asChild variant="outline" size="sm">
-            <Link aria-disabled={page <= 1} href={`?${queryString.toString()}${queryString.size ? "&" : ""}page=${Math.max(1, page - 1)}`}>{t("previous")}</Link>
-          </Button>
-          <span className="text-sm text-muted-foreground">{page} / {totalPages}</span>
-          <Button asChild variant="outline" size="sm">
-            <Link aria-disabled={page >= totalPages} href={`?${queryString.toString()}${queryString.size ? "&" : ""}page=${Math.min(totalPages, page + 1)}`}>{t("next")}</Link>
-          </Button>
-        </nav>
-      )}
+      <AdminPagination page={page} totalPages={totalPages} previousLabel={t("previous")} nextLabel={t("next")} ariaLabel={t("pagination")} baseQuery={queryString} />
     </div>
   );
 }
@@ -403,10 +394,11 @@ function RegisteredStudentsTable({
 
                   <PermissionGuard permission="USERS_DELETE">
                     <AdminModal title={t("deleteStudent")} size="md" trigger={<Button size="sm" variant="ghost" color="destructive">{t("delete")}</Button>}>
-                      <form action={deleteStudent} className="grid gap-3">
+                      <form action={deleteStudent} className="grid gap-4">
                         <input type="hidden" name="userId" value={student.id} />
-                        <input name="confirmation" required pattern="DELETE" placeholder={t("typeDeleteToConfirm")} />
-                        <Button type="submit" color="destructive">{t("confirmDelete")}</Button>
+                        <input type="hidden" name="confirmation" value="DELETE" />
+                        <p className="text-sm leading-6 text-muted-foreground">{t("deleteStudentWarning")}</p>
+                        <HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} />
                       </form>
                     </AdminModal>
                   </PermissionGuard>
@@ -541,7 +533,7 @@ function PendingStudentsTable({ students, count, t, contents, contentNames }: { 
                 <AdminActionsMenu label={t("actionsColumn")}>
                   <PermissionGuard anyOf={["USERS_EDIT", "ALLOWLIST_EDIT"]}><PendingStudentModal title={t("editPendingStudent")} trigger={<Button size="sm" variant="ghost">{t("editLabel")}</Button>} t={t} contents={contents} contentNames={contentNames} student={{ ...student, selectedCodes, ...phoneDefaults }} /></PermissionGuard>
                   <PermissionGuard permission="BANS_EDIT"><AdminModal title={t("banStudent")} size="md" trigger={<Button size="sm" variant="ghost" color="destructive">{t("banPhone")}</Button>}><form action={banPendingStudent} className="grid gap-4"><input type="hidden" name="id" value={student.id} /><label className="grid gap-2 text-sm font-bold">{t("banReason")}<textarea name="reason" rows={3} maxLength={300} /></label><Button type="submit" color="destructive">{t("banStudent")}</Button></form></AdminModal></PermissionGuard>
-                  <PermissionGuard anyOf={["USERS_DELETE", "ALLOWLIST_EDIT"]}><form action={removePendingStudent}><input type="hidden" name="id" value={student.id} /><Button type="submit" size="sm" variant="ghost" color="destructive">{t("delete")}</Button></form></PermissionGuard>
+                  <PermissionGuard anyOf={["USERS_DELETE", "ALLOWLIST_EDIT"]}><AdminModal title={t("deletePendingStudent")} size="md" trigger={<Button size="sm" variant="ghost" color="destructive">{t("delete")}</Button>}><form action={removePendingStudent} className="grid gap-4"><input type="hidden" name="id" value={student.id} /><p className="text-sm leading-6 text-muted-foreground">{t("deletePendingStudentWarning")}</p><HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} /></form></AdminModal></PermissionGuard>
                 </AdminActionsMenu>
               </div>
             </article>

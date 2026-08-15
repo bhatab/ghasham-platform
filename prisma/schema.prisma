@@ -131,13 +131,16 @@ model BannedUsers {
 model Curriculum {
     id              String      @id @default(cuid())
     courseId        String
+    groupId         String      @db.VarChar(64)
     name            String      @db.VarChar(120)
     subject         BookSubject
-    hasBooks        Boolean     @default(true)
+    isUnified       Boolean     @default(false)
     hasLessons      Boolean     @default(true)
     hasOnlineTests  Boolean     @default(false)
     isVisible       Boolean     @default(true)
+    bookVisible     Boolean     @default(true)
     sortOrder       Int         @default(0)
+    bookSortOrder   Int         @default(0)
     lessonsSourceId String?
     createdAt       DateTime    @default(now())
     updatedAt       DateTime    @updatedAt
@@ -146,10 +149,12 @@ model Curriculum {
     lessonsSource   Curriculum?      @relation("CurriculumLessonSource", fields: [lessonsSourceId], references: [id], onDelete: SetNull)
     linkedCurricula Curriculum[]     @relation("CurriculumLessonSource")
     sections        CurriculumSection[]
-    books           Books[]
+    book            Books?
 
     @@unique([courseId, subject, name])
+    @@index([courseId, groupId])
     @@index([courseId, subject, sortOrder])
+    @@index([courseId, subject, bookSortOrder])
     @@index([lessonsSourceId])
     @@map("curricula")
 }
@@ -186,17 +191,15 @@ model Lesson {
 model Books {
     id                      String      @id @default(cuid())
     title                   String
-    filePath                String
+    filePath                String?
     subject                 BookSubject @default(math)
-    status                  BookStatus  @default(available)
     isVisible               Boolean     @default(true)
-    isSecondary             Boolean     @default(false)
     sortOrder               Int         @default(0)
     metadataTemplateVersion Int         @default(0)
     metadataOffset          Int?
     metadataSlotSize        Int         @default(1024)
     courseId                String
-    curriculumId            String?
+    curriculumId            String?     @unique
     createdAt               DateTime    @default(now())
     updatedAt               DateTime    @updatedAt
 
@@ -207,7 +210,6 @@ model Books {
     @@index([courseId])
     @@index([subject])
     @@index([courseId, subject, sortOrder])
-    @@index([curriculumId, sortOrder])
     @@map("books")
 }
 
@@ -258,9 +260,4 @@ enum BookSubject {
     physics
     chemistry
     biology
-}
-
-enum BookStatus {
-    available
-    coming_soon
 }

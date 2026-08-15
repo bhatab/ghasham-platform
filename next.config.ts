@@ -1,11 +1,23 @@
 import type { NextConfig } from "next";
+import { networkInterfaces } from "node:os";
 import createNextIntlPlugin from "next-intl/plugin";
 
 
-const allowedDevOrigins = (process.env.NEXT_ALLOWED_DEV_ORIGINS ?? "localhost,127.0.0.1")
+const configuredDevOrigins = (process.env.NEXT_ALLOWED_DEV_ORIGINS ?? "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
+
+const localNetworkOrigins = Object.values(networkInterfaces())
+  .flatMap((entries) => entries ?? [])
+  .filter((entry) => entry.family === "IPv4" && !entry.internal)
+  .map((entry) => entry.address);
+
+// Keep App Router navigation/prefetch working when the dev server is opened
+// through the machine's LAN IP (phone/tablet testing) instead of localhost.
+const allowedDevOrigins = Array.from(
+  new Set(["localhost", "127.0.0.1", ...localNetworkOrigins, ...configuredDevOrigins]),
+);
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },

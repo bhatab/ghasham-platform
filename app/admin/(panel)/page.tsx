@@ -28,7 +28,7 @@ export default async function AdminDashboardPage() {
   const definitions = [
     permissions.can("USERS_VIEW") ? { key: "students", label: t("studentsStat"), href: "/admin/students", value: prisma.user.count({ where: { isAdmin: false, permissions: "0", ...studentScope } }) } : null,
     permissions.can("COURSES_VIEW") ? { key: "content", label: t("educationalContentCount"), href: "/admin/content", value: prisma.availableCourses.count({ where: courseScope }) } : null,
-    permissions.canAny(["BOOKS_VIEW", "FILES_VIEW"]) ? { key: "books", label: t("filesStat"), href: "/admin/content", value: prisma.books.count({ where: { course: courseScope } }) } : null,
+    permissions.canAny(["BOOKS_VIEW", "FILES_VIEW"]) ? { key: "books", label: t("filesStat"), href: "/admin/content", value: prisma.books.count({ where: { course: courseScope, filePath: { not: null }, curriculumId: { not: null } } }) } : null,
     permissions.can("ADMINS_VIEW") ? { key: "admins", label: t("adminsCount"), href: "/admin/admins", value: prisma.user.count({ where: { OR: [{ isAdmin: true }, { permissions: { not: "0" } }] } }) } : null,
   ].filter((item): item is NonNullable<typeof item> => Boolean(item));
 
@@ -54,9 +54,9 @@ export default async function AdminDashboardPage() {
       )}
 
       <div className="flex flex-wrap gap-2">
-        {permissions.can("USERS_VIEW") && <Link href="/admin/students"><Button variant="outline"><Users className="size-4" />{t("students")}</Button></Link>}
-        {permissions.can("COURSES_VIEW") && <Link href="/admin/content"><Button variant="outline">{t("content")}</Button></Link>}
-        {permissions.can("BANS_VIEW") && <Link href="/admin/bans"><Button variant="outline"><ShieldCheck className="size-4" />{t("bannedUsers")}</Button></Link>}
+        {permissions.can("USERS_VIEW") && <Button asChild variant="outline"><Link href="/admin/students"><Users className="size-4" />{t("students")}</Link></Button>}
+        {permissions.can("COURSES_VIEW") && <Button asChild variant="outline"><Link href="/admin/content">{t("content")}</Link></Button>}
+        {permissions.can("BANS_VIEW") && <Button asChild variant="outline"><Link href="/admin/bans"><ShieldCheck className="size-4" />{t("bannedUsers")}</Link></Button>}
       </div>
     </div>
   );
