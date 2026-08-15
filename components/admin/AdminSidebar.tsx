@@ -74,7 +74,6 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
     { href: "/admin/students", label: t("students"), icon: Users, permissions: ["USERS_VIEW", "USERS_CREATE", "USERS_EDIT", "USERS_DELETE"] },
     { href: "/admin/admins", label: t("admins"), icon: ShieldCheck, permissions: ["ADMINS_VIEW", "ADMINS_CREATE", "ADMINS_EDIT", "ADMINS_DELETE"] },
     { href: "/admin/content", label: t("content"), icon: GraduationCap, permissions: ["COURSES_VIEW", "COURSES_CREATE", "COURSES_EDIT", "COURSES_DELETE"] },
-    { href: "/admin/books", label: t("books"), icon: BookOpen, permissions: ["BOOKS_VIEW", "BOOKS_CREATE", "BOOKS_EDIT", "BOOKS_DELETE", "FILES_VIEW", "FILES_UPLOAD", "FILES_DELETE"] },
     { href: "/admin/bans", label: t("bannedUsers"), icon: Ban, permissions: ["BANS_VIEW", "BANS_EDIT"] },
     { href: "/admin/errors", label: t("errors"), icon: Bug, permissions: ["SETTINGS_VIEW", "ADMIN_DASHBOARD_VIEW"] },
     { href: "/admin/settings", label: t("settings"), icon: Settings, permissions: ["SETTINGS_VIEW", "SETTINGS_EDIT"] },
@@ -167,7 +166,7 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
                     {courses.map((course) => {
                       const name = getCourseDisplayName(course.shortCode, (key) => courseT(key));
                       return (
-                        <Link key={course.id} href={`/admin/courses/${course.id}/books`} onClick={closeMobile} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-foreground transition hover:bg-muted">
+                        <Link key={course.id} href={`/admin/courses/${course.id}/curricula`} onClick={closeMobile} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-foreground transition hover:bg-muted">
                           <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${course.isActive ? "bg-brand/10 text-brand" : "bg-muted text-muted-foreground"}`}><GraduationCap className="size-4" /></span>
                           <span className="min-w-0 flex-1"><span className="block truncate font-bold">{name}</span></span>
                           <ChevronLeft className="size-4 text-muted-foreground rtl:rotate-0 ltr:rotate-180" />

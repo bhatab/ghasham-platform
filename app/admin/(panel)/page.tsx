@@ -28,7 +28,7 @@ export default async function AdminDashboardPage() {
   const definitions = [
     permissions.can("USERS_VIEW") ? { key: "students", label: t("studentsStat"), href: "/admin/students", value: prisma.user.count({ where: { isAdmin: false, permissions: "0", ...studentScope } }) } : null,
     permissions.can("COURSES_VIEW") ? { key: "content", label: t("educationalContentCount"), href: "/admin/content", value: prisma.availableCourses.count({ where: courseScope }) } : null,
-    permissions.canAny(["BOOKS_VIEW", "FILES_VIEW"]) ? { key: "books", label: t("filesStat"), href: "/admin/books", value: prisma.books.count({ where: { course: courseScope } }) } : null,
+    permissions.canAny(["BOOKS_VIEW", "FILES_VIEW"]) ? { key: "books", label: t("filesStat"), href: "/admin/content", value: prisma.books.count({ where: { course: courseScope } }) } : null,
     permissions.can("ADMINS_VIEW") ? { key: "admins", label: t("adminsCount"), href: "/admin/admins", value: prisma.user.count({ where: { OR: [{ isAdmin: true }, { permissions: { not: "0" } }] } }) } : null,
   ].filter((item): item is NonNullable<typeof item> => Boolean(item));
 

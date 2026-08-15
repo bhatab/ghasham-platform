@@ -59,13 +59,14 @@ model ApiTokens {
 
 model AvailableCourses {
     id               String             @id @default(cuid())
-    shortCode        String             @unique @db.VarChar(6) // Format: 2 letters + 4 digits, e.g. en2023
+    shortCode        String             @unique @db.VarChar(6)
     startingDate     DateTime
     endingDate       DateTime
     isActive         Boolean            @default(true)
     activatedCourses ActivatedCourses[]
     knownAlloweds    KnownAllowed[]
     books            Books[]
+    curricula        Curriculum[]
 
     @@index([isActive])
     @@map("available_courses")
@@ -118,7 +119,7 @@ model KnownAllowed {
 model BannedUsers {
     id        String   @id @default(cuid())
     phone     String   @unique()
-    type      String   @default("P") // T or P
+    type      String   @default("P")
     reason    String?
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
@@ -127,27 +128,88 @@ model BannedUsers {
     @@map("banned_users")
 }
 
-model Books {
-    id          String      @id @default(cuid())
-    title       String
-    filePath    String
-    subject     BookSubject @default(math)
-    status      BookStatus  @default(available)
-    isVisible   Boolean     @default(true)
-    isSecondary Boolean     @default(false)
-    courseId    String
-    createdAt   DateTime    @default(now())
-    updatedAt   DateTime    @updatedAt
+model Curriculum {
+    id              String      @id @default(cuid())
+    courseId        String
+    name            String      @db.VarChar(120)
+    subject         BookSubject
+    hasBooks        Boolean     @default(true)
+    hasLessons      Boolean     @default(true)
+    hasOnlineTests  Boolean     @default(false)
+    isVisible       Boolean     @default(true)
+    sortOrder       Int         @default(0)
+    lessonsSourceId String?
+    createdAt       DateTime    @default(now())
+    updatedAt       DateTime    @updatedAt
 
-    course     AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
-    downloads  BookDownload[]
+    course          AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+    lessonsSource   Curriculum?      @relation("CurriculumLessonSource", fields: [lessonsSourceId], references: [id], onDelete: SetNull)
+    linkedCurricula Curriculum[]     @relation("CurriculumLessonSource")
+    sections        CurriculumSection[]
+    books           Books[]
+
+    @@unique([courseId, subject, name])
+    @@index([courseId, subject, sortOrder])
+    @@index([lessonsSourceId])
+    @@map("curricula")
+}
+
+model CurriculumSection {
+    id           String   @id @default(cuid())
+    curriculumId String
+    title        String   @db.VarChar(160)
+    sortOrder    Int      @default(0)
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    curriculum Curriculum @relation(fields: [curriculumId], references: [id], onDelete: Cascade)
+    lessons    Lesson[]
+
+    @@index([curriculumId, sortOrder])
+    @@map("curriculum_sections")
+}
+
+model Lesson {
+    id        String   @id @default(cuid())
+    sectionId String
+    title     String   @db.VarChar(180)
+    sortOrder Int      @default(0)
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    section CurriculumSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+    @@index([sectionId, sortOrder])
+    @@map("lessons")
+}
+
+model Books {
+    id                      String      @id @default(cuid())
+    title                   String
+    filePath                String
+    subject                 BookSubject @default(math)
+    status                  BookStatus  @default(available)
+    isVisible               Boolean     @default(true)
+    isSecondary             Boolean     @default(false)
+    sortOrder               Int         @default(0)
+    metadataTemplateVersion Int         @default(0)
+    metadataOffset          Int?
+    metadataSlotSize        Int         @default(1024)
+    courseId                String
+    curriculumId            String?
+    createdAt               DateTime    @default(now())
+    updatedAt               DateTime    @updatedAt
+
+    course      AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+    curriculum  Curriculum?      @relation(fields: [curriculumId], references: [id], onDelete: SetNull)
+    downloads   BookDownload[]
 
     @@index([courseId])
     @@index([subject])
+    @@index([courseId, subject, sortOrder])
+    @@index([curriculumId, sortOrder])
     @@map("books")
 }
-
-
 
 model PendingRegistration {
     phone      String   @id @db.VarChar(32)

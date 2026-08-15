@@ -1,7 +1,7 @@
 import { getAdminMetadata } from "@/lib/seo";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Ban, Download, Eye, Plus, ShieldCheck, Smartphone } from "lucide-react";
+import { Ban, Download, Eye, FileSearch, Plus, ShieldCheck, Smartphone } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import type { Prisma } from "@/app/generated/prisma/client";
@@ -20,6 +20,7 @@ import { AdminModal } from "@/components/admin/AdminModal";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { PhoneField } from "@/components/admin/PhoneField";
+import { StudentBookTraceTool } from "@/components/admin/StudentBookTraceTool";
 import { Button } from "@/components/ui/Button";
 import { requireAdminUser } from "@/lib/admin";
 import { getCourseDisplayName } from "@/lib/course-code";
@@ -212,15 +213,24 @@ export default async function AdminStudentsPage({
       <PageHeader
         title={t("studentsTitle")}
         actions={
-          <PermissionGuard anyOf={["USERS_CREATE", "ALLOWLIST_EDIT"]}>
-            <PendingStudentModal
-              title={t("addPendingStudent")}
-              trigger={<Button color="brand"><Plus className="size-4" />{t("addStudent")}</Button>}
-              t={t}
-              contents={contents}
-              contentNames={contentNames}
-            />
-          </PermissionGuard>
+          <div className="flex flex-wrap items-center gap-2">
+            <PermissionGuard allOf={["USERS_VIEW", "BOOKS_VIEW"]}>
+              <AdminModal title={t("traceBookCopy")} size="xl" trigger={<Button variant="outline"><FileSearch className="size-4" />{t("traceBookCopy")}</Button>}>
+                <StudentBookTraceTool labels={{
+                  description: t("traceBookDescription"), chooseFile: t("choosePdfCopy"), analyze: t("analyzePdfCopy"), analyzing: t("analyzingPdfCopy"), matchFound: t("traceMatchFound"), openStudent: t("openStudent"), phone: t("phoneColumn"), studentId: t("studentId"), book: t("fileTitle"), curriculum: t("curriculumName"), course: t("educationalContent"), downloadId: t("downloadId"), ip: t("ipAddress"), status: t("statusColumn"), downloadTime: t("downloadTime"), failureCode: t("downloadFailureCode"), userAgent: t("userAgent"), INVALID_FILE: t("traceInvalidFile"), NO_TRACKING_DATA: t("traceNoTrackingData"), RECORD_NOT_FOUND: t("traceRecordNotFound"), NO_PERMISSION: t("noPermission"), unknownError: t("traceUnknownError")
+                }} />
+              </AdminModal>
+            </PermissionGuard>
+            <PermissionGuard anyOf={["USERS_CREATE", "ALLOWLIST_EDIT"]}>
+              <PendingStudentModal
+                title={t("addPendingStudent")}
+                trigger={<Button color="brand"><Plus className="size-4" />{t("addStudent")}</Button>}
+                t={t}
+                contents={contents}
+                contentNames={contentNames}
+              />
+            </PermissionGuard>
+          </div>
         }
       />
 

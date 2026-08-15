@@ -10,7 +10,7 @@ Educational platform built with Next.js for protected learning content, student 
 - Redis for distributed rate limiting and best-effort caching, with safe local fallbacks where availability should not block authentication
 - Salla for purchase/access verification
 - Authentica for SMS OTP
-- `pdf-lib` for per-download PDF metadata
+- `pdf-lib` for one-time preparation of trackable PDF templates; normal downloads use lightweight streaming metadata patching
 
 ## Local setup
 
@@ -64,7 +64,7 @@ Never edit production tables manually for application changes. Review migrations
 pnpm exec prisma migrate deploy
 ```
 
-The download-tracking migration adds `pending_registrations` and `book_downloads`.
+The authentication/download migration adds `pending_registrations` and `book_downloads`. The curriculum migration adds `curricula`, `curriculum_sections`, `lessons`, book ordering, curriculum assignment, and the PDF tracking-template fields.
 
 ## Authentication, Redis, and device policy
 
@@ -79,16 +79,24 @@ The in-memory rate-limit fallback is a resilience measure, not a substitute for 
 
 Book files live in `storage/books` and must not be publicly exposed. Students download through the protected book API, which checks account state, bans, course access, book availability, and visibility.
 
-For PDF downloads the server:
+For PDF downloads the server uses a two-stage design to keep normal traffic lightweight:
 
-1. Creates a `BookDownload` record.
-2. Writes identifying metadata into the delivered copy, including the download ID, user ID, student phone, and display name.
-3. Marks the database record `success`, `failed`, or `blocked` with request context such as IP and User-Agent when available.
-4. Returns the file as an attachment rather than opening it as an inline reader.
+1. When a PDF is uploaded, `pdf-lib` prepares the stored file once and reserves a fixed tracking slot in document metadata. Legacy PDFs are upgraded once on their first protected download.
+2. Every student request creates a `BookDownload` record with request context such as IP and User-Agent when available.
+3. The file is streamed from disk while a tiny fixed-range transform replaces only the reserved metadata slot with the download ID, user ID, student phone, display name, and book ID. The PDF is not parsed or re-saved per student.
+4. The response uses `Content-Disposition: attachment`, and the database record is marked `success`, `failed`, or `blocked`.
 
-If a personalized PDF cannot be prepared, the API refuses to send an untracked raw copy. The student UI reports unsupported embedded browsers and download failures with the platform toast system.
+If a trackable PDF cannot be prepared, the API refuses to send an untracked raw copy. The student UI reports unsupported embedded browsers and download failures with the platform toast system.
 
-Administrators can review download counts globally under `/admin/books`, open per-book download logs, and inspect a student's recent download history from `/admin/students`.
+Books are managed only inside each course, split by the four subjects and linked to a curriculum. Administrators can order books within each subject, open per-book download logs, inspect a student's recent downloads, and upload a returned/student PDF from the main students page to identify its embedded Download ID and resolve the student, book, course, curriculum, IP, User-Agent, status, and original download time. `/admin/books` is retained only as a backwards-compatible redirect and is not part of the admin navigation.
+
+## Curricula, sections, and lessons
+
+Each course owns its own curriculum structure. Curricula are grouped under the four subjects (`math`, `physics`, `chemistry`, and `biology`); the same curriculum name may exist once per subject, and each curriculum has independent capability flags for books, explanations, and online tests plus visibility and ordering. Books reference a curriculum, so the same curriculum names drive both administration and the student-facing content structure.
+
+A curriculum can contain ordered sections, and each section can contain ordered lessons. A curriculum may also point to another curriculum in the same subject as its lesson-structure source. Linked curricula do not duplicate lessons; they resolve to the canonical source curriculum so later edits remain synchronized and relation chains are avoided.
+
+The student explanations entry point is `/lessons`. It shows the four subjects and only visible curricula that have explanations enabled for the student's active course. `/lessons/[curriculumId]` is intentionally a clean player placeholder for now; the route and authorization model are ready for the future lesson player.
 
 ## Error tracking
 
@@ -119,6 +127,8 @@ Public pages use localized metadata, canonical URLs, Open Graph metadata, `robot
 5. Run `pnpm check` and `pnpm build`.
 6. Test login with Redis temporarily unavailable to confirm graceful fallback.
 7. Test OTP registration, Salla access activation, and device/session revocation.
-8. Download a PDF and verify the database record plus embedded metadata.
-9. Verify admin student ban/unban and download/error lookup.
-10. Verify `/terms`, `/privacy`, `/cookie-policy`, `/robots.txt`, and `/sitemap.xml` in production.
+8. Create curricula, sections, lessons, and a linked lesson structure; verify ordering and capability flags.
+9. Upload a book under a curriculum, download it as a student, and verify the database record plus embedded metadata.
+10. Upload the downloaded PDF in the main admin students page and confirm the trace resolves to the original student/book/download.
+11. Verify admin student ban/unban and download/error lookup.
+12. Verify `/lessons`, `/terms`, `/privacy`, `/cookie-policy`, `/robots.txt`, and `/sitemap.xml` in production.

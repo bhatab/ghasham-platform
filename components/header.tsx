@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/DropdownMenu";
 
 const futureLinks = {
-  lessons: "/#lessons",
+  lessons: "/lessons",
   plans: "/#plans",
   tools: "/#tools",
   freeContent: "/#free-content",
@@ -79,7 +79,7 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   };
 
   const navClass = (active = false) =>
-    `rounded-lg px-3 py-2 transition-colors hover:bg-muted ${active ? "bg-muted text-brand" : ""}`;
+    `relative rounded-xl border px-3.5 py-2 font-bold transition-all duration-200 ${active ? "border-brand bg-brand text-white shadow-md shadow-brand/20 ring-2 ring-brand/15" : "border-transparent text-foreground hover:border-brand/15 hover:bg-brand/5 hover:text-brand"}`;
 
   const closeMobileMenu = () => {
     setMobileOpen(false);
@@ -104,7 +104,7 @@ export default function Header({ user }: { user: CurrentUser | null }) {
           <Link href="/books" className={navClass(pathname === "/books")} aria-current={pathname === "/books" ? "page" : undefined}>
             {t("books")}
           </Link>
-          <Link href={futureLinks.lessons} className={navClass()}>{t("lessons")}</Link>
+          <Link href={futureLinks.lessons} className={navClass(pathname.startsWith("/lessons"))} aria-current={pathname.startsWith("/lessons") ? "page" : undefined}>{t("lessons")}</Link>
           <Link href={futureLinks.plans} className={navClass()}>{t("plans")}</Link>
 
           <DropdownMenu>
@@ -232,7 +232,7 @@ export default function Header({ user }: { user: CurrentUser | null }) {
         <nav className="border-t border-border/50 bg-background lg:hidden" aria-label={t("mobileNavigation")}>
           <div className="container mx-auto grid gap-1 px-4 py-3 text-sm font-semibold">
             <Link href="/books" onClick={closeMobileMenu} className={navClass(pathname === "/books")}>{t("books")}</Link>
-            <Link href={futureLinks.lessons} onClick={closeMobileMenu} className={navClass()}>{t("lessons")}</Link>
+            <Link href={futureLinks.lessons} onClick={closeMobileMenu} className={navClass(pathname.startsWith("/lessons"))}>{t("lessons")}</Link>
             <Link href={futureLinks.plans} onClick={closeMobileMenu} className={navClass()}>{t("plans")}</Link>
 
             <button
