@@ -608,7 +608,7 @@
     "curriculumLessonsDescription": "رتّب الأقسام والدروس أو استخدم دروس منهج آخر من المادة نفسها.",
     "backToCurricula": "العودة للمناهج",
     "lessonsDisabledForCurriculum": "الشروحات غير مفعّلة لهذا المنهج. يمكنك تفعيلها من إعدادات المنهج.",
-    "usingLinkedLessonStructure": "تم نسخ بنية الدروس من منهج {name} بدون مشاركة الفيديوهات أو الأسئلة أو تقدم الطلاب.",
+    "usingLinkedLessonStructure": "بنية الدروس منسوخة من منهج: {name}",
     "editSourceCurriculum": "فتح المنهج المصدر",
     "addSection": "إضافة قسم",
     "sectionName": "اسم القسم",
