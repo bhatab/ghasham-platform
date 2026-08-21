@@ -679,7 +679,10 @@
     "deletePendingStudentWarning": "This removes the student record before account activation.",
     "removeLimitedAdminWarning": "This removes admin permissions and returns the account to a normal user.",
     "revokeAdminWarning": "This removes full administrator access from the account.",
-    "curriculaAndBooks": "Curricula & books"
+    "curriculaAndBooks": "Curricula & books",
+    "linkedSubjects": "Subjects linked to this curriculum",
+    "selectAllSubjects": "Select all",
+    "multiSubjectCurriculum": "Multi-subject curriculum"
   },
   "AdminHeader": {
     "brandName": "Ghasham Educational Platform",

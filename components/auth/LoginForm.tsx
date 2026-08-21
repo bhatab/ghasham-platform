@@ -25,7 +25,6 @@ export function LoginForm() {
         return;
       }
       if (result?.success) {
-        toast.success(t("loginSuccess"));
         router.replace("/");
         router.refresh();
       }

@@ -6,6 +6,7 @@ import AdminSidebar, {
 } from "@/components/admin/AdminSidebar";
 import { PermissionsProvider } from "@/components/admin/PermissionsProvider";
 import { getLocale } from "next-intl/server";
+import { PageTransition } from "@/components/PageTransition";
 
 export default async function AdminPanelLayout({
   children,
@@ -33,7 +34,7 @@ export default async function AdminPanelLayout({
       <div className="admin-shell min-h-screen bg-background text-foreground">
         <AdminSidebar user={user} courses={courses} />
         <main className={`min-w-0 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 ${locale === "ar" ? "lg:mr-[280px]" : "lg:ml-[280px]"}`}>
-          <div className="mx-auto w-full max-w-[1500px]">{children}</div>
+          <div className="mx-auto w-full max-w-[1500px]"><PageTransition>{children}</PageTransition></div>
         </main>
       </div>
     </PermissionsProvider>

@@ -532,7 +532,7 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
 
 /* Platform toast notifications */
 @keyframes platform-toast-in {
-  from { opacity: 0; transform: translateY(14px) scale(.97); }
+  from { opacity: 0; transform: translateY(-10px) scale(.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -540,9 +540,11 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
   position: fixed;
   z-index: 120;
   inset-inline-end: 1rem;
-  bottom: 1rem;
+  top: 1rem;
+  bottom: auto;
   display: grid;
   width: min(92vw, 390px);
+  justify-items: end;
   gap: .65rem;
   pointer-events: none;
 }
@@ -551,6 +553,7 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
   --toast-accent: var(--color-brand);
   pointer-events: auto;
   display: flex;
+  width: 100%;
   align-items: flex-start;
   gap: .75rem;
   overflow: hidden;
@@ -578,18 +581,20 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
 }
 .platform-toast-title { font-size: .875rem; font-weight: 800; line-height: 1.35; }
 .platform-toast-description { margin-top: .2rem; font-size: .75rem; line-height: 1.65; color: var(--muted-foreground); }
+.platform-toast[data-has-description="false"] { width: fit-content; max-width: 100%; align-items: center; padding-block: .75rem; }
+.platform-toast[data-has-description="false"] .platform-toast-title { line-height: 1.25; }
 .platform-toast-close { display: grid; width: 1.8rem; height: 1.8rem; flex: 0 0 auto; place-items: center; border-radius: .6rem; color: var(--muted-foreground); transition: background-color 160ms ease, color 160ms ease; }
 .platform-toast-close:hover { background: var(--muted); color: var(--foreground); }
 
 @media (max-width: 640px) {
-  .toast-viewport { inset-inline: .75rem; width: auto; bottom: .75rem; }
+  .toast-viewport { inset-inline: .75rem; top: .75rem; bottom: auto; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .platform-toast { animation-duration: 1ms; }
 }
 
 @keyframes platform-toast-out {
-  to { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 0; transform: translateY(-6px) scale(.985); }
 }
 @keyframes platform-toast-progress {
   from { transform: scaleX(1); }
@@ -615,4 +620,16 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
 @media (prefers-reduced-motion: reduce) {
   .platform-toast,
   .platform-toast-progress { animation: none; }
+}
+
+/* Route changes: always begin at the top with a subtle entrance. */
+@keyframes page-route-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.page-route-transition {
+  animation: page-route-enter 180ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-route-transition { animation: none; }
 }

@@ -679,7 +679,10 @@
     "deletePendingStudentWarning": "سيتم حذف بيانات الطالب قبل التفعيل.",
     "removeLimitedAdminWarning": "سيتم إلغاء صلاحيات المشرف وإعادته كمستخدم عادي.",
     "revokeAdminWarning": "سيتم سحب صلاحية الإدارة الكاملة من هذا الحساب.",
-    "curriculaAndBooks": "المناهج والكتب"
+    "curriculaAndBooks": "المناهج والكتب",
+    "linkedSubjects": "المواد المرتبطة بالمنهج",
+    "selectAllSubjects": "تحديد الكل",
+    "multiSubjectCurriculum": "مرتبط بعدة مواد"
   },
   "AdminHeader": {
     "brandName": "منصة أ. غشام التعليمية",
