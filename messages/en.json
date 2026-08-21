@@ -589,11 +589,11 @@
     "add": "Add",
     "curriculumName": "Curriculum name",
     "curriculumNamePlaceholder": "Example: Foundations",
-    "lessonStructureSource": "Lesson structure source",
-    "ownLessonStructure": "Use its own lesson structure",
+    "lessonStructureSource": "Copy lessons from curriculum",
+    "ownLessonStructure": "Do not copy from another curriculum",
     "curriculumFeatures": "Curriculum content",
-    "curriculumHasLessons": "Has explanations",
-    "curriculumHasOnlineTests": "Has online tests",
+    "curriculumHasLessons": "Explanations",
+    "curriculumHasOnlineTests": "Online tests",
     "visibleToStudents": "Visible to students",
     "linkedToCurriculum": "Lessons linked to {name}",
     "curriculumStats": "{sections} sections · {books} books",
@@ -608,7 +608,7 @@
     "curriculumLessonsDescription": "Organize sections and lessons or use lessons from another curriculum in the same subject.",
     "backToCurricula": "Back to curricula",
     "lessonsDisabledForCurriculum": "Explanations are disabled for this curriculum. Enable them from curriculum settings.",
-    "usingLinkedLessonStructure": "This curriculum uses the same lesson structure as {name}. Edit the source and changes appear here automatically.",
+    "usingLinkedLessonStructure": "The lesson structure was copied from {name} without sharing videos, questions, or student progress.",
     "editSourceCurriculum": "Open source curriculum",
     "addSection": "Add section",
     "sectionName": "Section name",
@@ -656,7 +656,7 @@
     "holdToRemoveFile": "Press and hold to remove file",
     "keepHolding": "Keep holding…",
     "noCurricula": "No curricula have been added yet.",
-    "linkLessons": "Link lessons",
+    "linkLessons": "Copy lessons",
     "deleteLesson": "Delete lesson",
     "deleteLessonWarning": "This lesson will be permanently deleted.",
     "searchCurricula": "Search by curriculum name",
@@ -721,7 +721,7 @@
     "hiddenFromStudents": "Hidden from students",
     "noStudentQuestions": "No student questions yet.",
     "backToCurriculum": "Back to curriculum",
-    "curriculumStructure": "Curriculum structure",
+    "curriculumStructure": "Curriculum",
     "addVideoForTeacher": "Add or update a video for an instructor",
     "lessonVideoStatus": "Videos",
     "editInstructor": "Edit instructor",
@@ -733,7 +733,9 @@
     "noInstructorsInSubject": "No instructors in this subject.",
     "noInstructorsForSubject": "There is no active instructor for {subject}. Add an instructor for this subject first.",
     "lessonOrganization": "Lesson order",
-    "lessonOrganizationHint": "Move or delete this lesson here when needed."
+    "lessonOrganizationHint": "Move or delete this lesson here when needed.",
+    "manageLesson": "Manage lesson",
+    "manageCurriculum": "Manage curriculum"
   },
   "AdminHeader": {
     "brandName": "Ghasham Educational Platform",
@@ -1100,6 +1102,7 @@
     "allLessonsCompleted": "You completed all lessons",
     "noLessons": "No lessons have been added to this curriculum yet.",
     "courseContent": "Lesson content",
-    "volume": "Volume"
+    "volume": "Volume",
+    "settings": "Settings"
   }
 }

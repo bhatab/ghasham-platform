@@ -5,7 +5,7 @@
   "scripts": {
     "postinstall": "prisma generate",
     "predev": "prisma generate",
-    "dev": "next dev",
+    "dev": "next dev --webpack",
     "prebuild": "prisma generate",
     "build": "next build",
     "start": "next start",
