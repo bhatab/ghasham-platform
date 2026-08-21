@@ -693,7 +693,7 @@
     "studentQuestionsTitle": "Student questions",
     "lessonMedia": "Lesson setup",
     "lessonMediaTitle": "Lesson video setup",
-    "manageVideo": "Set up video",
+    "manageVideo": "Manage lesson",
     "videoCount": "{count} videos",
     "sectionsCount": "{count} sections",
     "youtubeVideo": "YouTube URL or video ID",
@@ -724,7 +724,14 @@
     "curriculumStructure": "Curriculum structure",
     "addVideoForTeacher": "Add or update a video for an instructor",
     "lessonVideoStatus": "Videos",
-    "editInstructor": "Edit instructor"
+    "editInstructor": "Edit instructor",
+    "instructorSubject": "Instructor subject",
+    "selectSubject": "Select subject",
+    "instructorsCount": "{count} instructors",
+    "unassignedInstructors": "Unassigned instructors",
+    "assignInstructorSubjectHint": "Assign each instructor to a subject so they only appear in lessons for that subject.",
+    "noInstructorsInSubject": "No instructors in this subject.",
+    "noInstructorsForSubject": "There is no active instructor for {subject}. Add an instructor for this subject first."
   },
   "AdminHeader": {
     "brandName": "Ghasham Educational Platform",
@@ -1067,7 +1074,7 @@
     "lessonTest": "Lesson test",
     "testComingSoon": "Coming soon",
     "questions": "Lesson questions",
-    "askQuestion": "Ask a question about this lesson",
+    "askQuestion": "Write your question",
     "sendQuestion": "Send question",
     "sendingQuestion": "Sending...",
     "questionSent": "Question sent",

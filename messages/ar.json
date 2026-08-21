@@ -693,7 +693,7 @@
     "studentQuestionsTitle": "أسئلة الطلاب",
     "lessonMedia": "إعداد الشرح",
     "lessonMediaTitle": "إعداد شرح الدرس",
-    "manageVideo": "إعداد الفيديو",
+    "manageVideo": "إدارة الدرس",
     "videoCount": "{count} فيديو",
     "sectionsCount": "{count} أقسام",
     "youtubeVideo": "رابط أو معرّف فيديو YouTube",
@@ -724,7 +724,14 @@
     "curriculumStructure": "هيكلة المنهج",
     "addVideoForTeacher": "إضافة أو تحديث فيديو لمعلم",
     "lessonVideoStatus": "الفيديوهات",
-    "editInstructor": "تعديل المعلم"
+    "editInstructor": "تعديل المعلم",
+    "instructorSubject": "مادة المعلم",
+    "selectSubject": "اختر المادة",
+    "instructorsCount": "{count} معلمين",
+    "unassignedInstructors": "معلمون غير مصنفين",
+    "assignInstructorSubjectHint": "حدد مادة كل معلم حتى يظهر فقط داخل دروس مادته.",
+    "noInstructorsInSubject": "لا يوجد معلمون في هذه المادة.",
+    "noInstructorsForSubject": "لا يوجد معلم نشط لمادة {subject}. أضف معلمًا للمادة أولًا."
   },
   "AdminHeader": {
     "brandName": "منصة أ. غشام التعليمية",
@@ -1067,7 +1074,7 @@
     "lessonTest": "اختبار الدرس",
     "testComingSoon": "قريبًا",
     "questions": "أسئلة الدرس",
-    "askQuestion": "اكتب سؤالك عن هذا الدرس",
+    "askQuestion": "اكتب سؤالك",
     "sendQuestion": "إرسال السؤال",
     "sendingQuestion": "جارٍ الإرسال...",
     "questionSent": "تم إرسال سؤالك",

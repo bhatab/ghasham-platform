@@ -381,7 +381,7 @@ function RegisteredStudentsTable({
                       <AdminModal title={t("banStudent")} size="md" trigger={<Button size="sm" variant="ghost" color="destructive"><Ban className="size-4" />{t("banStudent")}</Button>}>
                         <form action={banRegisteredStudent} className="grid gap-4">
                           <input type="hidden" name="userId" value={student.id} />
-                          <label className="grid gap-2 text-sm font-bold">{t("banReason")}<textarea name="reason" rows={4} maxLength={300} /></label>
+                          <label className="grid gap-2 text-sm font-bold">{t("banReason")}<textarea name="reason" rows={1} maxLength={300} /></label>
                           <Button type="submit" color="destructive">{t("confirmBan")}</Button>
                         </form>
                       </AdminModal>
@@ -527,7 +527,7 @@ function PendingStudentsTable({ students, count, t, contents, contentNames }: { 
               <div data-label={t("actionsColumn")} className="admin-table-cell-actions">
                 <AdminActionsMenu label={t("actionsColumn")}>
                   <PermissionGuard anyOf={["USERS_EDIT", "ALLOWLIST_EDIT"]}><PendingStudentModal title={t("editPendingStudent")} trigger={<Button size="sm" variant="ghost">{t("editLabel")}</Button>} t={t} contents={contents} contentNames={contentNames} student={{ ...student, selectedCodes, ...phoneDefaults }} /></PermissionGuard>
-                  <PermissionGuard permission="BANS_EDIT"><AdminModal title={t("banStudent")} size="md" trigger={<Button size="sm" variant="ghost" color="destructive">{t("banPhone")}</Button>}><form action={banPendingStudent} className="grid gap-4"><input type="hidden" name="id" value={student.id} /><label className="grid gap-2 text-sm font-bold">{t("banReason")}<textarea name="reason" rows={3} maxLength={300} /></label><Button type="submit" color="destructive">{t("banStudent")}</Button></form></AdminModal></PermissionGuard>
+                  <PermissionGuard permission="BANS_EDIT"><AdminModal title={t("banStudent")} size="md" trigger={<Button size="sm" variant="ghost" color="destructive">{t("banPhone")}</Button>}><form action={banPendingStudent} className="grid gap-4"><input type="hidden" name="id" value={student.id} /><label className="grid gap-2 text-sm font-bold">{t("banReason")}<textarea name="reason" rows={1} maxLength={300} /></label><Button type="submit" color="destructive">{t("banStudent")}</Button></form></AdminModal></PermissionGuard>
                   <PermissionGuard anyOf={["USERS_DELETE", "ALLOWLIST_EDIT"]}><AdminModal title={t("deletePendingStudent")} size="md" trigger={<Button size="sm" variant="ghost" color="destructive">{t("delete")}</Button>}><form action={removePendingStudent} className="grid gap-4"><input type="hidden" name="id" value={student.id} /><p className="text-sm leading-6 text-muted-foreground">{t("deletePendingStudentWarning")}</p><HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} /></form></AdminModal></PermissionGuard>
                 </AdminActionsMenu>
               </div>

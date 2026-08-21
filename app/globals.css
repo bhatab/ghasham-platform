@@ -236,13 +236,14 @@ html.font-sans {
   width: 100%;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--background);
+  border-radius: 0.65rem;
+  background-color: var(--background);
   color: var(--foreground);
   padding-inline: 0.8rem;
   font-size: 0.875rem;
   line-height: 1.25rem;
   outline: none;
+  box-shadow: 0 1px 1px rgb(15 23 42 / 0.02);
   transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
@@ -251,19 +252,41 @@ html.font-sans {
   padding-block: 0;
 }
 
+.admin-shell select {
+  cursor: pointer;
+  appearance: none;
+  padding-inline-end: 2.45rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.78rem center;
+  background-size: 1rem;
+}
+
+html[dir="rtl"] .admin-shell select {
+  padding-inline-start: 2.45rem;
+  padding-inline-end: 0.8rem;
+  background-position: left 0.78rem center;
+}
+
 .admin-shell textarea {
-  min-height: 6rem;
-  padding-block: 0.7rem;
-  resize: vertical;
+  height: 2.625rem;
+  min-height: 2.625rem;
+  max-height: 12rem;
+  padding-block: 0.62rem;
+  resize: none;
+  overflow-y: hidden;
+}
+
+.admin-shell :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):hover {
+  border-color: color-mix(in oklch, var(--foreground), var(--border) 82%);
 }
 
 .admin-shell :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):focus {
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand), transparent 85%);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand), transparent 86%);
 }
 
-.admin-shell :where(input, textarea)::placeholder { color: var(--muted-foreground); }
-.admin-shell select { cursor: pointer; }
+.admin-shell :where(input, textarea)::placeholder { color: color-mix(in oklch, var(--muted-foreground), transparent 12%); }
 .admin-shell label { align-content: start; }
 .admin-shell button { min-height: 2.25rem; }
 
@@ -645,9 +668,9 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
   place-items: center;
   border-radius: .55rem;
   color: white;
-  transition: background-color 150ms ease, transform 150ms ease;
+  transition: background-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
-.player-control:hover { background: rgb(255 255 255 / .14); }
+.player-control:hover { background: rgb(255 255 255 / .16); transform: translateY(-1px) scale(1.06); box-shadow: 0 4px 16px rgb(0 0 0 / .18); }
 .player-control:active { transform: scale(.94); }
 .lesson-range {
   appearance: none;
@@ -673,3 +696,41 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
   background: white;
   box-shadow: 0 1px 5px rgb(0 0 0 / .35);
 }
+
+/* Unified admin overlays and form surfaces */
+.admin-modal-body { overscroll-behavior: contain; scrollbar-gutter: stable; }
+.admin-modal :where(form) { min-width: 0; }
+.admin-modal :where(label) { min-width: 0; }
+.admin-modal :where(.rounded-2xl) { border-radius: 0.75rem; }
+
+/* Shared select treatment outside the admin panel (lesson player, auth, etc.). */
+.platform-select {
+  height: 2.625rem;
+  min-width: 0;
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background-color: var(--background);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .72rem center;
+  background-size: 1rem;
+  padding-inline: .8rem 2.35rem;
+  color: var(--foreground);
+  font-size: .875rem;
+  font-weight: 700;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+html[dir="rtl"] .platform-select { background-position: left .72rem center; padding-inline: 2.35rem .8rem; }
+.platform-select:hover { border-color: color-mix(in oklch, var(--foreground), var(--border) 82%); }
+.platform-select:focus { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand), transparent 86%); }
+
+.platform-select-on-dark {
+  background-color: rgb(2 6 23 / .72);
+  color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.platform-select-on-dark:hover { background-color: rgb(2 6 23 / .9); border-color: rgb(255 255 255 / .28); }
+.platform-select-on-dark:focus { border-color: rgb(255 255 255 / .55); box-shadow: 0 0 0 3px rgb(255 255 255 / .12); }
+.platform-select-on-dark option { color: #111827; background: #fff; }

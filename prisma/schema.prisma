@@ -196,19 +196,20 @@ model Lesson {
 }
 
 model Instructor {
-    id        String   @id @default(cuid())
+    id        String       @id @default(cuid())
     courseId  String
-    name      String   @db.VarChar(120)
-    isActive  Boolean  @default(true)
-    sortOrder Int      @default(0)
-    createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
+    subject   BookSubject?
+    name      String       @db.VarChar(120)
+    isActive  Boolean      @default(true)
+    sortOrder Int          @default(0)
+    createdAt DateTime     @default(now())
+    updatedAt DateTime     @updatedAt
 
     course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
     videos LessonVideo[]
 
     @@unique([courseId, name])
-    @@index([courseId, sortOrder])
+    @@index([courseId, subject, sortOrder])
     @@map("instructors")
 }
 
