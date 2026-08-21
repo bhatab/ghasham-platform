@@ -23,6 +23,9 @@ model User {
     refreshTokens    RefreshToken[]
     activatedCourses ActivatedCourses[]
     bookDownloads    BookDownload[]
+    lessonProgress   LessonProgress[]
+    lessonQuestions  LessonQuestion[]       @relation("LessonQuestionAuthor")
+    lessonAnswers    LessonQuestionAnswer[] @relation("LessonAnswerAuthor")
 
     @@map("user")
 }
@@ -67,6 +70,7 @@ model AvailableCourses {
     knownAlloweds    KnownAllowed[]
     books            Books[]
     curricula        Curriculum[]
+    instructors      Instructor[]
 
     @@index([isActive])
     @@map("available_courses")
@@ -182,10 +186,100 @@ model Lesson {
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
 
-    section CurriculumSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+    section   CurriculumSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+    videos    LessonVideo[]
+    progress  LessonProgress[]
+    questions LessonQuestion[]
 
     @@index([sectionId, sortOrder])
     @@map("lessons")
+}
+
+model Instructor {
+    id        String   @id @default(cuid())
+    courseId  String
+    name      String   @db.VarChar(120)
+    isActive  Boolean  @default(true)
+    sortOrder Int      @default(0)
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+    videos LessonVideo[]
+
+    @@unique([courseId, name])
+    @@index([courseId, sortOrder])
+    @@map("instructors")
+}
+
+model LessonVideo {
+    id             String   @id @default(cuid())
+    lessonId       String
+    instructorId   String
+    youtubeVideoId String   @db.VarChar(32)
+    isDefault      Boolean  @default(false)
+    sortOrder      Int      @default(0)
+    createdAt      DateTime @default(now())
+    updatedAt      DateTime @updatedAt
+
+    lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+    instructor Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+    @@unique([lessonId, instructorId])
+    @@index([lessonId, isDefault, sortOrder])
+    @@index([instructorId])
+    @@map("lesson_videos")
+}
+
+model LessonProgress {
+    id             String    @id @default(cuid())
+    userId         String
+    lessonId       String
+    watchedSeconds Int       @default(0)
+    isCompleted    Boolean   @default(false)
+    completedAt    DateTime?
+    createdAt      DateTime  @default(now())
+    updatedAt      DateTime  @updatedAt
+
+    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+    lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+    @@unique([userId, lessonId])
+    @@index([lessonId, isCompleted])
+    @@map("lesson_progress")
+}
+
+model LessonQuestion {
+    id        String   @id @default(cuid())
+    userId    String
+    lessonId  String
+    content   String   @db.Text
+    isVisible Boolean  @default(true)
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    user   User                  @relation("LessonQuestionAuthor", fields: [userId], references: [id], onDelete: Cascade)
+    lesson Lesson                @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+    answer LessonQuestionAnswer?
+
+    @@index([lessonId, createdAt])
+    @@index([userId, createdAt])
+    @@map("lesson_questions")
+}
+
+model LessonQuestionAnswer {
+    id         String   @id @default(cuid())
+    questionId String   @unique
+    authorId   String
+    content    String   @db.Text
+    createdAt  DateTime @default(now())
+    updatedAt  DateTime @updatedAt
+
+    question LessonQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+    author   User           @relation("LessonAnswerAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+    @@index([authorId, createdAt])
+    @@map("lesson_question_answers")
 }
 
 model Books {

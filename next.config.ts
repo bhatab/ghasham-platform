@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins,
   experimental: {
     serverActions: {
-      bodySizeLimit: "11mb",
+      bodySizeLimit: "22mb",
     },
   },
   images: {

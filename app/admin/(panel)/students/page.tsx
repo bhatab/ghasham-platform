@@ -216,7 +216,7 @@ export default async function AdminStudentsPage({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <PermissionGuard allOf={["USERS_VIEW", "BOOKS_VIEW"]}>
-              <AdminModal title={t("traceBookCopy")} size="xl" trigger={<Button variant="outline"><FileSearch className="size-4" />{t("traceBookCopy")}</Button>}>
+              <AdminModal title={t("traceBookCopy")} size="xl" autoCloseOnSubmit={false} trigger={<Button variant="outline"><FileSearch className="size-4" />{t("traceBookCopy")}</Button>}>
                 <StudentBookTraceTool labels={{
                   description: t("traceBookDescription"), chooseFile: t("choosePdfCopy"), analyze: t("analyzePdfCopy"), analyzing: t("analyzingPdfCopy"), matchFound: t("traceMatchFound"), openStudent: t("openStudent"), phone: t("phoneColumn"), studentId: t("studentId"), book: t("fileTitle"), curriculum: t("curriculumName"), course: t("educationalContent"), downloadId: t("downloadId"), ip: t("ipAddress"), status: t("statusColumn"), downloadTime: t("downloadTime"), failureCode: t("downloadFailureCode"), userAgent: t("userAgent"), INVALID_FILE: t("traceInvalidFile"), NO_TRACKING_DATA: t("traceNoTrackingData"), RECORD_NOT_FOUND: t("traceRecordNotFound"), NO_PERMISSION: t("noPermission"), unknownError: t("traceUnknownError")
                 }} />
@@ -330,10 +330,6 @@ function RegisteredStudentsTable({
 }) {
   return (
     <section className="admin-data-table">
-      <div className="flex items-center justify-between border-b border-border bg-muted/40 px-5 py-4">
-        <h2 className="font-black">{t("registeredStudents")}</h2>
-        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-bold text-muted-foreground">{count}</span>
-      </div>
       <div className="admin-data-table-header hidden grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,.6fr)_minmax(0,.6fr)_minmax(0,.7fr)_4rem] gap-4 px-5 py-3 md:grid">
         <span>{t("nameColumn")}</span><span>{t("phoneColumn")}</span><span>{t("allowedContent")}</span><span>{t("downloadsColumn")}</span><span>{t("statusColumn")}</span><span>{t("actionsColumn")}</span>
       </div>
@@ -517,7 +513,6 @@ function Detail({ label, value, mono }: { label: string; value: string; mono?: b
 function PendingStudentsTable({ students, count, t, contents, contentNames }: { students: PendingStudent[]; count: number; t: Translator; contents: ContentOption[]; contentNames: Map<string, string> }) {
   return (
     <section className="admin-data-table">
-      <div className="flex items-center justify-between border-b border-border bg-muted/40 px-5 py-4"><h2 className="font-black">{t("notActivatedStudents")}</h2><span className="rounded-full bg-background px-2.5 py-1 text-xs font-bold text-muted-foreground">{count}</span></div>
       <div className="admin-data-table-header hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,.7fr)_4rem] gap-4 px-5 py-3 md:grid"><span>{t("nameColumn")}</span><span>{t("phoneColumn")}</span><span>{t("allowedContent")}</span><span>{t("statusColumn")}</span><span>{t("actionsColumn")}</span></div>
       <div className="admin-data-table-body divide-y divide-border">
         {students.map((student) => {

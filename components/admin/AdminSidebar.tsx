@@ -17,12 +17,14 @@ import {
   Languages,
   ListTree,
   LogOut,
+  MessageCircleQuestion,
   Menu,
   Moon,
   Settings,
   ShieldCheck,
   Sun,
   Users,
+  UsersRound,
   X,
 } from "lucide-react";
 
@@ -84,6 +86,8 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
     ? [
         { href: `/admin/courses/${currentCourse.id}/curricula`, label: t("curriculaAndLessons"), icon: ListTree, permissions: ["COURSES_VIEW", "COURSES_EDIT"] },
         { href: `/admin/courses/${currentCourse.id}/books`, label: t("books"), icon: BookOpen, permissions: ["BOOKS_VIEW", "BOOKS_CREATE", "BOOKS_EDIT", "BOOKS_DELETE", "FILES_VIEW", "FILES_UPLOAD", "FILES_DELETE"] },
+        { href: `/admin/courses/${currentCourse.id}/instructors`, label: t("instructors"), icon: UsersRound, permissions: ["COURSES_VIEW", "COURSES_EDIT"] },
+        { href: `/admin/courses/${currentCourse.id}/questions`, label: t("studentQuestions"), icon: MessageCircleQuestion, permissions: ["COURSES_VIEW", "COURSES_EDIT"] },
         { href: `/admin/courses/${currentCourse.id}/students`, label: t("courseStudents"), icon: Users, permissions: ["ENROLLMENTS_VIEW", "ENROLLMENTS_EDIT"] },
         { href: `/admin/courses/${currentCourse.id}/settings`, label: t("courseSettings"), icon: Settings, permissions: ["COURSES_VIEW", "COURSES_EDIT", "COURSES_DELETE"] },
       ]
