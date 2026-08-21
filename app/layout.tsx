@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { Tajawal } from "next/font/google";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { NextIntlClientProvider } from "next-intl";
+import { Agentation } from "agentation";
 
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
@@ -108,6 +109,8 @@ export default async function RootLayout({
             </ToastProvider>
           </ThemeProvider>
         </NextIntlClientProvider>
+
+        {process.env.NODE_ENV === "development" && <Agentation />}
       </body>
     </html>
   );

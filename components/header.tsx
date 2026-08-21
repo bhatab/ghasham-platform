@@ -78,8 +78,19 @@ export default function Header({ user }: { user: CurrentUser | null }) {
     router.refresh();
   };
 
-  const navClass = (active = false) =>
-    `relative rounded-xl border px-3.5 py-2 font-bold transition-all duration-200 ${active ? "border-brand bg-brand text-white shadow-md shadow-brand/20 ring-2 ring-brand/15" : "border-transparent text-foreground hover:border-brand/15 hover:bg-brand/5 hover:text-brand"}`;
+  const desktopNavClass = (active = false) =>
+    `relative whitespace-nowrap rounded-lg px-3.5 py-2 font-semibold transition-all duration-200 after:absolute after:inset-x-3 after:-bottom-[10px] after:h-0.5 after:origin-center after:rounded-full after:bg-brand after:transition-transform after:duration-200 ${
+      active
+        ? "bg-brand/10 text-brand shadow-sm ring-1 ring-brand/15 after:scale-x-100"
+        : "text-foreground hover:bg-muted hover:text-brand after:scale-x-0"
+    }`;
+
+  const mobileNavClass = (active = false) =>
+    `rounded-xl px-3.5 py-2.5 font-semibold transition-colors ${
+      active
+        ? "bg-brand/10 text-brand ring-1 ring-brand/15"
+        : "text-foreground hover:bg-muted"
+    }`;
 
   const closeMobileMenu = () => {
     setMobileOpen(false);
@@ -100,15 +111,15 @@ export default function Header({ user }: { user: CurrentUser | null }) {
           />
         </Link>
 
-        <nav className="hidden items-center gap-1 text-sm font-semibold lg:flex" aria-label={t("mainNavigation")}>
-          <Link href="/books" className={navClass(pathname === "/books")} aria-current={pathname === "/books" ? "page" : undefined}>
+        <nav className="hidden items-center gap-2 text-sm lg:flex xl:gap-3" aria-label={t("mainNavigation")}>
+          <Link prefetch href="/books" className={desktopNavClass(pathname === "/books")} aria-current={pathname === "/books" ? "page" : undefined}>
             {t("books")}
           </Link>
-          <Link href={futureLinks.lessons} className={navClass(pathname.startsWith("/lessons"))} aria-current={pathname.startsWith("/lessons") ? "page" : undefined}>{t("lessons")}</Link>
-          <Link href={futureLinks.plans} className={navClass()}>{t("plans")}</Link>
+          <Link prefetch href={futureLinks.lessons} className={desktopNavClass(pathname.startsWith("/lessons"))} aria-current={pathname.startsWith("/lessons") ? "page" : undefined}>{t("lessons")}</Link>
+          <Link href={futureLinks.plans} className={desktopNavClass()}>{t("plans")}</Link>
 
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex items-center gap-1 rounded-lg px-3 py-2 outline-none transition-colors hover:bg-muted">
+            <DropdownMenuTrigger className={`${desktopNavClass(false)} flex items-center gap-1 outline-none`}>
               <span>{t("tests")}</span>
               <ChevronDown className="h-4 w-4 opacity-70" />
             </DropdownMenuTrigger>
@@ -128,8 +139,8 @@ export default function Header({ user }: { user: CurrentUser | null }) {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Link href={futureLinks.tools} className={navClass()}>{t("tools")}</Link>
-          <Link href={futureLinks.freeContent} className={`${navClass()} font-bold text-brand`}>{t("freeContent")}</Link>
+          <Link href={futureLinks.tools} className={desktopNavClass()}>{t("tools")}</Link>
+          <Link href={futureLinks.freeContent} className={`${desktopNavClass()} font-bold text-brand`}>{t("freeContent")}</Link>
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -231,9 +242,9 @@ export default function Header({ user }: { user: CurrentUser | null }) {
       {mobileOpen && (
         <nav className="border-t border-border/50 bg-background lg:hidden" aria-label={t("mobileNavigation")}>
           <div className="container mx-auto grid gap-1 px-4 py-3 text-sm font-semibold">
-            <Link href="/books" onClick={closeMobileMenu} className={navClass(pathname === "/books")}>{t("books")}</Link>
-            <Link href={futureLinks.lessons} onClick={closeMobileMenu} className={navClass(pathname.startsWith("/lessons"))}>{t("lessons")}</Link>
-            <Link href={futureLinks.plans} onClick={closeMobileMenu} className={navClass()}>{t("plans")}</Link>
+            <Link prefetch href="/books" onClick={closeMobileMenu} className={mobileNavClass(pathname === "/books")}>{t("books")}</Link>
+            <Link prefetch href={futureLinks.lessons} onClick={closeMobileMenu} className={mobileNavClass(pathname.startsWith("/lessons"))}>{t("lessons")}</Link>
+            <Link href={futureLinks.plans} onClick={closeMobileMenu} className={mobileNavClass()}>{t("plans")}</Link>
 
             <button
               type="button"
@@ -262,8 +273,8 @@ export default function Header({ user }: { user: CurrentUser | null }) {
               </div>
             )}
 
-            <Link href={futureLinks.tools} onClick={closeMobileMenu} className={navClass()}>{t("tools")}</Link>
-            <Link href={futureLinks.freeContent} onClick={closeMobileMenu} className={`${navClass()} font-bold text-brand`}>{t("freeContent")}</Link>
+            <Link href={futureLinks.tools} onClick={closeMobileMenu} className={mobileNavClass()}>{t("tools")}</Link>
+            <Link href={futureLinks.freeContent} onClick={closeMobileMenu} className={`${mobileNavClass()} font-bold text-brand`}>{t("freeContent")}</Link>
           </div>
         </nav>
       )}
