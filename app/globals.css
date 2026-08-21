@@ -659,6 +659,12 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
   .page-route-transition { animation: none; }
 }
 
+/* Native interactive elements should always communicate clickability. */
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
 /* Custom lesson player */
 .player-control {
   display: grid;
@@ -670,9 +676,19 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
   color: white;
   cursor: pointer;
 }
-.player-control:hover { background: rgb(255 255 255 / .16); }
+.player-control:hover { background: rgb(255 255 255 / .16); transform: none; }
 .player-control:focus-visible { background: rgb(255 255 255 / .16); box-shadow: 0 0 0 2px rgb(255 255 255 / .65); outline: none; }
 .lesson-player-surface { isolation: isolate; }
+.lesson-player-surface:fullscreen,
+.lesson-player-surface:-webkit-full-screen {
+  border-radius: 0 !important;
+}
+.lesson-player-surface button:not(:disabled),
+.lesson-player-surface [role="button"]:not([aria-disabled="true"]),
+.lesson-player-surface input[type="range"],
+.lesson-player-surface select {
+  cursor: pointer;
+}
 .lesson-range {
   appearance: none;
   height: .3rem;
