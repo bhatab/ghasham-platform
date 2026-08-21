@@ -718,10 +718,10 @@ summary {
 
 
 @keyframes lesson-player-feedback-pop {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(.78); }
-  18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  72% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(.94); }
+  0% { opacity: 0; transform: scale(.78); }
+  18% { opacity: 1; transform: scale(1); }
+  72% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(.94); }
 }
 .lesson-player-feedback {
   animation: lesson-player-feedback-pop 620ms ease-out both;
