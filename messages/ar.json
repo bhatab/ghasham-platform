@@ -731,7 +731,9 @@
     "unassignedInstructors": "معلمون غير مصنفين",
     "assignInstructorSubjectHint": "حدد مادة كل معلم حتى يظهر فقط داخل دروس مادته.",
     "noInstructorsInSubject": "لا يوجد معلمون في هذه المادة.",
-    "noInstructorsForSubject": "لا يوجد معلم نشط لمادة {subject}. أضف معلمًا للمادة أولًا."
+    "noInstructorsForSubject": "لا يوجد معلم نشط لمادة {subject}. أضف معلمًا للمادة أولًا.",
+    "lessonOrganization": "ترتيب الدرس",
+    "lessonOrganizationHint": "حرك الدرس أو احذفه من هنا عند الحاجة."
   },
   "AdminHeader": {
     "brandName": "منصة أ. غشام التعليمية",

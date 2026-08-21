@@ -731,7 +731,9 @@
     "unassignedInstructors": "Unassigned instructors",
     "assignInstructorSubjectHint": "Assign each instructor to a subject so they only appear in lessons for that subject.",
     "noInstructorsInSubject": "No instructors in this subject.",
-    "noInstructorsForSubject": "There is no active instructor for {subject}. Add an instructor for this subject first."
+    "noInstructorsForSubject": "There is no active instructor for {subject}. Add an instructor for this subject first.",
+    "lessonOrganization": "Lesson order",
+    "lessonOrganizationHint": "Move or delete this lesson here when needed."
   },
   "AdminHeader": {
     "brandName": "Ghasham Educational Platform",

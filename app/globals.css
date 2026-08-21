@@ -671,7 +671,10 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
   transition: background-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 .player-control:hover { background: rgb(255 255 255 / .16); transform: translateY(-1px) scale(1.06); box-shadow: 0 4px 16px rgb(0 0 0 / .18); }
+.player-control:focus-visible { background: rgb(255 255 255 / .16); box-shadow: 0 0 0 2px rgb(255 255 255 / .65); outline: none; }
 .player-control:active { transform: scale(.94); }
+.lesson-player-surface { isolation: isolate; }
+.lesson-player-surface:focus-within .player-control { transition-duration: 120ms; }
 .lesson-range {
   appearance: none;
   height: .3rem;
@@ -687,7 +690,9 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
   border-radius: 999px;
   background: white;
   box-shadow: 0 1px 5px rgb(0 0 0 / .35);
+  transition: transform 140ms ease, box-shadow 140ms ease;
 }
+.lesson-range:hover::-webkit-slider-thumb { transform: scale(1.18); box-shadow: 0 2px 9px rgb(0 0 0 / .42); }
 .lesson-range::-moz-range-thumb {
   width: .85rem;
   height: .85rem;
@@ -695,7 +700,9 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
   border-radius: 999px;
   background: white;
   box-shadow: 0 1px 5px rgb(0 0 0 / .35);
+  transition: transform 140ms ease, box-shadow 140ms ease;
 }
+.lesson-range:hover::-moz-range-thumb { transform: scale(1.18); box-shadow: 0 2px 9px rgb(0 0 0 / .42); }
 
 /* Unified admin overlays and form surfaces */
 .admin-modal-body { overscroll-behavior: contain; scrollbar-gutter: stable; }
