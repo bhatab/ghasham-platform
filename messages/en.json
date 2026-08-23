@@ -33,7 +33,9 @@
     "mobileNavigation": "Mobile navigation",
     "adminPanel": "Admin Panel",
     "welcomeMale": "Welcome back",
-    "welcomeFemale": "Welcome back"
+    "welcomeFemale": "Welcome back",
+    "trainingTests": "Training test",
+    "simulatedTests": "Mock test"
   },
   "Home": {
     "heroWelcome": "Welcome, {name}",
@@ -1274,5 +1276,49 @@
     "mobileMenuTitle": "Main menu",
     "mobileMenuDescription": "Use this menu to reach books, lessons, plans, and tests on mobile.",
     "previous": "Previous"
+  },
+  "TestPrep": {
+    "trainingBadge": "Training tests",
+    "mockBadge": "Mock tests",
+    "trainingTitle": "Training test setup",
+    "mockTitle": "Mock test setup",
+    "trainingDescription": "Prepare your training test through a clear flow: choose the type, version, subjects, and lessons before the final settings.",
+    "mockDescription": "Use the same preparation flow, then choose the type, subjects, and lessons before launching the mock test.",
+    "electronic": "Digital",
+    "paper": "Paper",
+    "electronicHint": "An interactive experience inside the platform.",
+    "paperHint": "A printable paper-based version for traditional study.",
+    "subjectsHint": "You can select more than one subject.",
+    "selectSubjectFirst": "Select at least one subject to show the available lessons.",
+    "curriculaCount": "{count} curricula",
+    "lessonsCount": "{count} lessons",
+    "comingSoon": "Coming soon...",
+    "settingsDescription": "Settings such as duration, number of questions, and display controls will be added here.",
+    "summaryTitle": "Setup summary",
+    "summaryHint": "A quick review of your choices.",
+    "noneSelected": "Nothing selected yet",
+    "selectedLessons": "Selected lessons",
+    "nextStepNote": "The next step will connect these choices to the actual test runner.",
+    "continueButton": "Continue",
+    "steps": {
+      "delivery": "Choose the test type",
+      "version": "Choose the version",
+      "subjects": "Choose the subjects",
+      "lessons": "Choose the lessons",
+      "settings": "Test settings"
+    },
+    "subjects": {
+      "math": "Math",
+      "physics": "Physics",
+      "chemistry": "Chemistry",
+      "biology": "Biology"
+    },
+    "versions": {
+      "collections": "Collections",
+      "mastery": "Mastery test",
+      "questionBank": "Question bank",
+      "fullSimulation": "Full mock",
+      "timedSimulation": "Timed mock"
+    }
   }
 }

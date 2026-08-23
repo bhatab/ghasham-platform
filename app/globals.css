@@ -863,3 +863,59 @@ html[dir="rtl"] .platform-select { background-position: left .72rem center; padd
   .animate-onboarding-step-in,
   .onboarding-confetti-piece { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* BEGIN GHASHAM CORNER CONFETTI */
+@keyframes ghasham-corner-confetti-burst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.35) rotate(0deg);
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--confetti-x, 0px), calc(-1 * var(--confetti-y, 70vh)), 0) scale(1) rotate(var(--confetti-rotate, 360deg));
+  }
+}
+
+.corner-confetti-emitter {
+  position: absolute;
+  bottom: 0;
+  width: 0;
+  height: 0;
+}
+
+.corner-confetti-emitter-start {
+  left: 0;
+}
+
+.corner-confetti-emitter-end {
+  right: 0;
+}
+
+.corner-confetti-piece {
+  position: absolute;
+  bottom: 1.2rem;
+  width: 0.58rem;
+  height: 1rem;
+  border-radius: 999px;
+  transform-origin: center;
+  animation-name: ghasham-corner-confetti-burst;
+  animation-timing-function: cubic-bezier(.14,.8,.24,1);
+  animation-fill-mode: forwards;
+}
+
+.corner-confetti-piece:nth-child(5n + 1) { background: #2563eb; }
+.corner-confetti-piece:nth-child(5n + 2) { background: #f59e0b; }
+.corner-confetti-piece:nth-child(5n + 3) { background: #10b981; }
+.corner-confetti-piece:nth-child(5n + 4) { background: #ec4899; }
+.corner-confetti-piece:nth-child(5n + 5) { background: #8b5cf6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .corner-confetti-piece {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+/* END GHASHAM CORNER CONFETTI */

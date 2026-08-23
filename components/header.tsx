@@ -9,9 +9,8 @@ import { useTheme } from "next-themes";
 import {
   BookCopy,
   ChevronDown,
+  ClipboardCheck,
   FileCode,
-  FileText,
-  Laptop,
   LogOut,
   Menu,
   Monitor,
@@ -42,9 +41,8 @@ const futureLinks = {
   plans: "/#plans",
   tools: "/#tools",
   freeContent: "/#free-content",
-  onlineTests: "/#online-tests",
-  mockTests: "/#mock-tests",
-  paperTests: "/#paper-tests",
+  trainingTests: "/tests/training",
+  simulatedTests: "/tests/mock",
 } as const;
 
 export default function Header({ user }: { user: CurrentUser | null }) {
@@ -133,22 +131,18 @@ export default function Header({ user }: { user: CurrentUser | null }) {
           <Link href={futureLinks.plans} data-tour="plans" className={desktopNavClass()}>{t("plans")}</Link>
 
           <DropdownMenu>
-            <DropdownMenuTrigger data-tour="tests" className={`${desktopNavClass(false)} flex items-center gap-1 outline-none`}>
+            <DropdownMenuTrigger data-tour="tests" className={`${desktopNavClass(pathname.startsWith("/tests"))} flex items-center gap-1 outline-none`}>
               <span>{t("tests")}</span>
               <ChevronDown className="h-4 w-4 opacity-70" />
             </DropdownMenuTrigger>
             <DropdownMenuContent dir={locale === "ar" ? "rtl" : "ltr"} align="start" className="w-56 p-2">
-              <DropdownMenuItem onSelect={() => router.push(futureLinks.onlineTests)} className="flex items-center gap-3 rounded-lg p-2.5">
-                <Laptop className="h-4 w-4 text-physics" />
-                <span>{t("onlineTests")}</span>
+              <DropdownMenuItem onSelect={() => router.push(futureLinks.trainingTests)} className="flex items-center gap-3 rounded-lg p-2.5">
+                <ClipboardCheck className="h-4 w-4 text-physics" />
+                <span>{t("trainingTests")}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => router.push(futureLinks.mockTests)} className="flex items-center gap-3 rounded-lg p-2.5">
+              <DropdownMenuItem onSelect={() => router.push(futureLinks.simulatedTests)} className="flex items-center gap-3 rounded-lg p-2.5">
                 <FileCode className="h-4 w-4 text-chemistry" />
-                <span>{t("mockTests")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => router.push(futureLinks.paperTests)} className="flex items-center gap-3 rounded-lg p-2.5">
-                <FileText className="h-4 w-4 text-math" />
-                <span>{t("paperTests")}</span>
+                <span>{t("simulatedTests")}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -275,17 +269,13 @@ export default function Header({ user }: { user: CurrentUser | null }) {
 
             {mobileTestsOpen && (
               <div className="grid gap-1 border-s-2 border-brand/20 py-1 ps-3">
-                <Link href={futureLinks.onlineTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                  <Laptop className="h-4 w-4 text-physics" />
-                  <span>{t("onlineTests")}</span>
+                <Link href={futureLinks.trainingTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                  <ClipboardCheck className="h-4 w-4 text-physics" />
+                  <span>{t("trainingTests")}</span>
                 </Link>
-                <Link href={futureLinks.mockTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <Link href={futureLinks.simulatedTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
                   <FileCode className="h-4 w-4 text-chemistry" />
-                  <span>{t("mockTests")}</span>
-                </Link>
-                <Link href={futureLinks.paperTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                  <FileText className="h-4 w-4 text-math" />
-                  <span>{t("paperTests")}</span>
+                  <span>{t("simulatedTests")}</span>
                 </Link>
               </div>
             )}

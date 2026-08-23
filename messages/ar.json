@@ -33,7 +33,9 @@
     "mobileNavigation": "قائمة الجوال",
     "adminPanel": "لوحة الإدارة",
     "welcomeMale": "نورتنا",
-    "welcomeFemale": "نورتي"
+    "welcomeFemale": "نورتي",
+    "trainingTests": "اختبار تدريبي",
+    "simulatedTests": "اختبار محاكي"
   },
   "Home": {
     "heroWelcome": "مرحبًا، {name}",
@@ -1274,5 +1276,49 @@
     "mobileMenuTitle": "القائمة الرئيسية",
     "mobileMenuDescription": "تتيح لك هذه القائمة الوصول إلى الكتب والشروحات والخطط والاختبارات على الجوال.",
     "previous": "السابق"
+  },
+  "TestPrep": {
+    "trainingBadge": "الاختبارات التدريبية",
+    "mockBadge": "الاختبارات المحاكية",
+    "trainingTitle": "تحضير الاختبار التدريبي",
+    "mockTitle": "تحضير الاختبار المحاكي",
+    "trainingDescription": "جهّز اختبارك التدريبي بخطوات واضحة ومرتبة، واختر النوع والنسخة والمواد والدروس قبل الانتقال إلى الإعدادات النهائية.",
+    "mockDescription": "ابدأ من شاشة التحضير نفسها، ثم اختر النوع والمواد والدروس المطلوبة قبل تشغيل الاختبار المحاكي.",
+    "electronic": "إلكتروني",
+    "paper": "ورقي",
+    "electronicHint": "تجربة تفاعلية داخل المنصة.",
+    "paperHint": "نسخة ورقية للطباعة أو الدراسة بالطريقة التقليدية.",
+    "subjectsHint": "يمكنك اختيار أكثر من مادة.",
+    "selectSubjectFirst": "اختر مادة واحدة على الأقل لتظهر لك الدروس المتاحة.",
+    "curriculaCount": "{count} مناهج",
+    "lessonsCount": "{count} درس",
+    "comingSoon": "قريبًا...",
+    "settingsDescription": "سيُضاف هنا تخصيص إعدادات الاختبار مثل الوقت وعدد الأسئلة وآلية العرض.",
+    "summaryTitle": "ملخص التحضير",
+    "summaryHint": "مراجعة سريعة لما اخترته.",
+    "noneSelected": "لم تحدد شيئًا بعد",
+    "selectedLessons": "الدروس المختارة",
+    "nextStepNote": "الخطوة التالية ستكون ربط هذه الاختيارات بتشغيل الاختبار الفعلي.",
+    "continueButton": "متابعة",
+    "steps": {
+      "delivery": "اختر نوع الاختبار",
+      "version": "اختر النسخة",
+      "subjects": "اختر المواد",
+      "lessons": "اختر الدروس",
+      "settings": "إعدادات الاختبار"
+    },
+    "subjects": {
+      "math": "الرياضيات",
+      "physics": "الفيزياء",
+      "chemistry": "الكيمياء",
+      "biology": "الأحياء"
+    },
+    "versions": {
+      "collections": "التجميعات",
+      "mastery": "اختبار المتقن",
+      "questionBank": "بحر الأسئلة",
+      "fullSimulation": "محاكٍ كامل",
+      "timedSimulation": "محاكٍ زمني"
+    }
   }
 }
