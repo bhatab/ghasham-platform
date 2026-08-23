@@ -5,7 +5,10 @@ import { getTranslations } from "next-intl/server";
 import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
 import ProfileAvatarSettings from "@/components/profile/ProfileAvatarSettings";
 import ProfileForm from "@/components/profile/ProfileForm";
+import ExamDateSettings from "@/components/profile/ExamDateSettings";
 import { getCurrentUser } from "@/lib/auth";
+import { getCourseDisplayName } from "@/lib/course-code";
+import prisma from "@/lib/prisma";
 import { getPageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,8 +19,44 @@ export default async function ProfilePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const t = await getTranslations("Profile");
+  const [t, courseT, onboardingT] = await Promise.all([
+    getTranslations("Profile"),
+    getTranslations("MyContent"),
+    getTranslations("Onboarding"),
+  ]);
   const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ");
+
+  const activations = !user.isAdmin && user.permissions === "0"
+    ? await prisma.activatedCourses.findMany({
+        where: { userId: user.id, isActive: true },
+        orderBy: { activatedAt: "asc" },
+        select: {
+          id: true,
+          periodOneExamDate: true,
+          periodTwoExamDate: true,
+          course: {
+            select: {
+              shortCode: true,
+              periodOneApproxExamDate: true,
+              periodOneDateSelectionOpen: true,
+              periodTwoApproxExamDate: true,
+              periodTwoDateSelectionOpen: true,
+            },
+          },
+        },
+      })
+    : [];
+
+  const examCourses = activations.map((activation) => ({
+    activationId: activation.id,
+    displayName: getCourseDisplayName(activation.course.shortCode, (key) => courseT(key)),
+    periodOneApproxDate: activation.course.periodOneApproxExamDate?.toISOString().slice(0, 10) ?? null,
+    periodOneDateSelectionOpen: activation.course.periodOneDateSelectionOpen,
+    periodOneExamDate: activation.periodOneExamDate?.toISOString().slice(0, 10) ?? null,
+    periodTwoApproxDate: activation.course.periodTwoApproxExamDate?.toISOString().slice(0, 10) ?? null,
+    periodTwoDateSelectionOpen: activation.course.periodTwoDateSelectionOpen,
+    periodTwoExamDate: activation.periodTwoExamDate?.toISOString().slice(0, 10) ?? null,
+  }));
 
   const avatarLabels = {
     title: t("changeAvatar"),
@@ -69,6 +108,22 @@ export default async function ProfilePage() {
               <ProfileAvatarSettings avatar={user.avatar} labels={avatarLabels} />
             </div>
           </section>
+
+          <ExamDateSettings
+            courses={examCourses}
+            labels={{
+              title: t("examDatesTitle"),
+              periodOne: onboardingT("periodOne"),
+              periodTwo: onboardingT("periodTwo"),
+              approximate: onboardingT("approximate"),
+              approximateHint: onboardingT("approximateHint"),
+              officialDateHint: onboardingT("officialDateHint"),
+              dateNotSet: onboardingT("dateNotSet"),
+              save: t("saveExamDates"),
+              saved: t("examDatesSaved"),
+              failed: t("updateFailed"),
+            }}
+          />
 
           <ProfileForm
             firstName={user.firstName || ""}

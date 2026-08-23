@@ -3,7 +3,7 @@
 import bcrypt from "bcrypt";
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { userAgent } from "next/server";
 
 import prisma from "@/lib/prisma";
@@ -62,6 +62,7 @@ interface SessionUser {
   lastName: string | null;
   phone: string;
   avatar: string | null;
+  preferredLocale: string;
   isAdmin: boolean;
   permissions: string | null;
 }
@@ -125,6 +126,12 @@ async function createSession(user: SessionUser) {
     ...cookieOptions,
     maxAge: 7 * 24 * 60 * 60,
   });
+  cookieStore.set("locale", user.preferredLocale === "en" ? "en" : "ar", {
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 365 * 24 * 60 * 60,
+  });
 }
 
 /**
@@ -165,6 +172,8 @@ export async function login(formData: FormData) {
         lastName: true,
         phone: true,
         avatar: true,
+        preferredLocale: true,
+        onboardingCompletedAt: true,
         isAdmin: true,
         permissions: true,
         password: true,
@@ -211,13 +220,19 @@ export async function login(formData: FormData) {
           lastName: true,
           phone: true,
           avatar: true,
+          preferredLocale: true,
+          onboardingCompletedAt: true,
           isAdmin: true,
           permissions: true,
         },
       });
       await logEvent("ACCOUNT_DELETION_CANCELLED", { userId: user.id, phone: user.phone });
       await createSession(restoredUser);
-      return { success: true, accountRestored: true };
+      return {
+        success: true,
+        accountRestored: true,
+        onboardingRequired: !user.onboardingCompletedAt && !user.isAdmin && user.permissions === "0",
+      };
     }
 
     if (!user.isActive) {
@@ -227,7 +242,11 @@ export async function login(formData: FormData) {
 
     await createSession(user);
 
-    return { success: true, accountRestored: false };
+    return {
+      success: true,
+      accountRestored: false,
+      onboardingRequired: !user.onboardingCompletedAt && !user.isAdmin && user.permissions === "0",
+    };
   } catch (error: unknown) {
     await logEvent("LOGIN_ERROR", { phone, error: error instanceof Error ? error.message : String(error) });
     return {
@@ -284,6 +303,7 @@ export async function refreshSession() {
           lastName: true,
           phone: true,
           avatar: true,
+          preferredLocale: true,
           isAdmin: true,
           permissions: true,
         },
@@ -588,6 +608,12 @@ export async function initiateRegistration(phoneRaw: string) {
     };
   }
 
+  const ip = await getClientIp();
+  const { success: ipLimitOk } = await authRateLimit.limit(`activation_ip_${ip}`);
+  if (!ipLimitOk) {
+    return { success: false, status: 429, error: t("tooManyRequests") };
+  }
+
   const existingUser = await prisma.user.findUnique({
     where: { phone },
     select: { id: true },
@@ -657,12 +683,14 @@ export async function initiateRegistration(phoneRaw: string) {
 
   const joinedCourseIds = Array.from(joinedCourseIdSet).join(",");
 
-  const ip = await getClientIp();
-  const { success: otpLimitOk } = await otpRateLimit.limit(
-    `registration_otp_${ip}_${phone}`,
-  );
-  if (!otpLimitOk) {
-    return { success: false, status: 429, error: t("waitBeforeResend") };
+  const otpDecision = await otpRateLimit.limit(`activation_otp_${phone}`);
+  if (!otpDecision.success) {
+    return {
+      success: false,
+      status: 429,
+      error: t("waitBeforeResend"),
+      retryAfter: Math.max(1, Math.ceil((otpDecision.reset - Date.now()) / 1000)),
+    };
   }
 
   try {
@@ -684,6 +712,7 @@ export async function initiateRegistration(phoneRaw: string) {
       success: true,
       status: 200,
       firstName: finalFirstName,
+      retryAfter: 120,
     };
   } catch (error: unknown) {
     await logEvent("REGISTRATION_INIT_ERROR", { phone, error: error instanceof Error ? error.message : String(error) });
@@ -710,16 +739,24 @@ export async function resendOtpForRegistration(phoneRaw: string) {
   }
 
   const ip = await getClientIp();
-  const { success: rateLimitOk } = await otpRateLimit.limit(
-    `resend_otp_${ip}_${phone}`,
-  );
-  if (!rateLimitOk) {
-    return { success: false, status: 429, error: t("waitBeforeResend") };
+  const { success: ipLimitOk } = await authRateLimit.limit(`activation_resend_ip_${ip}`);
+  if (!ipLimitOk) {
+    return { success: false, status: 429, error: t("tooManyRequests") };
   }
 
   const pendingData = await getPendingRegistration(phone);
   if (!pendingData) {
     return { success: false, status: 404, error: t("noPendingRegistration") };
+  }
+
+  const otpDecision = await otpRateLimit.limit(`activation_otp_${phone}`);
+  if (!otpDecision.success) {
+    return {
+      success: false,
+      status: 429,
+      error: t("waitBeforeResend"),
+      retryAfter: Math.max(1, Math.ceil((otpDecision.reset - Date.now()) / 1000)),
+    };
   }
 
   try {
@@ -730,7 +767,7 @@ export async function resendOtpForRegistration(phoneRaw: string) {
 
     await refreshPendingRegistration(phone);
 
-    return { success: true, status: 200 };
+    return { success: true, status: 200, retryAfter: 120 };
   } catch (error: unknown) {
     await logEvent("RESEND_OTP_ERROR", { phone, error: error instanceof Error ? error.message : String(error) });
     return { success: false, status: 500, error: t("serverError") };
@@ -793,6 +830,7 @@ export async function verifyOtpForRegistration(phoneRaw: string, otp: string) {
 export async function completeRegistration(userData: {
   phone: string;
   password: string;
+  confirmPassword: string;
 }) {
   const t = await getTranslations("Auth");
 
@@ -803,6 +841,10 @@ export async function completeRegistration(userData: {
       status: 400,
       error: t("invalidPhoneNumberOrUnSupportedCountry"),
     };
+  }
+
+  if (userData.password !== userData.confirmPassword) {
+    return { success: false, status: 400, error: t("passwordsDoNotMatch") };
   }
 
   if (!isPasswordStrong(userData.password)) {
@@ -828,6 +870,7 @@ export async function completeRegistration(userData: {
 
   try {
     const hashedPassword = await bcrypt.hash(userData.password, 10);
+    const preferredLocale = (await getLocale()) === "en" ? "en" : "ar";
 
     const user = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -838,6 +881,8 @@ export async function completeRegistration(userData: {
           lastName: registrationData.lastName,
           isActive: true,
           isAdmin: false,
+          preferredLocale,
+          onboardingStep: 0,
         },
         select: {
           id: true,
@@ -845,6 +890,7 @@ export async function completeRegistration(userData: {
           lastName: true,
           phone: true,
           avatar: true,
+          preferredLocale: true,
           isAdmin: true,
           permissions: true,
         },

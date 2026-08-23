@@ -22,6 +22,12 @@ export default async function Home() {
   ]);
   const telegramUrl = siteConfig.social.telegram;
   const siteUrl = getSiteUrl();
+  const studentName = user?.firstName || t("guestName");
+  const heroWelcome = user?.gender === "female"
+    ? t("heroWelcomeFemale", { name: studentName })
+    : user?.gender === "male"
+      ? t("heroWelcomeMale", { name: studentName })
+      : t("heroWelcomeNeutral", { name: studentName });
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
@@ -44,7 +50,7 @@ export default async function Home() {
           <div className="max-w-2xl text-start">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-4 py-1.5 text-xs font-bold text-brand dark:bg-brand/20 dark:text-blue-200">
               <Sparkles className="h-4 w-4" />
-              <span>{t("heroWelcome", { name: user?.firstName || t("guestName") })}</span>
+              <span>{heroWelcome}</span>
             </div>
 
             <h1 className="text-4xl font-black leading-[1.25] tracking-tight text-foreground sm:text-6xl">

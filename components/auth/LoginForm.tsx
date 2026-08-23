@@ -26,7 +26,7 @@ export function LoginForm() {
       }
       if (result?.success) {
         if (result.accountRestored) toast.success(t("accountRestored"));
-        router.replace("/");
+        router.replace(result.onboardingRequired ? "/onboarding" : "/");
         router.refresh();
       }
     });
@@ -57,7 +57,7 @@ export function LoginForm() {
       </button>
 
       <p className="text-center text-xs text-muted-foreground">
-        {t("noAccount")} <Link href="/signup" className="font-bold text-brand hover:underline">{t("createAccount")}</Link>
+        {t("noAccount")} <Link href="/activate" className="font-bold text-brand hover:underline">{t("createAccount")}</Link>
       </p>
     </form>
   );

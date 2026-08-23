@@ -10,6 +10,11 @@ export interface CurrentUser {
   lastName: string | null;
   phone: string;
   avatar: string | null;
+  gender: string | null;
+  preferredLocale: string;
+  onboardingStep: number;
+  onboardingCompletedAt: Date | null;
+  tourCompletedAt: Date | null;
   isAdmin: boolean;
   permissions: string;
 }
@@ -33,6 +38,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       lastName: true,
       phone: true,
       avatar: true,
+      gender: true,
+      preferredLocale: true,
+      onboardingStep: true,
+      onboardingCompletedAt: true,
+      tourCompletedAt: true,
       isActive: true,
       isAdmin: true,
       permissions: true,
@@ -48,6 +58,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     lastName: user.lastName,
     phone: user.phone,
     avatar: user.avatar,
+    gender: user.gender,
+    preferredLocale: user.preferredLocale,
+    onboardingStep: user.onboardingStep,
+    onboardingCompletedAt: user.onboardingCompletedAt,
+    tourCompletedAt: user.tourCompletedAt,
     isAdmin: user.isAdmin,
     permissions: user.permissions ?? "0",
   };

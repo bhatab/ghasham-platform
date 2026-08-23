@@ -3,3 +3,38 @@
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:ghasham-student-activation-oobe -->
+# Ghasham student activation & first-run contract
+
+Treat student registration as **subscription/account activation**, not a generic sign-up flow. Students arrive after purchasing and are activating access tied to their phone/order. Keep activation copy short, polished, reassuring, and lightweight.
+
+## Activation
+- Keep the activation flow at three clear steps: phone verification, OTP confirmation, then password creation.
+- OTP initial send and resend share the same per-phone Redis rate-limit key and allow at most one message every two minutes. Keep a broader IP limiter as abuse protection.
+- Reuse the existing Redis infrastructure and Salla caching; do not add a parallel cache layer unless there is a demonstrated need. Durable activation state belongs in the database, not Redis-only storage.
+- Offer an explicit retry/resend path and a WhatsApp support path.
+- Password creation uses two fields and the same live validation UX as the profile password flow.
+- Loading controls should use the lightweight brand-mark animation instead of replacing button text with “loading” copy.
+- Successful activation signs the student in and sends new students directly into onboarding.
+
+## OOBE / onboarding
+- OOBE is a resumable, account-persisted flow and must not repeat after completion. Persist progress after each step.
+- Step 1: editable prefilled first/last name plus optional gender (`male` / `female`). Gender is optional and may be skipped.
+- Step 2: optional avatar setup using the shared Avataaars components. Never create a second avatar implementation for onboarding.
+- Step 3: show each activated course and its period-one / period-two exam-date setup. Also show the plans area as a placeholder until planning is implemented.
+- Each course can carry approximate exam dates controlled by admins. While selection is closed, students see the approximate date as locked and clearly approximate. When admins open selection after the official announcement, the student can choose/update their own date.
+- Because onboarding does not repeat, exam-date editing must remain available later from the profile whenever a course allows it.
+- Skipping is allowed where the UI offers it. Completing onboarding should use a lightweight celebratory confetti moment, then offer a skippable product tour.
+
+## Product tour & personalization
+- The product tour is stored per account and does not repeat once completed/skipped.
+- Keep tour steps concise and focused on useful navbar destinations.
+- Student-facing copy may naturally address the student by saved first name and use gender-aware Arabic phrasing when gender is available. Always provide a neutral fallback when it is not.
+
+## Preferences
+- `preferredLocale` is an account-level preference. Persist the last language the signed-in user chose and use it across devices/sessions.
+- Theme/appearance is **device-local only**. Do not add an account-level preferred-theme field or sync theme between devices.
+- Existing accounts at the time this feature is introduced must be baselined as onboarding/tour completed so they are not unexpectedly forced through first-run screens. New accounts start onboarding normally.
+<!-- END:ghasham-student-activation-oobe -->
+
