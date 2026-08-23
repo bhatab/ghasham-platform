@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Ban, Monitor, Smartphone, Tablet, Trash2 } from "lucide-react";
 
 import { deleteDisabledDevice, disableDevice } from "@/actions/auth";
+import { BrandLoader } from "@/components/ui/BrandMark";
 
 interface DeviceItem {
   id: string;
@@ -105,7 +106,7 @@ function DeviceCard({
             title={labels.deleteDevice}
             className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-destructive transition-colors hover:bg-destructive/10 disabled:pointer-events-none disabled:opacity-50"
           >
-            <Trash2 className="h-4 w-4" />
+            {isPending ? <BrandLoader className="h-4 w-auto" /> : <Trash2 className="h-4 w-4" />}
           </button>
         ) : (
           <button
@@ -116,7 +117,7 @@ function DeviceCard({
             title={labels.disableDevice}
             className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:pointer-events-none disabled:opacity-50"
           >
-            <Ban className="h-4 w-4" />
+            {isPending ? <BrandLoader className="h-4 w-auto" /> : <Ban className="h-4 w-4" />}
           </button>
         )}
       </div>
@@ -132,14 +133,17 @@ export default function DeviceList({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [pendingDeviceId, setPendingDeviceId] = useState<string | null>(null);
 
   const runAction = (
     action: (id: string) => Promise<{ error?: string }>,
     id: string,
   ) => {
     setError(null);
+    setPendingDeviceId(id);
     startTransition(async () => {
       const result = await action(id);
+      setPendingDeviceId(null);
       if (result.error) {
         setError(result.error);
         return;
@@ -163,7 +167,7 @@ export default function DeviceList({
               labels={labels}
               onDisable={(id) => runAction(disableDevice, id)}
               onDelete={() => undefined}
-              isPending={isPending}
+              isPending={isPending && pendingDeviceId === device.id}
             />
           ))
         ) : (
@@ -185,7 +189,7 @@ export default function DeviceList({
               labels={labels}
               onDisable={() => undefined}
               onDelete={(id) => runAction(deleteDisabledDevice, id)}
-              isPending={isPending}
+              isPending={isPending && pendingDeviceId === device.id}
             />
           ))
         ) : (

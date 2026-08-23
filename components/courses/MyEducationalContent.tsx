@@ -8,6 +8,8 @@ import { BookLock, BookOpenText, Check, ShoppingCart } from "lucide-react";
 import { selectActiveCourse } from "@/actions/courses";
 import type { CourseAccessOption } from "@/lib/courses";
 import { Button } from "@/components/ui/Button";
+import StableButtonContent from "@/components/ui/StableButtonContent";
+import CourseExamDateDialog from "@/components/courses/CourseExamDateDialog";
 import { getCourseDisplayName } from "@/lib/course-code";
 
 interface MyEducationalContentProps {
@@ -33,12 +35,15 @@ export default function MyEducationalContent({
   const t = useTranslations("MyContent");
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [pendingCourseId, setPendingCourseId] = useState<string | null>(null);
   const [errorCourseId, setErrorCourseId] = useState<string | null>(null);
 
   const switchCourse = (courseId: string) => {
     setErrorCourseId(null);
+    setPendingCourseId(courseId);
     startTransition(async () => {
       const result = await selectActiveCourse(courseId);
+      setPendingCourseId(null);
       if (!result.ok) {
         setErrorCourseId(courseId);
         return;
@@ -58,12 +63,12 @@ export default function MyEducationalContent({
   return (
     <div className="grid gap-8">
       <section className="grid gap-4">
-        <h2 className="text-lg font-black text-foreground">
-          {labels.activeContent}
-        </h2>
+        <h2 className="text-lg font-black text-foreground">{labels.activeContent}</h2>
         <div className="grid gap-4">
           {courses.map((course) => {
             const isSelected = selectedCourseId === course.id;
+            const displayName = getCourseDisplayName(course.shortCode, (key) => t(key));
+            const switching = isPending && pendingCourseId === course.id;
 
             return (
               <article
@@ -73,51 +78,39 @@ export default function MyEducationalContent({
                 <div className="flex min-w-0 items-center gap-3">
                   <div
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                      course.isActivated
-                        ? "bg-brand/10 text-brand"
-                        : "bg-muted text-muted-foreground"
+                      course.isActivated ? "bg-brand/10 text-brand" : "bg-muted text-muted-foreground"
                     }`}
                   >
-                    {course.isActivated ? (
-                      <BookOpenText className="h-5 w-5" />
-                    ) : (
-                      <BookLock className="h-5 w-5" />
-                    )}
+                    {course.isActivated ? <BookOpenText className="h-5 w-5" /> : <BookLock className="h-5 w-5" />}
                   </div>
                   <div className="min-w-0">
-                    <h3 className="truncate font-bold text-foreground">
-                      {getCourseDisplayName(course.shortCode, (key) => t(key))}
-                    </h3>
+                    <h3 className="truncate font-bold text-foreground">{displayName}</h3>
                     {errorCourseId === course.id && (
-                      <p className="mt-1 text-xs font-semibold text-destructive">
-                        {labels.availableContent}
-                      </p>
+                      <p className="mt-1 text-xs font-semibold text-destructive">{labels.availableContent}</p>
                     )}
                   </div>
                 </div>
+
                 {course.isActivated ? (
-                  <Button
-                    type="button"
-                    color={isSelected ? "brand" : "default"}
-                    variant={isSelected ? "secondary" : "outline"}
-                    disabled={isPending || isSelected}
-                    onClick={() => switchCourse(course.id)}
-                    className="self-end w-full sm:self-auto sm:w-auto"
-                  >
-                    {isSelected && <Check className="h-4 w-4" />}
-                    {isSelected ? labels.selected : labels.switch}
-                  </Button>
-                ) : (
-                  <Button
-                    asChild
-                    color="brand"
-                    className="self-end w-full sm:self-auto sm:w-auto"
-                  >
-                    <a
-                      href={storeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                  <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+                    <CourseExamDateDialog course={course} displayName={displayName} />
+                    <Button
+                      type="button"
+                      color={isSelected ? "brand" : "default"}
+                      variant={isSelected ? "secondary" : "outline"}
+                      disabled={isPending || isSelected}
+                      onClick={() => switchCourse(course.id)}
+                      className="min-w-24 flex-1 sm:flex-none"
                     >
+                      <StableButtonContent loading={switching}>
+                        {isSelected && <Check className="h-4 w-4" />}
+                        <span>{isSelected ? labels.selected : labels.switch}</span>
+                      </StableButtonContent>
+                    </Button>
+                  </div>
+                ) : (
+                  <Button asChild color="brand" className="self-end w-full sm:self-auto sm:w-auto">
+                    <a href={storeUrl} target="_blank" rel="noopener noreferrer">
                       <ShoppingCart className="h-4 w-4" />
                       {labels.buy}
                     </a>

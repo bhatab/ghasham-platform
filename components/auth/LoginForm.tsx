@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { login } from "@/actions/auth";
 import { PhoneField, type PhoneCountry } from "@/components/auth/PhoneField";
 import { useToast } from "@/components/ui/Toast";
+import StableButtonContent from "@/components/ui/StableButtonContent";
 
 export function LoginForm() {
   const t = useTranslations("Login");
@@ -53,7 +54,7 @@ export function LoginForm() {
       </label>
 
       <button type="submit" disabled={isPending} className="mt-1 h-12 rounded-xl bg-brand px-5 text-sm font-bold text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60">
-        {isPending ? t("submitting") : t("submit")}
+        <StableButtonContent loading={isPending}>{t("submit")}</StableButtonContent>
       </button>
 
       <p className="text-center text-xs text-muted-foreground">

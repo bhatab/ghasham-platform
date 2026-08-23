@@ -34,6 +34,7 @@ import type { CurrentUser } from "@/lib/auth";
 import { getCourseDisplayName } from "@/lib/course-code";
 import type { PermissionKey } from "@/lib/permissions";
 import { usePermissions } from "@/components/admin/PermissionsProvider";
+import { BrandLoader } from "@/components/ui/BrandMark";
 
 export interface AdminSidebarCourse {
   id: string;
@@ -66,6 +67,7 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
   const [open, setOpen] = useState(false);
   const themeMounted = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const [pending, startTransition] = useTransition();
+  const [pendingAction, setPendingAction] = useState<"theme" | "locale" | "logout" | null>(null);
 
   const courseMatch = /^\/admin\/courses\/([^/]+)/.exec(pathname);
   const currentCourse = courseMatch
@@ -101,8 +103,10 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
 
   const changeLocale = () => {
     const nextLocale = locale === "ar" ? "en" : "ar";
+    setPendingAction("locale");
     startTransition(async () => {
       await updateAdminPreference("locale", nextLocale);
+      setPendingAction(null);
       router.refresh();
     });
   };
@@ -110,10 +114,15 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
   const changeTheme = () => {
     const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
-    startTransition(async () => updateAdminPreference("theme", nextTheme));
+    setPendingAction("theme");
+    startTransition(async () => {
+      await updateAdminPreference("theme", nextTheme);
+      setPendingAction(null);
+    });
   };
 
   const handleLogout = () => {
+    setPendingAction("logout");
     startTransition(async () => {
       await logout();
       router.push("/login");
@@ -190,9 +199,9 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
             <p className="truncate text-sm font-black text-foreground">{[user.firstName, user.lastName].filter(Boolean).join(" ") || t("adminPanel")}</p>
             <div className="mt-3 grid grid-cols-4 gap-1">
               <Link href="/" className="grid size-9 place-items-center rounded-lg hover:bg-background" title={t("backToHome")}><Home className="size-4" /></Link>
-              <button type="button" onClick={changeTheme} disabled={pending || !themeMounted} className="grid size-9 place-items-center rounded-lg hover:bg-background" title={t("appearance")}>{themeMounted && resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}</button>
-              <button type="button" onClick={changeLocale} disabled={pending} className="grid size-9 place-items-center rounded-lg hover:bg-background" title={t("language")}><Languages className="size-4" /></button>
-              <button type="button" onClick={handleLogout} disabled={pending} className="grid size-9 place-items-center rounded-lg text-destructive hover:bg-destructive/10" title={t("logout")}><LogOut className="size-4" /></button>
+              <button type="button" onClick={changeTheme} disabled={pending || !themeMounted} className="grid size-9 place-items-center rounded-lg hover:bg-background" title={t("appearance")}>{pendingAction === "theme" ? <BrandLoader className="h-4 w-auto" /> : themeMounted && resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}</button>
+              <button type="button" onClick={changeLocale} disabled={pending} className="grid size-9 place-items-center rounded-lg hover:bg-background" title={t("language")}>{pendingAction === "locale" ? <BrandLoader className="h-4 w-auto" /> : <Languages className="size-4" />}</button>
+              <button type="button" onClick={handleLogout} disabled={pending} className="grid size-9 place-items-center rounded-lg text-destructive hover:bg-destructive/10" title={t("logout")}>{pendingAction === "logout" ? <BrandLoader className="h-4 w-auto" /> : <LogOut className="size-4" />}</button>
             </div>
           </div>
         </div>

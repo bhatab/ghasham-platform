@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "prisma generate && tsc --noEmit",
-    "check": "pnpm lint && pnpm typecheck"
+    "check": "pnpm lint && pnpm typecheck",
+    "dev:user": "bash scripts/dev-user-tools.sh"
   },
   "dependencies": {
     "@dicebear/core": "10.6.1",

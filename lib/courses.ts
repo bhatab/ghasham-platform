@@ -11,10 +11,25 @@ export interface CourseAccessOption {
   shortCode: string;
   isAvailable: boolean;
   isActivated: boolean;
+  activationId: string | null;
+  examScheduleIsApproximate: boolean;
+  periodOneApproxDate: string | null;
+  periodOneWindowStart: string | null;
+  periodOneWindowEnd: string | null;
+  periodOneExamDate: string | null;
+  periodTwoApproxDate: string | null;
+  periodTwoWindowStart: string | null;
+  periodTwoWindowEnd: string | null;
+  periodTwoExamDate: string | null;
+}
+
+function toDateInput(value: Date | null) {
+  return value ? value.toISOString().slice(0, 10) : null;
 }
 
 export const getCourseAccessOptions = cache(
   async (user: CurrentUser | null): Promise<CourseAccessOption[]> => {
+    const studentUser = Boolean(user && !user.isAdmin && user.permissions === "0");
     const courses = await prisma.availableCourses.findMany({
       where: { isActive: true },
       orderBy: { startingDate: "desc" },
@@ -22,14 +37,23 @@ export const getCourseAccessOptions = cache(
         id: true,
         shortCode: true,
         isActive: true,
-        activatedCourses: user
+        examScheduleIsApproximate: true,
+        periodOneApproxExamDate: true,
+        periodOneExamWindowStart: true,
+        periodOneExamWindowEnd: true,
+        periodTwoApproxExamDate: true,
+        periodTwoExamWindowStart: true,
+        periodTwoExamWindowEnd: true,
+        activatedCourses: studentUser
           ? {
               where: {
-                userId: user.id,
+                userId: user!.id,
                 isActive: true,
               },
               select: {
                 id: true,
+                periodOneExamDate: true,
+                periodTwoExamDate: true,
               },
               take: 1,
             }
@@ -37,14 +61,25 @@ export const getCourseAccessOptions = cache(
       },
     });
 
-    return courses.map((course) => ({
-      id: course.id,
-      shortCode: course.shortCode,
-      isAvailable: course.isActive,
-      isActivated:
-        Boolean(user?.isAdmin) ||
-        ("activatedCourses" in course && course.activatedCourses.length > 0),
-    }));
+    return courses.map((course) => {
+      const activation = "activatedCourses" in course ? course.activatedCourses[0] : undefined;
+      return {
+        id: course.id,
+        shortCode: course.shortCode,
+        isAvailable: course.isActive,
+        isActivated: Boolean(user?.isAdmin) || Boolean(activation),
+        activationId: activation?.id ?? null,
+        examScheduleIsApproximate: course.examScheduleIsApproximate,
+        periodOneApproxDate: toDateInput(course.periodOneApproxExamDate),
+        periodOneWindowStart: toDateInput(course.periodOneExamWindowStart),
+        periodOneWindowEnd: toDateInput(course.periodOneExamWindowEnd),
+        periodOneExamDate: toDateInput(activation?.periodOneExamDate ?? null),
+        periodTwoApproxDate: toDateInput(course.periodTwoApproxExamDate),
+        periodTwoWindowStart: toDateInput(course.periodTwoExamWindowStart),
+        periodTwoWindowEnd: toDateInput(course.periodTwoExamWindowEnd),
+        periodTwoExamDate: toDateInput(activation?.periodTwoExamDate ?? null),
+      };
+    });
   },
 );
 

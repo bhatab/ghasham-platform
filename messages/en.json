@@ -238,7 +238,12 @@
     "saat": "SAAT",
     "tahsili": "Tahsili",
     "early": "Early",
-    "course": "Course"
+    "course": "Course",
+    "examDates": "Exam dates",
+    "saveExamDates": "Save dates",
+    "examDatesSaved": "Exam dates saved",
+    "examDatesSaveFailed": "Could not save exam dates",
+    "close": "Close"
   },
   "Footer": {
     "platformTitle": "Ghasham Educational Platform",
@@ -1251,7 +1256,7 @@
     "tourLabel": "Platform walkthrough",
     "skip": "Skip tour",
     "next": "Next",
-    "finish": "Done",
+    "finish": "Finish tour",
     "welcomeMale": "Ready, {name}?",
     "welcomeFemale": "Ready, {name}?",
     "welcomeNeutral": "Welcome, {name}",
@@ -1267,6 +1272,7 @@
     "accountTitle": "Your account",
     "accountDescription": "Edit your profile, avatar, language, and manage devices from here.",
     "mobileMenuTitle": "Main menu",
-    "mobileMenuDescription": "Use this menu to reach books, lessons, plans, and tests on mobile."
+    "mobileMenuDescription": "Use this menu to reach books, lessons, plans, and tests on mobile.",
+    "previous": "Previous"
   }
 }

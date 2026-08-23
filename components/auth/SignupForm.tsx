@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -9,7 +9,7 @@ import { SiWhatsapp } from "react-icons/si";
 
 import { PhoneField, toInternationalPhone, type PhoneCountry } from "@/components/auth/PhoneField";
 import OtpCodeInput from "@/components/auth/OtpCodeInput";
-import { BrandLoader } from "@/components/ui/BrandMark";
+import StableButtonContent from "@/components/ui/StableButtonContent";
 import {
   PasswordMatchStatus,
   PasswordRequirements,
@@ -37,19 +37,14 @@ function formatTimer(seconds: number) {
   return `${minutes}:${String(rest).padStart(2, "0")}`;
 }
 
-function SubmitButton({ pending, disabled = false, children }: { pending: boolean; disabled?: boolean; children: React.ReactNode }) {
+function SubmitButton({ pending, disabled = false, children }: { pending: boolean; disabled?: boolean; children: ReactNode }) {
   return (
     <button
       type="submit"
       disabled={pending || disabled}
       className="activation-primary-button group relative mt-1 inline-flex h-12 items-center justify-center overflow-hidden rounded-2xl bg-brand px-5 text-sm font-black text-white transition-all hover:-translate-y-0.5 hover:bg-brand-hover disabled:pointer-events-none"
     >
-      <span className={`transition-all duration-200 ${pending ? "scale-90 opacity-0" : "scale-100 opacity-100"}`}>{children}</span>
-      {pending && (
-        <span className="absolute inset-0 grid place-items-center text-white" role="status" aria-label="Loading">
-          <BrandLoader className="h-6 w-auto" />
-        </span>
-      )}
+      <StableButtonContent loading={pending} loaderClassName="h-6 w-auto">{children}</StableButtonContent>
     </button>
   );
 }
@@ -70,6 +65,7 @@ export default function SignupForm() {
   const [resendAvailableAt, setResendAvailableAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [isPending, startTransition] = useTransition();
+  const [pendingResendMethod, setPendingResendMethod] = useState<"sms" | "whatsapp" | null>(null);
 
   const submittedPhone = toInternationalPhone(phoneCountry, phone);
   const passwordRules = passwordRuleState(password);
@@ -95,7 +91,11 @@ export default function SignupForm() {
     return () => window.clearInterval(timer);
   }, [resendAvailableAt]);
 
-  const run = (action: () => Promise<ActionResult>, onSuccess: (result: ActionResult) => void) => {
+  const run = (
+    action: () => Promise<ActionResult>,
+    onSuccess: (result: ActionResult) => void,
+    onFinally?: () => void,
+  ) => {
     startTransition(async () => {
       const result = await action();
       if (!result.success) {
@@ -104,9 +104,11 @@ export default function SignupForm() {
           setNow(Date.now());
         }
         toast.error(t("actionFailed"), result.error || t("unknownError"));
+        onFinally?.();
         return;
       }
       onSuccess(result);
+      onFinally?.();
     });
   };
 
@@ -128,6 +130,7 @@ export default function SignupForm() {
 
   const resendCode = (method: "sms" | "whatsapp") => {
     if (resendSeconds > 0) return;
+    setPendingResendMethod(method);
     run(
       () => resendOtpForRegistration(submittedPhone, method),
       (result) => {
@@ -135,6 +138,7 @@ export default function SignupForm() {
         setOtp("");
         toast.success(method === "whatsapp" ? t("codeSentWhatsapp") : t("codeResent"));
       },
+      () => setPendingResendMethod(null),
     );
   };
 
@@ -239,8 +243,10 @@ export default function SignupForm() {
                 disabled={isPending || resendSeconds > 0}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 text-xs font-bold text-brand transition hover:bg-brand/5 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-60"
               >
-                <RotateCcw className="size-3.5" />
-                {t("resendSms")}
+                <StableButtonContent loading={pendingResendMethod === "sms"}>
+                  <RotateCcw className="size-3.5" />
+                  <span>{t("resendSms")}</span>
+                </StableButtonContent>
               </button>
               <button
                 type="button"
@@ -248,8 +254,10 @@ export default function SignupForm() {
                 disabled={isPending || resendSeconds > 0}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-60 dark:text-emerald-400"
               >
-                <SiWhatsapp className="size-4" />
-                {t("sendWhatsapp")}
+                <StableButtonContent loading={pendingResendMethod === "whatsapp"}>
+                  <SiWhatsapp className="size-4" />
+                  <span>{t("sendWhatsapp")}</span>
+                </StableButtonContent>
               </button>
             </div>
 

@@ -15,6 +15,7 @@ import {
 import { requestAccountDeletion, updateProfile } from "@/actions/auth";
 import ModalPortal from "@/components/ui/ModalPortal";
 import { useToast } from "@/components/ui/Toast";
+import StableButtonContent from "@/components/ui/StableButtonContent";
 
 interface ProfileFormProps {
   firstName: string;
@@ -213,8 +214,10 @@ export default function ProfileForm({
               disabled={isNamePending}
               className="inline-flex w-fit items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-hover disabled:pointer-events-none disabled:opacity-50 sm:col-span-2"
             >
-              <Check className="h-4 w-4" />
-              {labels.saveChanges}
+              <StableButtonContent loading={isNamePending}>
+                <Check className="h-4 w-4" />
+                <span>{labels.saveChanges}</span>
+              </StableButtonContent>
             </button>
           </form>
         )}
@@ -292,7 +295,7 @@ export default function ProfileForm({
             disabled={isPasswordPending}
             className="w-fit rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-hover disabled:pointer-events-none disabled:opacity-50"
           >
-            {labels.saveChanges}
+            <StableButtonContent loading={isPasswordPending}>{labels.saveChanges}</StableButtonContent>
           </button>
         </form>
       </section>
@@ -365,7 +368,7 @@ export default function ProfileForm({
                   disabled={isDeletePending || !deletePassword}
                   className="flex-1 rounded-xl bg-destructive px-4 py-2.5 text-sm font-bold text-white transition-opacity disabled:pointer-events-none disabled:opacity-50"
                 >
-                  {isDeletePending ? labels.deleting : labels.deleteFinalButton}
+                  <StableButtonContent loading={isDeletePending}>{labels.deleteFinalButton}</StableButtonContent>
                 </button>
                 <button
                   type="button"

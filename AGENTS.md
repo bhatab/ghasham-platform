@@ -49,3 +49,16 @@ Treat student registration as **subscription/account activation**, not a generic
 - Before official dates are announced, administration may enable one course-level "approximate dates" option. In this state both periods are approximate and student date selection is locked.
 - Approximate mode uses one approximate date per period. Once the course returns to official mode, both periods become selectable together.
 - If administration changes an official window, stored student dates outside the new window must be cleared.
+
+<!-- ghasham-oobe-tour-content-loading-v2 -->
+## Student UX rules
+- In Arabic student-facing UI, always say "الصورة الرمزية"; do not use "أفاتار".
+- During OOBE, an edited profile-image draft must survive Previous navigation. Persist it before moving back.
+- The activation flow is journey step 1; OOBE identity is 2/4, profile image is 3/4, exam dates are 4/4.
+- Student exam-date editing belongs in "محتواي التعليمي", per activated course behind a calendar control. Do not put exam-date settings on the profile page.
+- Never call next-intl messages containing variables such as {from}/{to} without providing those variables.
+- Product-tour Arabic must be formal Arabic. The tour card must visually follow/anchor beside the element it explains.
+- On mobile, the product tour must open and close the mobile navbar automatically when a target lives inside it.
+- Confetti belongs after successful completion of the product tour, not before the tour begins.
+- Async action buttons use the animated Ghasham brand mark as their loading state. Preserve the original button dimensions by keeping the normal content in layout but visually hidden while loading. Use components/ui/StableButtonContent.tsx for this pattern.
+- Development-only account helpers are exposed through `pnpm dev:user -- ...`; keep their production/local-database guards intact.
