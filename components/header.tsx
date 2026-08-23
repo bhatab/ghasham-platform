@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 
 import { logout } from "@/actions/auth";
+import { updatePreferredLocale } from "@/actions/preferences";
 import type { CurrentUser } from "@/lib/auth";
 import { Avatar } from "@/components/ui/Avatar";
 import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
@@ -57,10 +58,18 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
+  const welcomeLabel = user?.gender === "female"
+    ? t("welcomeFemale")
+    : user?.gender === "male"
+      ? t("welcomeMale")
+      : t("welcome");
+
   const selectLanguage = (nextLocale: "ar" | "en") => {
-    document.cookie = `locale=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
     setAccountMenuOpen(false);
-    startTransition(() => router.refresh());
+    startTransition(async () => {
+      await updatePreferredLocale(nextLocale);
+      router.refresh();
+    });
   };
 
   const selectTheme = (nextTheme: "light" | "dark" | "system") => {
@@ -98,7 +107,7 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/85 backdrop-blur-md">
       <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-8">
-        <Link href="/" aria-label={t("brandName")}>
+        <Link href="/" aria-label={t("brandName")} data-tour="brand">
           <Image
             src="https://ghasham1.cc/assets/logo-Chx_waP3.avif"
             alt={t("logoAlt")}
@@ -110,14 +119,14 @@ export default function Header({ user }: { user: CurrentUser | null }) {
         </Link>
 
         <nav className="hidden items-center gap-2 text-sm lg:flex xl:gap-3" aria-label={t("mainNavigation")}>
-          <Link prefetch href="/books" className={desktopNavClass(pathname === "/books")} aria-current={pathname === "/books" ? "page" : undefined}>
+          <Link prefetch href="/books" data-tour="books" className={desktopNavClass(pathname === "/books")} aria-current={pathname === "/books" ? "page" : undefined}>
             {t("books")}
           </Link>
-          <Link prefetch href={futureLinks.lessons} className={desktopNavClass(pathname.startsWith("/lessons"))} aria-current={pathname.startsWith("/lessons") ? "page" : undefined}>{t("lessons")}</Link>
-          <Link href={futureLinks.plans} className={desktopNavClass()}>{t("plans")}</Link>
+          <Link prefetch href={futureLinks.lessons} data-tour="lessons" className={desktopNavClass(pathname.startsWith("/lessons"))} aria-current={pathname.startsWith("/lessons") ? "page" : undefined}>{t("lessons")}</Link>
+          <Link href={futureLinks.plans} data-tour="plans" className={desktopNavClass()}>{t("plans")}</Link>
 
           <DropdownMenu>
-            <DropdownMenuTrigger className={`${desktopNavClass(false)} flex items-center gap-1 outline-none`}>
+            <DropdownMenuTrigger data-tour="tests" className={`${desktopNavClass(false)} flex items-center gap-1 outline-none`}>
               <span>{t("tests")}</span>
               <ChevronDown className="h-4 w-4 opacity-70" />
             </DropdownMenuTrigger>
@@ -148,18 +157,19 @@ export default function Header({ user }: { user: CurrentUser | null }) {
             className="rounded-xl p-2.5 text-foreground transition-colors hover:bg-muted lg:hidden"
             aria-label={mobileOpen ? t("closeMenu") : t("openMenu")}
             aria-expanded={mobileOpen}
+            data-tour="mobile-menu"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
 
           {user ? (
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
-              <DropdownMenuTrigger className="flex items-center gap-2 rounded-xl p-1.5 outline-none transition-colors hover:bg-muted">
+              <DropdownMenuTrigger data-tour="account" className="flex items-center gap-2 rounded-xl p-1.5 outline-none transition-colors hover:bg-muted">
                 <Avatar className="h-9 w-9 overflow-hidden border border-brand/30">
                   <AvataaarsAvatar avatar={user.avatar} alt={displayName || t("profile")} />
                 </Avatar>
                 <div className="hidden flex-col text-start sm:flex">
-                  <span className="text-xs font-medium text-muted-foreground">{t("welcome")}</span>
+                  <span className="text-xs font-medium text-muted-foreground">{welcomeLabel}</span>
                   <span className="text-xs font-bold text-foreground">{displayName || user.phone}</span>
                 </div>
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />

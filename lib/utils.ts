@@ -66,6 +66,7 @@ export function normalizePhoneE164(
 export async function sendOtpToPhone(
   phone: string,
   reason: "registration" | "reset-password",
+  method: "sms" | "whatsapp" = "sms",
 ): Promise<boolean> {
   const apiKey = process.env.AUTHENTICA_API_KEY;
   if (!apiKey) {
@@ -79,22 +80,32 @@ export async function sendOtpToPhone(
     "reset-password": { ar: 13, en: 14 },
   };
 
-  const templateId = templates[reason]?.[locale];
+  const body: Record<string, string | number> = { method, phone };
 
-  if (!templateId) return false;
+  if (method === "sms") {
+    const templateId = templates[reason]?.[locale];
+    if (!templateId) return false;
+    body.template_id = templateId;
+  } else {
+    const envKey =
+      reason === "registration"
+        ? "AUTHENTICA_WHATSAPP_REGISTRATION_TEMPLATE_ID"
+        : "AUTHENTICA_WHATSAPP_RESET_TEMPLATE_ID";
+    const whatsappTemplateId = Number(process.env[envKey]);
+    if (Number.isFinite(whatsappTemplateId) && whatsappTemplateId > 0) {
+      body.template_id = whatsappTemplateId;
+    }
+  }
 
   try {
     const response = await fetch("https://api.authentica.sa/api/v2/send-otp", {
       method: "POST",
       headers: {
+        Accept: "application/json",
         "Content-Type": "application/json",
         "X-Authorization": apiKey,
       },
-      body: JSON.stringify({
-        method: "sms",
-        phone,
-        template_id: templateId,
-      }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(10_000),
     });
 

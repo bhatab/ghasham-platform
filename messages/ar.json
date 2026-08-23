@@ -112,8 +112,8 @@
     "and": "و",
     "privacyLink": "سياسة الخصوصية",
     "actionFailed": "تعذر إكمال العملية",
-    "heroTitle": "اشتراكك جاهز، باقي التفعيل.",
-    "heroDescription": "ثلاث خطوات سريعة وبعدها ندخلك مباشرة لتجهيز تجربتك داخل المنصة.",
+    "heroTitle": "اشتراكك جاهز، تبقّى التفعيل.",
+    "heroDescription": "ثلاث خطوات سريعة تفصلك عن بداية رحلتك في عالم التحصيلي",
     "heroFootnote": "التفعيل مرتبط برقم الجوال المستخدم في الشراء",
     "readyTitle": "خلّنا نبدأ",
     "readyDescription": "أدخل رقم الجوال المستخدم وقت الشراء.",
@@ -121,7 +121,7 @@
     "stepCode": "التحقق",
     "stepPassword": "كلمة المرور",
     "codeTitle": "وصل الرمز؟",
-    "codeSentTo": "أرسلناه إلى",
+    "codeSentTo": "تم إرسال الرمز إلى",
     "changeNumber": "تغيير الرقم",
     "resendIn": "إعادة الإرسال بعد {time}",
     "whatsappHelp": "مساعدة عبر واتساب",
@@ -135,7 +135,11 @@
     "passwordValid": "كلمة المرور مستوفية للشروط",
     "passwordInvalid": "كلمة المرور غير مستوفية للشروط",
     "passwordMatch": "كلمتا المرور متطابقتان",
-    "passwordMismatch": "كلمتا المرور غير متطابقتين"
+    "passwordMismatch": "كلمتا المرور غير متطابقتين",
+    "resendSms": "إعادة الإرسال برسالة نصية",
+    "sendWhatsapp": "إرسال الرمز عبر واتساب",
+    "resendAvailableIn": "يمكنك طلب رمز جديد بعد {time}",
+    "codeSentWhatsapp": "تم إرسال رمز التحقق عبر واتساب."
   },
   "Profile": {
     "avatarAlt": "الأفاتار الشخصي",

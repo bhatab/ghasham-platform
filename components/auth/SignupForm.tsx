@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, ArrowRight, Check, MessageCircle, RotateCcw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, RotateCcw, ShieldCheck } from "lucide-react";
+import { SiWhatsapp } from "react-icons/si";
 
 import { PhoneField, toInternationalPhone, type PhoneCountry } from "@/components/auth/PhoneField";
+import OtpCodeInput from "@/components/auth/OtpCodeInput";
 import { BrandLoader, BrandMark } from "@/components/ui/BrandMark";
 import {
   PasswordMatchStatus,
@@ -35,11 +37,11 @@ function formatTimer(seconds: number) {
   return `${minutes}:${String(rest).padStart(2, "0")}`;
 }
 
-function SubmitButton({ pending, children }: { pending: boolean; children: React.ReactNode }) {
+function SubmitButton({ pending, disabled = false, children }: { pending: boolean; disabled?: boolean; children: React.ReactNode }) {
   return (
     <button
       type="submit"
-      disabled={pending}
+      disabled={pending || disabled}
       className="activation-primary-button group relative mt-1 inline-flex h-12 items-center justify-center overflow-hidden rounded-2xl bg-brand px-5 text-sm font-black text-white shadow-lg shadow-brand/20 transition-all hover:-translate-y-0.5 hover:bg-brand-hover hover:shadow-xl hover:shadow-brand/20 disabled:pointer-events-none"
     >
       <span className={`transition-all duration-200 ${pending ? "scale-90 opacity-0" : "scale-100 opacity-100"}`}>{children}</span>
@@ -52,7 +54,7 @@ function SubmitButton({ pending, children }: { pending: boolean; children: React
   );
 }
 
-export default function SignupForm({ whatsappUrl }: { whatsappUrl?: string }) {
+export default function SignupForm() {
   const t = useTranslations("Signup");
   const locale = useLocale();
   const router = useRouter();
@@ -108,25 +110,30 @@ export default function SignupForm({ whatsappUrl }: { whatsappUrl?: string }) {
     });
   };
 
+  const startSharedCooldown = (result: ActionResult) => {
+    setResendAvailableAt(Date.now() + (result.retryAfter || RESEND_WINDOW_SECONDS) * 1000);
+    setNow(Date.now());
+  };
+
   const sendCode = () => {
     run(
       () => initiateRegistration(submittedPhone),
       (result) => {
-        setResendAvailableAt(Date.now() + (result.retryAfter || RESEND_WINDOW_SECONDS) * 1000);
-        setNow(Date.now());
+        startSharedCooldown(result);
+        setOtp("");
         setStep(2);
       },
     );
   };
 
-  const resendCode = () => {
+  const resendCode = (method: "sms" | "whatsapp") => {
     if (resendSeconds > 0) return;
     run(
-      () => resendOtpForRegistration(submittedPhone),
+      () => resendOtpForRegistration(submittedPhone, method),
       (result) => {
-        setResendAvailableAt(Date.now() + (result.retryAfter || RESEND_WINDOW_SECONDS) * 1000);
-        setNow(Date.now());
-        toast.success(t("codeResent"));
+        startSharedCooldown(result);
+        setOtp("");
+        toast.success(method === "whatsapp" ? t("codeSentWhatsapp") : t("codeResent"));
       },
     );
   };
@@ -175,10 +182,7 @@ export default function SignupForm({ whatsappUrl }: { whatsappUrl?: string }) {
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10">
                 <BrandMark className="h-7 w-auto" />
               </span>
-              <div className="min-w-0">
-                <p className="font-black text-foreground">{t("readyTitle")}</p>
-                <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{t("readyDescription")}</p>
-              </div>
+              <p className="text-xs leading-5 text-muted-foreground">{t("readyDescription")}</p>
             </div>
 
             <PhoneField
@@ -205,62 +209,68 @@ export default function SignupForm({ whatsappUrl }: { whatsappUrl?: string }) {
         )}
 
         {step === 2 && (
-          <form onSubmit={(event) => { event.preventDefault(); run(() => verifyOtpForRegistration(submittedPhone, otp), () => setStep(3)); }} className="grid gap-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-black text-foreground">{t("codeTitle")}</h2>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("codeSentTo")} <span dir="ltr" className="font-bold text-foreground">{submittedPhone}</span></p>
-              </div>
-              <button type="button" onClick={() => { setStep(1); setOtp(""); }} disabled={isPending} className="inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-bold text-brand hover:bg-brand/10 disabled:opacity-50">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (otp.length !== 6) return;
+              run(() => verifyOtpForRegistration(submittedPhone, otp), () => setStep(3));
+            }}
+            className="grid gap-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs leading-5 text-muted-foreground">
+                {t("codeSentTo")} <span dir="ltr" className="font-bold text-foreground">{submittedPhone}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => { setStep(1); setOtp(""); }}
+                disabled={isPending}
+                className="inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-bold text-brand hover:bg-brand/10 disabled:opacity-50"
+              >
                 <BackIcon className="size-3.5" /> {t("changeNumber")}
               </button>
             </div>
 
-            <label className="grid gap-2 text-sm font-bold text-foreground">
-              <span>{t("otpLabel")}</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={otp}
-                onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 8))}
-                placeholder={t("otpPlaceholder")}
-                required
-                disabled={isPending}
-                className="h-14 rounded-2xl border border-border bg-background px-4 text-center text-lg font-black tracking-[0.35em] outline-none transition focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:opacity-60"
-                dir="ltr"
-              />
-            </label>
+            <OtpCodeInput value={otp} onChange={setOtp} disabled={isPending} label={t("otpLabel")} />
 
-            <SubmitButton pending={isPending}>{t("verifyCode")}</SubmitButton>
+            <SubmitButton pending={isPending} disabled={otp.length !== 6}>{t("verifyCode")}</SubmitButton>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 text-xs font-bold">
+            <div className="grid gap-2 pt-1 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={resendCode}
+                onClick={() => resendCode("sms")}
                 disabled={isPending || resendSeconds > 0}
-                className="inline-flex items-center gap-1.5 text-brand transition-opacity disabled:cursor-not-allowed disabled:text-muted-foreground"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 text-xs font-bold text-brand transition hover:bg-brand/5 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-60"
               >
                 <RotateCcw className="size-3.5" />
-                {resendSeconds > 0 ? t("resendIn", { time: formatTimer(resendSeconds) }) : t("resendCode")}
+                {t("resendSms")}
               </button>
-              {whatsappUrl && (
-                <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-emerald-600 hover:underline">
-                  <MessageCircle className="size-3.5" /> {t("whatsappHelp")}
-                </a>
-              )}
+              <button
+                type="button"
+                onClick={() => resendCode("whatsapp")}
+                disabled={isPending || resendSeconds > 0}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-60 dark:text-emerald-400"
+              >
+                <SiWhatsapp className="size-4" />
+                {t("sendWhatsapp")}
+              </button>
             </div>
+
+            {resendSeconds > 0 && (
+              <p className="text-center text-[11px] font-bold tabular-nums text-muted-foreground">
+                {t("resendAvailableIn", { time: formatTimer(resendSeconds) })}
+              </p>
+            )}
           </form>
         )}
 
         {step === 3 && (
           <form onSubmit={(event) => { event.preventDefault(); complete(); }} className="grid gap-4">
             <div className="flex items-center gap-3 rounded-2xl bg-emerald-500/[0.06] p-4">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600"><ShieldCheck className="size-5" /></span>
-              <div>
-                <h2 className="font-black text-foreground">{t("secureAccountTitle")}</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">{t("secureAccountDescription")}</p>
-              </div>
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600">
+                <ShieldCheck className="size-5" />
+              </span>
+              <p className="text-xs leading-5 text-muted-foreground">{t("secureAccountDescription")}</p>
             </div>
 
             <label className="grid content-start gap-2 text-sm font-bold text-foreground">
@@ -295,9 +305,7 @@ export default function SignupForm({ whatsappUrl }: { whatsappUrl?: string }) {
               <PasswordMatchStatus password={password} confirmation={confirmPassword} focused={confirmFocused} labels={passwordLabels} />
             </label>
 
-            <SubmitButton pending={isPending}>
-              <span className="inline-flex items-center gap-2"><Check className="size-4" />{t("completeRegistration")}</span>
-            </SubmitButton>
+            <SubmitButton pending={isPending}>{t("completeRegistration")}</SubmitButton>
           </form>
         )}
       </div>

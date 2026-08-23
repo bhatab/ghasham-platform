@@ -726,8 +726,12 @@ export async function initiateRegistration(phoneRaw: string) {
  * @param {string} phoneRaw - The phone number of the user.
  * @returns {Promise<{ success?: boolean; error?: string; status?: number }>} An object containing the resend OTP result.
  */
-export async function resendOtpForRegistration(phoneRaw: string) {
+export async function resendOtpForRegistration(
+  phoneRaw: string,
+  method: "sms" | "whatsapp" = "sms",
+) {
   const t = await getTranslations("Auth");
+  const deliveryMethod: "sms" | "whatsapp" = method === "whatsapp" ? "whatsapp" : "sms";
 
   const phone = normalizePhoneE164(phoneRaw);
   if (!phone) {
@@ -760,7 +764,7 @@ export async function resendOtpForRegistration(phoneRaw: string) {
   }
 
   try {
-    const otpSent = await sendOtpToPhone(phone, "registration");
+    const otpSent = await sendOtpToPhone(phone, "registration", deliveryMethod);
     if (!otpSent) {
       return { success: false, status: 502, error: t("otpSendFailed") };
     }
