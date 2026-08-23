@@ -25,6 +25,7 @@ export function LoginForm() {
         return;
       }
       if (result?.success) {
+        if (result.accountRestored) toast.success(t("accountRestored"));
         router.replace("/");
         router.refresh();
       }

@@ -25,7 +25,8 @@ import {
 
 import { logout } from "@/actions/auth";
 import type { CurrentUser } from "@/lib/auth";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/Avatar";
+import { Avatar } from "@/components/ui/Avatar";
+import IllustratedAvatar from "@/components/profile/IllustratedAvatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,9 +57,6 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
-  const initials =
-    [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join("") || "؟";
-
   const selectLanguage = (nextLocale: "ar" | "en") => {
     document.cookie = `locale=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
     setAccountMenuOpen(false);
@@ -157,9 +155,8 @@ export default function Header({ user }: { user: CurrentUser | null }) {
           {user ? (
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
               <DropdownMenuTrigger className="flex items-center gap-2 rounded-xl p-1.5 outline-none transition-colors hover:bg-muted">
-                <Avatar className="h-9 w-9 border border-brand/30">
-                  <AvatarImage src={user.avatar ?? "/avatar.svg"} alt={displayName || t("profile")} />
-                  <AvatarFallback className="bg-brand font-bold text-white">{initials}</AvatarFallback>
+                <Avatar className="h-9 w-9 overflow-hidden border border-brand/30">
+                  <IllustratedAvatar avatar={user.avatar} alt={displayName || t("profile")} />
                 </Avatar>
                 <div className="hidden flex-col text-start sm:flex">
                   <span className="text-xs font-medium text-muted-foreground">{t("welcome")}</span>

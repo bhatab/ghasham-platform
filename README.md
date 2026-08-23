@@ -132,3 +132,18 @@ Public pages use localized metadata, canonical URLs, Open Graph metadata, `robot
 10. Upload the downloaded PDF in the main admin students page and confirm the trace resolves to the original student/book/download.
 11. Verify admin student ban/unban and download/error lookup.
 12. Verify `/lessons`, `/terms`, `/privacy`, `/cookie-policy`, `/robots.txt`, and `/sitemap.xml` in production.
+
+## Account deletion grace period
+
+Profile account deletion uses a 14-day recovery window. The deletion request immediately revokes active refresh-token sessions and disables the account. A successful login during the 14-day window restores the account and cancels deletion.
+
+After deploying the database change, run the normal Prisma migration/generation flow:
+
+```bash
+pnpm prisma migrate deploy
+pnpm prisma generate
+```
+
+Permanent deletion is performed by `GET /api/maintenance/purge-deleted-accounts`. The repository includes a daily Vercel Cron entry in `vercel.json`. Set either `CRON_SECRET` (recommended on Vercel) or `ACCOUNT_PURGE_CRON_SECRET` and send it as `Authorization: Bearer <secret>` when invoking the endpoint from another scheduler.
+
+The purge removes the `User` row (cascading refresh tokens, course activations, download records, lesson progress, questions and answers) and explicitly removes phone-based pending-registration/allow-list/ban records plus audit logs containing the user's id or phone.

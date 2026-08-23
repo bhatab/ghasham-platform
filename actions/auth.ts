@@ -16,6 +16,11 @@ import {
 } from "@/lib/jwt";
 import { logEvent } from "@/lib/logger";
 import { authRateLimit, otpRateLimit, sallaRateLimit } from "@/lib/ratelimit";
+import { isCustomAvatar } from "@/lib/avatar";
+import {
+  ACCOUNT_DELETION_GRACE_DAYS,
+  permanentlyDeleteUser,
+} from "@/lib/account-deletion";
 import {
   deletePendingRegistration,
   getPendingRegistration,
@@ -164,6 +169,8 @@ export async function login(formData: FormData) {
         permissions: true,
         password: true,
         isActive: true,
+        deletionRequestedAt: true,
+        deletionScheduledFor: true,
       },
     });
 
@@ -185,6 +192,34 @@ export async function login(formData: FormData) {
       return { error: t("accountBanned"), status: 403 };
     }
 
+    if (user.deletionScheduledFor) {
+      if (user.deletionScheduledFor <= new Date()) {
+        await permanentlyDeleteUser(user.id);
+        return { error: t("invalidCredentials"), status: 401 };
+      }
+
+      const restoredUser = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          isActive: true,
+          deletionRequestedAt: null,
+          deletionScheduledFor: null,
+        },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          phone: true,
+          avatar: true,
+          isAdmin: true,
+          permissions: true,
+        },
+      });
+      await logEvent("ACCOUNT_DELETION_CANCELLED", { userId: user.id, phone: user.phone });
+      await createSession(restoredUser);
+      return { success: true, accountRestored: true };
+    }
+
     if (!user.isActive) {
       await logEvent("LOGIN_FAILED", { phone, reason: "Account inactive" });
       return { error: t("accountInactive"), status: 403 };
@@ -192,7 +227,7 @@ export async function login(formData: FormData) {
 
     await createSession(user);
 
-    return { success: true };
+    return { success: true, accountRestored: false };
   } catch (error: unknown) {
     await logEvent("LOGIN_ERROR", { phone, error: error instanceof Error ? error.message : String(error) });
     return {
@@ -415,6 +450,131 @@ export async function updateProfile(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/profile");
   return { success: true };
+}
+
+export async function updateAvatar(avatar: string) {
+  const t = await getTranslations("Profile");
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return { error: t("sessionExpired"), status: 401 };
+
+  if (!isCustomAvatar(avatar)) {
+    return { error: t("invalidAvatar"), status: 400 };
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      isActive: true,
+      avatar: true,
+      isAdmin: true,
+      permissions: true,
+      deletionScheduledFor: true,
+    },
+  });
+
+  if (!user?.isActive || user.deletionScheduledFor) {
+    return { error: t("sessionExpired"), status: 401 };
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: user.id },
+    data: { avatar },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      avatar: true,
+      isAdmin: true,
+      permissions: true,
+    },
+  });
+
+  const accessToken = await generateAccessToken({
+    userId: updatedUser.id,
+    firstName: updatedUser.firstName,
+    lastName: updatedUser.lastName,
+    phone: updatedUser.phone,
+    avatar: updatedUser.avatar,
+    isAdmin: updatedUser.isAdmin,
+    permissions: updatedUser.permissions ?? "0",
+  });
+  (await cookies()).set("access_token", accessToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: 15 * 60,
+  });
+
+  revalidatePath("/");
+  revalidatePath("/profile");
+  return { success: true };
+}
+
+export async function requestAccountDeletion(currentPassword: string) {
+  const t = await getTranslations("Profile");
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return { error: t("sessionExpired"), status: 401 };
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      phone: true,
+      password: true,
+      isActive: true,
+      isAdmin: true,
+      permissions: true,
+      deletionScheduledFor: true,
+    },
+  });
+
+  if (!user || user.deletionScheduledFor) {
+    return { error: t("sessionExpired"), status: 401 };
+  }
+  if (user.isAdmin || user.permissions !== "0") {
+    return { error: t("adminDeletionBlocked"), status: 403 };
+  }
+  if (!currentPassword || !(await bcrypt.compare(currentPassword, user.password))) {
+    return { error: t("currentPasswordIncorrect"), status: 400 };
+  }
+
+  const now = new Date();
+  const scheduledFor = new Date(now.getTime() + ACCOUNT_DELETION_GRACE_DAYS * 24 * 60 * 60 * 1000);
+
+  await prisma.$transaction([
+    prisma.refreshToken.updateMany({
+      where: { userId: user.id, isRevoked: false },
+      data: { isRevoked: true, revokedBy: "AccountDeletion" },
+    }),
+    prisma.user.update({
+      where: { id: user.id },
+      data: {
+        isActive: false,
+        deletionRequestedAt: now,
+        deletionScheduledFor: scheduledFor,
+      },
+    }),
+  ]);
+
+  await logEvent("ACCOUNT_DELETION_REQUESTED", {
+    userId: user.id,
+    phone: user.phone,
+    scheduledFor: scheduledFor.toISOString(),
+  });
+
+  const cookieStore = await cookies();
+  cookieStore.delete("access_token");
+  cookieStore.delete("refresh_token");
+
+  revalidatePath("/");
+  revalidatePath("/profile");
+  return { success: true, scheduledFor: scheduledFor.toISOString() };
 }
 
 /**
