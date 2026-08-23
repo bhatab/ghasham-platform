@@ -1,53 +1,54 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import {
-  Archive,
-  BarChart3,
-  BookMarked,
-  ChevronLeft,
-  CircleAlert,
-  ClipboardCheck,
-  History,
-  Plus,
-} from "lucide-react";
+import { ChevronRight, ClipboardCheck } from "lucide-react";
 
-import type { TestPrepSubjectGroup, TestPrepSubjectKey } from "@/lib/test-prep";
+import type {
+  TestPrepContentGroup,
+  TestPrepSubjectKey,
+} from "@/lib/test-prep";
 import { cn } from "@/lib/utils";
 
 type DeliveryMode = "electronic" | "paper";
 
 type TrainingTestPrepProps = {
-  courseName: string | null;
-  subjects: TestPrepSubjectGroup[];
+  contents: TestPrepContentGroup[];
 };
 
 const ALL_SUBJECTS: TestPrepSubjectKey[] = ["math", "physics", "chemistry", "biology"];
 
-const subjectClasses: Record<TestPrepSubjectKey, { active: string; idle: string }> = {
+const subjectStyles: Record<
+  TestPrepSubjectKey,
+  { selected: string; available: string; dot: string }
+> = {
   math: {
-    active: "border-math bg-math-light text-math",
-    idle: "border-border bg-background text-foreground hover:border-math/40 hover:bg-math-light/60",
+    selected: "border-math bg-math text-white",
+    available: "border-math/35 bg-math-light text-math hover:border-math hover:bg-math-light",
+    dot: "bg-math",
   },
   physics: {
-    active: "border-physics bg-physics-light text-physics",
-    idle: "border-border bg-background text-foreground hover:border-physics/40 hover:bg-physics-light/60",
+    selected: "border-physics bg-physics text-white",
+    available: "border-physics/35 bg-physics-light text-physics hover:border-physics hover:bg-physics-light",
+    dot: "bg-physics",
   },
   chemistry: {
-    active: "border-chemistry bg-chemistry-light text-chemistry",
-    idle: "border-border bg-background text-foreground hover:border-chemistry/40 hover:bg-chemistry-light/60",
+    selected: "border-chemistry bg-chemistry text-white",
+    available: "border-chemistry/35 bg-chemistry-light text-chemistry hover:border-chemistry hover:bg-chemistry-light",
+    dot: "bg-chemistry",
   },
   biology: {
-    active: "border-biology bg-biology-light text-biology",
-    idle: "border-border bg-background text-foreground hover:border-biology/40 hover:bg-biology-light/60",
+    selected: "border-biology bg-biology text-white",
+    available: "border-biology/35 bg-biology-light text-biology hover:border-biology hover:bg-biology-light",
+    dot: "bg-biology",
   },
 };
 
 function StepHeader({ number, title }: { number: number; title: string }) {
   return (
     <div className="mb-5 flex items-center gap-3">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand text-base font-black text-white">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand text-base font-black leading-none text-white tabular-nums">
         {number}
       </span>
       <h2 className="text-xl font-black text-foreground">{title}</h2>
@@ -55,62 +56,47 @@ function StepHeader({ number, title }: { number: number; title: string }) {
   );
 }
 
-export default function TrainingTestPrep({
-  courseName,
-  subjects,
-}: TrainingTestPrepProps) {
+export default function TrainingTestPrep({ contents }: TrainingTestPrepProps) {
   const t = useTranslations("TestPrep");
-  const builderRef = useRef<HTMLDivElement>(null);
   const [delivery, setDelivery] = useState<DeliveryMode>("electronic");
-  const [selectedContent, setSelectedContent] = useState("collections");
+  const [selectedContentId, setSelectedContentId] = useState<string | null>(null);
   const [selectedSubjects, setSelectedSubjects] = useState<TestPrepSubjectKey[]>([]);
-  const [selectedCurricula, setSelectedCurricula] = useState<Partial<Record<TestPrepSubjectKey, string>>>({});
   const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
 
-  const contentOptions = [
-    { id: "collections", label: t("versions.collections") },
-    { id: "mastery", label: t("versions.mastery") },
-    { id: "question-bank", label: t("versions.questionBank") },
-  ];
-
-  const subjectsByKey = useMemo(
-    () => new Map(subjects.map((subject) => [subject.key, subject])),
-    [subjects],
+  const selectedContent = useMemo(
+    () => contents.find((content) => content.id === selectedContentId) ?? null,
+    [contents, selectedContentId],
   );
 
-  const selectedSubjectGroups = useMemo(
-    () => subjects.filter((subject) => selectedSubjects.includes(subject.key)),
-    [subjects, selectedSubjects],
+  const contentSubjectsByKey = useMemo(
+    () => new Map(selectedContent?.subjects.map((subject) => [subject.key, subject] as const) ?? []),
+    [selectedContent],
   );
 
-  const selectedLessonsCount = selectedLessonIds.length;
+  const selectedSubjectData = useMemo(
+    () => selectedSubjects
+      .map((key) => contentSubjectsByKey.get(key))
+      .filter((value) => Boolean(value)),
+    [selectedSubjects, contentSubjectsByKey],
+  );
+
+  const selectContent = (contentId: string) => {
+    setSelectedContentId(contentId);
+    setSelectedSubjects([]);
+    setSelectedLessonIds([]);
+  };
 
   const toggleSubject = (subjectKey: TestPrepSubjectKey) => {
-    const available = subjectsByKey.get(subjectKey);
-    if (!available) return;
+    const subject = contentSubjectsByKey.get(subjectKey);
+    if (!subject) return;
 
     setSelectedSubjects((current) => {
       if (!current.includes(subjectKey)) return [...current, subjectKey];
 
-      const lessonIds = new Set(
-        available.curricula.flatMap((curriculum) => curriculum.lessons.map((lesson) => lesson.id)),
-      );
-      setSelectedLessonIds((ids) => ids.filter((id) => !lessonIds.has(id)));
-      setSelectedCurricula((currentCurricula) => {
-        const next = { ...currentCurricula };
-        delete next[subjectKey];
-        return next;
-      });
+      const subjectLessonIds = new Set(subject.lessons.map((lesson) => lesson.id));
+      setSelectedLessonIds((ids) => ids.filter((id) => !subjectLessonIds.has(id)));
       return current.filter((item) => item !== subjectKey);
     });
-  };
-
-  const selectCurriculum = (subject: TestPrepSubjectGroup, curriculumId: string) => {
-    const subjectLessonIds = new Set(
-      subject.curricula.flatMap((curriculum) => curriculum.lessons.map((lesson) => lesson.id)),
-    );
-    setSelectedLessonIds((ids) => ids.filter((id) => !subjectLessonIds.has(id)));
-    setSelectedCurricula((current) => ({ ...current, [subject.key]: curriculumId }));
   };
 
   const toggleLesson = (lessonId: string) => {
@@ -121,64 +107,30 @@ export default function TrainingTestPrep({
     );
   };
 
-  const scrollToBuilder = () => {
-    builderRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const dashboardCards = [
-    { key: "history", icon: History, title: t("dashboard.history") },
-    { key: "analytics", icon: BarChart3, title: t("dashboard.analytics") },
-    { key: "reviewBoxes", icon: BookMarked, title: t("dashboard.reviewBoxes") },
-    { key: "errors", icon: CircleAlert, title: t("dashboard.errors") },
-  ];
-
   return (
     <main className="min-h-screen bg-background">
       <section className="container mx-auto max-w-7xl px-5 py-10 md:px-8">
-        <div className="mb-8 grid gap-4">
-          <button
-            type="button"
-            onClick={scrollToBuilder}
-            className="group flex w-full items-center justify-between gap-5 rounded-3xl border border-brand/25 bg-card p-6 text-start shadow-sm transition-all hover:border-brand/50 hover:bg-brand/[0.03] md:p-8"
-          >
-            <div className="min-w-0">
-              <p className="text-2xl font-black text-foreground sm:text-3xl">{t("dashboard.newTest")}</p>
-              {courseName && (
-                <p className="mt-2 truncate text-sm font-semibold text-muted-foreground">{courseName}</p>
-              )}
-            </div>
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand text-white transition-transform group-hover:scale-105">
-              <Plus className="h-6 w-6" />
-            </span>
-          </button>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            {dashboardCards.map(({ key, icon: Icon, title }) => (
-              <div
-                key={key}
-                className="flex min-h-28 items-center gap-4 rounded-3xl border border-border/70 bg-card p-5 shadow-sm"
-              >
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-muted text-muted-foreground">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div>
-                  <h2 className="font-black text-foreground">{title}</h2>
-                  <p className="mt-1 text-xs font-semibold text-muted-foreground">{t("dashboard.comingSoon")}</p>
-                </div>
-              </div>
-            ))}
+        <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <Link
+              href="/tests/training"
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-muted-foreground transition-colors hover:text-brand"
+            >
+              <ChevronRight className="h-4 w-4" />
+              {t("builder.back")}
+            </Link>
+            <h1 className="mt-3 text-3xl font-black text-foreground">
+              {t("builder.title")}
+            </h1>
           </div>
         </div>
 
-        <div ref={builderRef} className="scroll-mt-24 grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="grid gap-5">
             <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm md:p-8">
               <StepHeader number={1} title={t("steps.delivery")} />
               <div className="grid gap-3 sm:grid-cols-2">
-                {([
-                  ["electronic", t("electronic")],
-                  ["paper", t("paper")],
-                ] as const).map(([value, label]) => {
+                {(["electronic", "paper"] as const).map((value) => {
                   const active = delivery === value;
                   return (
                     <button
@@ -192,7 +144,7 @@ export default function TrainingTestPrep({
                           : "border-border bg-background text-foreground hover:border-brand/30 hover:bg-muted/30",
                       )}
                     >
-                      {label}
+                      {t(value)}
                     </button>
                   );
                 })}
@@ -201,35 +153,50 @@ export default function TrainingTestPrep({
 
             <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm md:p-8">
               <StepHeader number={2} title={t("steps.content")} />
-              <div className="grid gap-3 sm:grid-cols-3">
-                {contentOptions.map((option) => {
-                  const active = selectedContent === option.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => setSelectedContent(option.id)}
-                      className={cn(
-                        "min-h-14 w-full rounded-2xl border px-4 py-3 text-sm font-black transition-all",
-                        active
-                          ? "border-brand bg-brand text-white"
-                          : "border-border bg-background text-foreground hover:border-brand/30 hover:bg-muted/30",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
+              {contents.length ? (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {contents.map((content) => {
+                    const active = selectedContentId === content.id;
+                    return (
+                      <button
+                        key={content.id}
+                        type="button"
+                        onClick={() => selectContent(content.id)}
+                        className={cn(
+                          "flex min-h-16 w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-start transition-all",
+                          active
+                            ? "border-brand bg-brand text-white"
+                            : "border-border bg-background text-foreground hover:border-brand/35 hover:bg-muted/30",
+                        )}
+                      >
+                        <span className="font-black">{content.name}</span>
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-1 text-[11px] font-extrabold",
+                            active ? "bg-white/15 text-white" : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {t("contentSubjectsCount", { count: content.subjects.length })}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-border bg-muted/20 p-5 text-sm text-muted-foreground">
+                  {t("noTestContent")}
+                </div>
+              )}
             </section>
 
             <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm md:p-8">
               <StepHeader number={3} title={t("steps.subjects")} />
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {ALL_SUBJECTS.map((subjectKey) => {
-                  const subject = subjectsByKey.get(subjectKey);
-                  const available = Boolean(subject);
+                  const available = contentSubjectsByKey.has(subjectKey);
                   const active = selectedSubjects.includes(subjectKey);
+                  const styles = subjectStyles[subjectKey];
+
                   return (
                     <button
                       key={subjectKey}
@@ -237,94 +204,86 @@ export default function TrainingTestPrep({
                       disabled={!available}
                       onClick={() => toggleSubject(subjectKey)}
                       className={cn(
-                        "flex min-h-20 w-full flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-4 text-center transition-all",
-                        available && (active ? subjectClasses[subjectKey].active : subjectClasses[subjectKey].idle),
-                        !available && "cursor-not-allowed border-border/50 bg-muted/40 text-muted-foreground/55",
+                        "relative flex min-h-24 w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-4 text-center transition-all",
+                        available && (active ? styles.selected : styles.available),
+                        !available && "cursor-not-allowed border-border/60 bg-muted/35 text-muted-foreground/50",
                       )}
                     >
-                      <span className="text-sm font-black sm:text-base">{t(`subjects.${subjectKey}`)}</span>
-                      {!available && <span className="text-[11px] font-semibold">{t("notIncluded")}</span>}
+                      <span className={cn("h-2.5 w-2.5 rounded-full", available ? styles.dot : "bg-muted-foreground/25")} />
+                      <span className="text-sm font-black sm:text-base">
+                        {t(`subjects.${subjectKey}`)}
+                      </span>
+                      {!available && (
+                        <span className="text-[11px] font-semibold">{t("notIncluded")}</span>
+                      )}
                     </button>
                   );
                 })}
               </div>
+              {!selectedContent && (
+                <p className="mt-3 text-xs font-semibold text-muted-foreground">
+                  {t("chooseContentFirst")}
+                </p>
+              )}
             </section>
 
             <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm md:p-8">
-              <StepHeader number={4} title={t("steps.curriculumLessons")} />
+              <StepHeader number={4} title={t("steps.lessons")} />
 
-              {!selectedSubjectGroups.length ? (
+              {!selectedContent ? (
+                <div className="rounded-2xl border border-dashed border-border bg-muted/20 p-5 text-sm text-muted-foreground">
+                  {t("chooseContentFirst")}
+                </div>
+              ) : !selectedSubjectData.length ? (
                 <div className="rounded-2xl border border-dashed border-border bg-muted/20 p-5 text-sm text-muted-foreground">
                   {t("selectSubjectFirst")}
                 </div>
               ) : (
-                <div className="grid gap-5">
-                  {selectedSubjectGroups.map((subject) => {
-                    const selectedCurriculumId = selectedCurricula[subject.key];
-                    const selectedCurriculum = subject.curricula.find((item) => item.id === selectedCurriculumId);
-
+                <div className="grid gap-4">
+                  {selectedSubjectData.map((subject) => {
+                    if (!subject) return null;
+                    const styles = subjectStyles[subject.key];
                     return (
-                      <div key={subject.key} className="rounded-2xl border border-border/70 bg-background p-4 sm:p-5">
-                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-lg font-black text-foreground">{t(`subjects.${subject.key}`)}</h3>
-                          <span className="text-xs font-bold text-muted-foreground">{t("chooseCurriculum")}</span>
+                      <div
+                        key={subject.key}
+                        className="rounded-2xl border border-border/70 bg-background p-4 sm:p-5"
+                      >
+                        <div className="mb-4 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <span className={cn("h-2.5 w-2.5 rounded-full", styles.dot)} />
+                            <h3 className="font-black text-foreground">
+                              {t(`subjects.${subject.key}`)}
+                            </h3>
+                          </div>
+                          <span className="text-xs font-bold text-muted-foreground">
+                            {t("lessonsCount", { count: subject.lessons.length })}
+                          </span>
                         </div>
 
-                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                          {subject.curricula.map((curriculum) => {
-                            const active = selectedCurriculumId === curriculum.id;
-                            return (
-                              <button
-                                key={curriculum.id}
-                                type="button"
-                                onClick={() => selectCurriculum(subject, curriculum.id)}
-                                className={cn(
-                                  "min-h-12 w-full rounded-2xl border px-3 py-3 text-sm font-bold transition-all",
-                                  active
-                                    ? "border-brand bg-brand text-white"
-                                    : "border-border bg-card text-foreground hover:border-brand/30 hover:bg-muted/30",
-                                )}
-                              >
-                                {curriculum.name}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {selectedCurriculum ? (
-                          <div className="mt-5 border-t border-border/60 pt-5">
-                            <div className="mb-3 flex items-center justify-between gap-2">
-                              <h4 className="text-sm font-black text-foreground">{t("chooseLessons")}</h4>
-                              <span className="text-xs font-bold text-muted-foreground">
-                                {t("lessonsCount", { count: selectedCurriculum.lessons.length })}
-                              </span>
-                            </div>
-                            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                              {selectedCurriculum.lessons.map((lesson) => {
-                                const active = selectedLessonIds.includes(lesson.id);
-                                return (
-                                  <button
-                                    key={lesson.id}
-                                    type="button"
-                                    onClick={() => toggleLesson(lesson.id)}
-                                    className={cn(
-                                      "min-h-11 w-full rounded-2xl border px-3 py-2 text-xs font-bold transition-all",
-                                      active
-                                        ? "border-brand bg-brand text-white"
-                                        : "border-border bg-card text-foreground hover:border-brand/30 hover:bg-muted/30",
-                                    )}
-                                    title={lesson.sectionTitle}
-                                  >
-                                    {lesson.title}
-                                  </button>
-                                );
-                              })}
-                            </div>
+                        {subject.lessons.length ? (
+                          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            {subject.lessons.map((lesson) => {
+                              const active = selectedLessonIds.includes(lesson.id);
+                              return (
+                                <button
+                                  key={lesson.id}
+                                  type="button"
+                                  onClick={() => toggleLesson(lesson.id)}
+                                  className={cn(
+                                    "min-h-11 w-full rounded-2xl border px-3 py-2 text-xs font-bold transition-all",
+                                    active
+                                      ? styles.selected
+                                      : "border-border bg-card text-foreground hover:bg-muted/30",
+                                  )}
+                                  title={lesson.sectionTitle}
+                                >
+                                  {lesson.title}
+                                </button>
+                              );
+                            })}
                           </div>
                         ) : (
-                          <div className="mt-4 rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-xs font-semibold text-muted-foreground">
-                            {t("chooseCurriculumFirst")}
-                          </div>
+                          <p className="text-sm text-muted-foreground">{t("noLessons")}</p>
                         )}
                       </div>
                     );
@@ -337,7 +296,9 @@ export default function TrainingTestPrep({
               <StepHeader number={5} title={t("steps.settings")} />
               <div className="rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center">
                 <p className="text-lg font-black text-foreground">{t("comingSoon")}</p>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">{t("settingsDescription")}</p>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  {t("settingsDescription")}
+                </p>
               </div>
             </section>
           </div>
@@ -353,32 +314,37 @@ export default function TrainingTestPrep({
             <div className="mt-5 grid gap-3">
               <div className="rounded-2xl bg-muted/30 p-4">
                 <p className="text-xs font-bold text-muted-foreground">{t("summary.delivery")}</p>
-                <p className="mt-1 text-sm font-black text-foreground">{delivery === "electronic" ? t("electronic") : t("paper")}</p>
+                <p className="mt-1 text-sm font-black text-foreground">
+                  {t(delivery)}
+                </p>
               </div>
               <div className="rounded-2xl bg-muted/30 p-4">
                 <p className="text-xs font-bold text-muted-foreground">{t("summary.content")}</p>
                 <p className="mt-1 text-sm font-black text-foreground">
-                  {contentOptions.find((item) => item.id === selectedContent)?.label}
+                  {selectedContent?.name ?? t("noneSelected")}
                 </p>
               </div>
               <div className="rounded-2xl bg-muted/30 p-4">
                 <p className="text-xs font-bold text-muted-foreground">{t("summary.subjects")}</p>
                 <p className="mt-1 text-sm font-black text-foreground">
-                  {selectedSubjects.length ? selectedSubjects.map((item) => t(`subjects.${item}`)).join(" • ") : t("noneSelected")}
+                  {selectedSubjects.length
+                    ? selectedSubjects.map((item) => t(`subjects.${item}`)).join(" • ")
+                    : t("noneSelected")}
                 </p>
               </div>
               <div className="rounded-2xl bg-muted/30 p-4">
                 <p className="text-xs font-bold text-muted-foreground">{t("summary.lessonCount")}</p>
-                <p className="mt-1 text-sm font-black text-foreground">{selectedLessonsCount}</p>
+                <p className="mt-1 text-sm font-black text-foreground">
+                  {selectedLessonIds.length}
+                </p>
               </div>
             </div>
 
             <button
               type="button"
-              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3 text-sm font-black text-white transition-colors hover:bg-brand-hover"
+              className="mt-5 inline-flex w-full items-center justify-center rounded-2xl bg-brand px-4 py-3 text-sm font-black text-white transition-colors hover:bg-brand-hover"
             >
-              <span>{t("continueButton")}</span>
-              <ChevronLeft className="h-4 w-4" />
+              {t("continueButton")}
             </button>
           </aside>
         </div>

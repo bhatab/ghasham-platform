@@ -1286,7 +1286,7 @@
     "electronicHint": "تجربة تفاعلية داخل المنصة.",
     "paperHint": "نسخة ورقية للطباعة أو الدراسة بالطريقة التقليدية.",
     "subjectsHint": "يمكنك اختيار أكثر من مادة.",
-    "selectSubjectFirst": "اختر مادة واحدة على الأقل أولًا.",
+    "selectSubjectFirst": "اختر مادة واحدة على الأقل لتظهر لك دروسها.",
     "curriculaCount": "{count} مناهج",
     "lessonsCount": "{count} درس",
     "comingSoon": "قريبًا...",
@@ -1303,8 +1303,7 @@
       "subjects": "اختر المواد",
       "lessons": "اختر الدروس",
       "settings": "إعدادات الاختبار",
-      "content": "اختر المحتوى",
-      "curriculumLessons": "اختر المنهج والدروس"
+      "content": "اختر المحتوى"
     },
     "subjects": {
       "math": "الرياضيات",
@@ -1318,9 +1317,6 @@
       "questionBank": "بحر الأسئلة"
     },
     "notIncluded": "غير مشمول",
-    "chooseCurriculum": "اختر المنهج من المتوفر",
-    "chooseCurriculumFirst": "اختر المنهج أولًا لتظهر لك دروسه.",
-    "chooseLessons": "اختر الدروس",
     "selectionSummary": "اختيارات الاختبار",
     "dashboard": {
       "newTest": "إنشاء اختبار جديد",
@@ -1328,13 +1324,22 @@
       "analytics": "تحليلات الاختبارات",
       "reviewBoxes": "صناديق المراجعة",
       "errors": "سجل الأخطاء",
-      "comingSoon": "قريبًا"
+      "comingSoon": "قريبًا",
+      "title": "الاختبارات التدريبية"
     },
     "summary": {
       "delivery": "نوع الاختبار",
       "content": "المحتوى",
       "subjects": "المواد",
       "lessonCount": "عدد الدروس"
+    },
+    "chooseContentFirst": "اختر المحتوى أولًا.",
+    "contentSubjectsCount": "{count} مواد",
+    "noLessons": "لا توجد دروس متاحة لهذه المادة حاليًا.",
+    "noTestContent": "لا يوجد محتوى مفعّل للاختبارات التدريبية في هذه الدورة حاليًا.",
+    "builder": {
+      "title": "إنشاء اختبار تدريبي",
+      "back": "العودة إلى الاختبارات التدريبية"
     }
   }
 }

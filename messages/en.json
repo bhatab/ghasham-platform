@@ -1286,11 +1286,11 @@
     "electronicHint": "An interactive experience inside the platform.",
     "paperHint": "A printable paper-based version for traditional study.",
     "subjectsHint": "You can select more than one subject.",
-    "selectSubjectFirst": "Select at least one subject first.",
+    "selectSubjectFirst": "Choose at least one subject to show its lessons.",
     "curriculaCount": "{count} curricula",
     "lessonsCount": "{count} lessons",
     "comingSoon": "Coming soon...",
-    "settingsDescription": "Test settings such as duration, number of questions, and display controls will be added here.",
+    "settingsDescription": "Settings such as duration, number of questions, and display controls will be added here.",
     "summaryTitle": "Setup summary",
     "summaryHint": "A quick review of your choices.",
     "noneSelected": "Nothing selected yet",
@@ -1303,8 +1303,7 @@
       "subjects": "Choose the subjects",
       "lessons": "Choose the lessons",
       "settings": "Test settings",
-      "content": "Choose the content",
-      "curriculumLessons": "Choose curriculum and lessons"
+      "content": "Choose the content"
     },
     "subjects": {
       "math": "Math",
@@ -1318,9 +1317,6 @@
       "questionBank": "Question bank"
     },
     "notIncluded": "Not included",
-    "chooseCurriculum": "Choose an available curriculum",
-    "chooseCurriculumFirst": "Choose a curriculum first to see its lessons.",
-    "chooseLessons": "Choose lessons",
     "selectionSummary": "Test selections",
     "dashboard": {
       "newTest": "Create a new test",
@@ -1328,13 +1324,22 @@
       "analytics": "Test analytics",
       "reviewBoxes": "Review boxes",
       "errors": "Error log",
-      "comingSoon": "Coming soon"
+      "comingSoon": "Coming soon",
+      "title": "Training tests"
     },
     "summary": {
       "delivery": "Test type",
       "content": "Content",
       "subjects": "Subjects",
       "lessonCount": "Lesson count"
+    },
+    "chooseContentFirst": "Choose the content first.",
+    "contentSubjectsCount": "{count} subjects",
+    "noLessons": "No lessons are available for this subject yet.",
+    "noTestContent": "No training-test content is enabled for this course yet.",
+    "builder": {
+      "title": "Create a training test",
+      "back": "Back to training tests"
     }
   }
 }

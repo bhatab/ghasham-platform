@@ -73,3 +73,15 @@ Treat student registration as **subscription/account activation**, not a generic
 - Curricula and lessons must come from the active course database content. The student chooses an available curriculum before its lessons appear.
 - Step numbers belong inside the leading rounded square; do not duplicate the number as a separate line beside the heading.
 - Summary labels use nouns: نوع الاختبار، المحتوى، المواد، عدد الدروس.
+
+<!-- ghasham-training-test-prep-v4 -->
+## Training-test dashboard and builder
+- `/tests/training` is a dashboard only. It shows the page title "الاختبارات التدريبية", one full-width "إنشاء اختبار جديد" card, then four 2x2 placeholders: test history, analytics, review boxes, and error log.
+- The test builder is a separate route at `/tests/training/new` and must not render until the student chooses "إنشاء اختبار جديد".
+- Training-test content choices come from the active course's actual Curriculum rows in the database where `isVisible`, `hasLessons`, and `hasOnlineTests` are enabled.
+- Unified curricula are grouped by `groupId` and shown once as one content option. Subject-specific curriculum members remain nested under that selected content.
+- Builder order is: test type -> content/curriculum group -> subjects -> lessons -> settings.
+- Step 4 is lessons only; do not ask for curriculum again there.
+- Always render all four Tahsili subject cards. Availability is determined by the selected DB content group. Unavailable subjects stay visible and disabled.
+- Subject cards and selected lesson states should visibly use the configured subject colors.
+- Step numbers are vertically/horizontally centered inside the leading square using a compact line-height.

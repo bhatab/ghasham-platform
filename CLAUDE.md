@@ -5,3 +5,6 @@ For Ghasham student UX: use "الصورة الرمزية" in Arabic; preserve th
 
 <!-- ghasham-training-test-prep-v3 -->
 For tests: only implement the training-test experience until mock tests are explicitly designed. The menu may show a disabled mock-test option. Training setup is test type → content → subjects → curriculum and lessons → settings. Always show all four subjects and disable unavailable ones. Curriculum/lesson choices are sourced from the active course.
+
+<!-- ghasham-training-test-prep-v4 -->
+Training tests use a separate dashboard (`/tests/training`) and builder (`/tests/training/new`). Content options must come from the active course's online-test curricula in the DB; unified rows group by groupId. Flow: type → content → subjects → lessons → settings. Step 4 is lessons only. All four subjects remain visible, unavailable ones disabled, and subject colors remain visually distinct.

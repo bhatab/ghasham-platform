@@ -10,86 +10,90 @@ export interface TestPrepLessonItem {
   sectionTitle: string;
 }
 
-export interface TestPrepCurriculumGroup {
-  id: string;
-  name: string;
-  subject: TestPrepSubjectKey;
+export interface TestPrepContentSubject {
+  key: TestPrepSubjectKey;
+  curriculumId: string;
   lessons: TestPrepLessonItem[];
 }
 
-export interface TestPrepSubjectGroup {
-  key: TestPrepSubjectKey;
-  curricula: TestPrepCurriculumGroup[];
+export interface TestPrepContentGroup {
+  id: string;
+  name: string;
+  subjects: TestPrepContentSubject[];
   lessonCount: number;
 }
 
-export const getTestPrepSubjectGroups = cache(async (courseId: string | null): Promise<TestPrepSubjectGroup[]> => {
-  if (!courseId) return [];
+/**
+ * Returns the actual online-test curriculum groups configured for the active
+ * course. Unified curriculum members share groupId and are exposed as one
+ * selectable content item, with their subject-specific lessons nested below.
+ */
+export const getTestPrepContentGroups = cache(
+  async (courseId: string | null): Promise<TestPrepContentGroup[]> => {
+    if (!courseId) return [];
 
-  const curricula = await prisma.curriculum.findMany({
-    where: {
-      courseId,
-      isVisible: true,
-      hasLessons: true,
-    },
-    orderBy: [
-      { subject: "asc" },
-      { sortOrder: "asc" },
-      { name: "asc" },
-    ],
-    select: {
-      id: true,
-      name: true,
-      subject: true,
-      sections: {
-        orderBy: { sortOrder: "asc" },
-        select: {
-          id: true,
-          title: true,
-          lessons: {
-            orderBy: { sortOrder: "asc" },
-            select: {
-              id: true,
-              title: true,
+    const curricula = await prisma.curriculum.findMany({
+      where: {
+        courseId,
+        isVisible: true,
+        hasLessons: true,
+        hasOnlineTests: true,
+      },
+      orderBy: [
+        { sortOrder: "asc" },
+        { name: "asc" },
+        { subject: "asc" },
+      ],
+      select: {
+        id: true,
+        groupId: true,
+        name: true,
+        subject: true,
+        isUnified: true,
+        sections: {
+          orderBy: { sortOrder: "asc" },
+          select: {
+            title: true,
+            lessons: {
+              orderBy: { sortOrder: "asc" },
+              select: {
+                id: true,
+                title: true,
+              },
             },
           },
         },
       },
-    },
-  });
-
-  const map = new Map<TestPrepSubjectKey, TestPrepSubjectGroup>();
-
-  for (const curriculum of curricula) {
-    const subjectKey = curriculum.subject as TestPrepSubjectKey;
-    const lessons = curriculum.sections.flatMap((section) =>
-      section.lessons.map((lesson) => ({
-        id: lesson.id,
-        title: lesson.title,
-        sectionTitle: section.title,
-      })),
-    );
-
-    if (!lessons.length) continue;
-
-    const existing = map.get(subjectKey) ?? {
-      key: subjectKey,
-      curricula: [],
-      lessonCount: 0,
-    };
-
-    existing.curricula.push({
-      id: curriculum.id,
-      name: curriculum.name,
-      subject: subjectKey,
-      lessons,
     });
-    existing.lessonCount += lessons.length;
-    map.set(subjectKey, existing);
-  }
 
-  const sortOrder: TestPrepSubjectKey[] = ["math", "physics", "chemistry", "biology"];
-  return sortOrder
-    .map((key) => map.get(key))
-    .filter((value): value is TestPrepSubjectGroup => Boolean(value));
-});
+    const groups = new Map<string, TestPrepContentGroup>();
+
+    for (const curriculum of curricula) {
+      const groupKey = curriculum.isUnified ? curriculum.groupId : curriculum.id;
+      const lessons = curriculum.sections.flatMap((section) =>
+        section.lessons.map((lesson) => ({
+          id: lesson.id,
+          title: lesson.title,
+          sectionTitle: section.title,
+        })),
+      );
+
+      const current = groups.get(groupKey) ?? {
+        id: groupKey,
+        name: curriculum.name,
+        subjects: [],
+        lessonCount: 0,
+      };
+
+      current.subjects.push({
+        key: curriculum.subject as TestPrepSubjectKey,
+        curriculumId: curriculum.id,
+        lessons,
+      });
+      current.lessonCount += lessons.length;
+      groups.set(groupKey, current);
+    }
+
+    return Array.from(groups.values());
+  },
+);
