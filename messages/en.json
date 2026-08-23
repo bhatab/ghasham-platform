@@ -141,8 +141,8 @@
     "avatarRemoved": "Avatar removed",
     "randomizeAvatar": "Randomize",
     "avatarSkin": "Skin tone",
-    "avatarHair": "Hair & headwear",
-    "avatarHairColor": "Hair color",
+    "avatarHair": "Hair",
+    "avatarHairColor": "Hair & facial-hair color",
     "avatarHeadwearColor": "Headwear color",
     "avatarEyes": "Eyes",
     "avatarEyebrows": "Eyebrows",
@@ -169,7 +169,10 @@
     "deletePasswordPlaceholder": "Current password",
     "deleteFinalButton": "Confirm account deletion",
     "deleting": "Scheduling deletion...",
-    "deletionScheduled": "Account deletion requested"
+    "deletionScheduled": "Account deletion requested",
+    "avatarHeadHair": "Head hair & headwear",
+    "avatarFaceFeatures": "Face features",
+    "avatarAppearance": "Skin & background"
   },
   "Devices": {
     "title": "Manage devices",

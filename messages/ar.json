@@ -141,8 +141,8 @@
     "avatarRemoved": "تم حذف الأفاتار",
     "randomizeAvatar": "اختيار عشوائي",
     "avatarSkin": "لون البشرة",
-    "avatarHair": "الشعر وغطاء الرأس",
-    "avatarHairColor": "لون الشعر",
+    "avatarHair": "الشعر",
+    "avatarHairColor": "لون الشعر واللحية",
     "avatarHeadwearColor": "لون غطاء الرأس",
     "avatarEyes": "العيون",
     "avatarEyebrows": "الحواجب",
@@ -169,7 +169,10 @@
     "deletePasswordPlaceholder": "كلمة المرور الحالية",
     "deleteFinalButton": "تأكيد حذف الحساب",
     "deleting": "جارٍ جدولة الحذف...",
-    "deletionScheduled": "تم طلب حذف الحساب"
+    "deletionScheduled": "تم طلب حذف الحساب",
+    "avatarHeadHair": "شعر الرأس وغطاء الرأس",
+    "avatarFaceFeatures": "خواص الوجه",
+    "avatarAppearance": "البشرة والخلفية"
   },
   "Devices": {
     "title": "إدارة الأجهزة",

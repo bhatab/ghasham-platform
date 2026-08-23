@@ -561,7 +561,7 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
 
 .toast-viewport {
   position: fixed;
-  z-index: 120;
+  z-index: 320;
   right: 1rem;
   left: auto;
   top: 1rem;

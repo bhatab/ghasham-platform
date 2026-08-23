@@ -13,14 +13,13 @@ import {
 } from "lucide-react";
 
 import { requestAccountDeletion, updateProfile } from "@/actions/auth";
-import ProfileAvatarSettings from "@/components/profile/ProfileAvatarSettings";
+import ModalPortal from "@/components/ui/ModalPortal";
 import { useToast } from "@/components/ui/Toast";
 
 interface ProfileFormProps {
   firstName: string;
   lastName: string;
   phone: string;
-  avatar?: string | null;
   labels: {
     editProfile: string;
     editName: string;
@@ -45,31 +44,9 @@ interface ProfileFormProps {
     passwordInvalid: string;
     passwordMatch: string;
     passwordMismatch: string;
-    avatarTitle: string;
-    avatarDescription: string;
-    changeAvatar: string;
-    removeAvatar: string;
-    avatarRemoved: string;
-    randomizeAvatar: string;
-    avatarSkin: string;
-    avatarHair: string;
-    avatarHairColor: string;
-    avatarHeadwearColor: string;
-    avatarEyes: string;
-    avatarEyebrows: string;
-    avatarMouth: string;
-    avatarFacialHair: string;
-    avatarAccessory: string;
-    avatarOutfit: string;
-    avatarOutfitColor: string;
-    avatarBackground: string;
-    saveAvatar: string;
-    avatarSaved: string;
     deleteTitle: string;
-    deleteDescription: string;
     deleteAccount: string;
     deleteConfirmTitle: string;
-    deleteConfirmDescription: string;
     deleteGrace: string;
     deletePrivacy: string;
     deletePasswordLabel: string;
@@ -100,7 +77,6 @@ export default function ProfileForm({
   firstName,
   lastName,
   phone,
-  avatar,
   labels,
 }: ProfileFormProps) {
   const toast = useToast();
@@ -177,36 +153,6 @@ export default function ProfileForm({
 
   return (
     <div className="grid gap-6">
-      <ProfileAvatarSettings
-        avatar={avatar}
-        labels={{
-          sectionTitle: labels.avatarTitle,
-          sectionDescription: labels.avatarDescription,
-          changeAvatar: labels.changeAvatar,
-          removeAvatar: labels.removeAvatar,
-          saved: labels.avatarSaved,
-          removed: labels.avatarRemoved,
-          failed: labels.updateFailed,
-          title: labels.changeAvatar,
-          description: labels.avatarDescription,
-          skin: labels.avatarSkin,
-          hair: labels.avatarHair,
-          hairColor: labels.avatarHairColor,
-          headwearColor: labels.avatarHeadwearColor,
-          eyes: labels.avatarEyes,
-          eyebrows: labels.avatarEyebrows,
-          mouth: labels.avatarMouth,
-          facialHair: labels.avatarFacialHair,
-          accessories: labels.avatarAccessory,
-          clothes: labels.avatarOutfit,
-          clothesColor: labels.avatarOutfitColor,
-          background: labels.avatarBackground,
-          randomize: labels.randomizeAvatar,
-          save: labels.saveAvatar,
-          cancel: labels.cancel,
-        }}
-      />
-
       <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm">
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -352,73 +298,87 @@ export default function ProfileForm({
       </section>
 
       <section className="rounded-3xl border border-destructive/25 bg-card p-6 shadow-sm">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive">
-                <Trash2 className="size-5" />
-              </div>
-              <div>
-                <h2 className="font-black text-foreground">{labels.deleteTitle}</h2>
-                <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">{labels.deleteDescription}</p>
-              </div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive">
+              <Trash2 className="size-5" />
             </div>
-            <button
-              type="button"
-              onClick={() => setDeleteOpen(true)}
-              className="shrink-0 rounded-xl border border-destructive/30 px-4 py-2.5 text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
-            >
-              {labels.deleteAccount}
-            </button>
+            <h2 className="font-black text-foreground">{labels.deleteTitle}</h2>
           </div>
-        </section>
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="shrink-0 rounded-xl border border-destructive/30 px-4 py-2.5 text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
+          >
+            {labels.deleteAccount}
+          </button>
+        </div>
+      </section>
 
       {deleteOpen && (
-        <div className="fixed inset-0 z-[100] grid place-items-center bg-black/45 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
-          <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-destructive/10 text-destructive">
-                <AlertTriangle className="size-5" />
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[260] grid place-items-center overflow-y-auto bg-black/45 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-title"
+          >
+            <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl">
+              <div className="flex items-center gap-3">
+                <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-destructive/10 text-destructive">
+                  <AlertTriangle className="size-5" />
+                </div>
+                <h3 id="delete-account-title" className="min-w-0 flex-1 text-xl font-black text-foreground">
+                  {labels.deleteConfirmTitle}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setDeleteOpen(false)}
+                  className="grid size-9 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
+                  aria-label={labels.cancel}
+                >
+                  <X className="size-4" />
+                </button>
               </div>
-              <button type="button" onClick={() => setDeleteOpen(false)} className="grid size-9 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={labels.cancel}>
-                <X className="size-4" />
-              </button>
-            </div>
 
-            <h3 id="delete-account-title" className="mt-4 text-xl font-black text-foreground">{labels.deleteConfirmTitle}</h3>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">{labels.deleteConfirmDescription}</p>
+              <div className="mt-4 grid gap-2 rounded-2xl border border-destructive/15 bg-destructive/5 p-4 text-sm leading-6">
+                <p className="font-bold text-foreground">{labels.deleteGrace}</p>
+                <p className="text-muted-foreground">{labels.deletePrivacy}</p>
+              </div>
 
-            <div className="mt-4 grid gap-2 rounded-2xl border border-destructive/15 bg-destructive/5 p-4 text-sm leading-6">
-              <p className="font-bold text-foreground">{labels.deleteGrace}</p>
-              <p className="text-muted-foreground">{labels.deletePrivacy}</p>
-            </div>
+              <label className="mt-5 grid gap-2 text-sm font-bold text-foreground">
+                {labels.deletePasswordLabel}
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={deletePassword}
+                  onChange={(event) => setDeletePassword(event.target.value)}
+                  placeholder={labels.deletePasswordPlaceholder}
+                  className="h-11 rounded-xl border border-border bg-background px-3 outline-none transition-colors focus:border-destructive"
+                />
+              </label>
 
-            <label className="mt-5 grid gap-2 text-sm font-bold text-foreground">
-              {labels.deletePasswordLabel}
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={deletePassword}
-                onChange={(event) => setDeletePassword(event.target.value)}
-                placeholder={labels.deletePasswordPlaceholder}
-                className="h-11 rounded-xl border border-border bg-background px-3 outline-none transition-colors focus:border-destructive"
-              />
-            </label>
-
-            <div className="mt-5 flex gap-2">
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={isDeletePending || !deletePassword}
-                className="flex-1 rounded-xl bg-destructive px-4 py-2.5 text-sm font-bold text-white transition-opacity disabled:pointer-events-none disabled:opacity-50"
-              >
-                {isDeletePending ? labels.deleting : labels.deleteFinalButton}
-              </button>
-              <button type="button" onClick={() => setDeleteOpen(false)} disabled={isDeletePending} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground hover:bg-muted disabled:opacity-50">
-                {labels.cancel}
-              </button>
+              <div className="mt-5 flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={isDeletePending || !deletePassword}
+                  className="flex-1 rounded-xl bg-destructive px-4 py-2.5 text-sm font-bold text-white transition-opacity disabled:pointer-events-none disabled:opacity-50"
+                >
+                  {isDeletePending ? labels.deleting : labels.deleteFinalButton}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteOpen(false)}
+                  disabled={isDeletePending}
+                  className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground hover:bg-muted disabled:opacity-50"
+                >
+                  {labels.cancel}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );
