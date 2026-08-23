@@ -1,0 +1,158 @@
+datasource db {
+    provider = "mysql"
+}
+
+generator client {
+    provider = "prisma-client"
+    output   = "../app/generated/prisma"
+}
+
+model User {
+    id          String   @id @default(cuid())
+    firstName   String?
+    lastName    String?
+    phone       String   @unique
+    password    String
+    avatar      String?
+    isActive    Boolean  @default(true)
+    isAdmin     Boolean  @default(false)
+    permissions String   @default("0") @db.VarChar(128)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    refreshTokens    RefreshToken[]
+    activatedCourses ActivatedCourses[]
+
+    @@map("user")
+}
+
+model RefreshToken {
+    id         String   @id @default(cuid())
+    token      String   @unique @db.VarChar(500)
+    deviceName String?
+    deviceType String?
+    expiresAt  DateTime
+    isRevoked  Boolean  @default(false)
+    revokedBy  String?
+
+    userId String
+    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    @@index([userId])
+    @@map("refresh_tokens")
+}
+
+model ApiTokens {
+    id           String   @id @default(cuid())
+    service      String   @unique
+    accessToken  String   @db.Text
+    refreshToken String   @db.Text
+    expiresAt    DateTime
+    updatedAt    DateTime @updatedAt
+
+    @@map("api_tokens")
+}
+
+model AvailableCourses {
+    id               String             @id @default(cuid())
+    shortCode        String             @unique @db.VarChar(6) // Format: 2 letters + 4 digits, e.g. en2023
+    startingDate     DateTime
+    endingDate       DateTime
+    isActive         Boolean            @default(true)
+    activatedCourses ActivatedCourses[]
+    knownAlloweds    KnownAllowed[]
+    books            Books[]
+
+    @@index([isActive])
+    @@map("available_courses")
+}
+
+model ActivatedCourses {
+    id           String   @id @default(cuid())
+    userId       String
+    courseId     String
+    activatedAt  DateTime @default(now())
+    isActive     Boolean  @default(true)
+    migratedFrom String?
+
+    user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+    course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+    @@unique([userId, courseId])
+    @@index([userId])
+    @@index([courseId])
+    @@map("activated_courses")
+}
+
+model AuditLog {
+    id        String   @id @default(cuid())
+    action    String
+    metadata  Json?
+    createdAt DateTime @default(now())
+
+    @@index([action])
+    @@index([createdAt])
+    @@map("audit_logs")
+}
+
+model KnownAllowed {
+    id                 String            @id @default(cuid())
+    phone              String
+    firstName          String?
+    lastName           String?
+    courseShortCode    String
+    createdAt          DateTime          @default(now())
+    updatedAt          DateTime          @updatedAt
+    availableCourses   AvailableCourses? @relation(fields: [availableCoursesId], references: [id])
+    availableCoursesId String?
+
+    @@unique([phone])
+    @@index([phone])
+    @@map("known_allowed")
+}
+
+model BannedUsers {
+    id        String   @id @default(cuid())
+    phone     String   @unique()
+    type      String   @default("P") // T or P
+    reason    String?
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    @@index([phone])
+    @@map("banned_users")
+}
+
+model Books {
+    id          String      @id @default(cuid())
+    title       String
+    filePath    String
+    subject     BookSubject @default(math)
+    status      BookStatus  @default(available)
+    isVisible   Boolean     @default(true)
+    isSecondary Boolean     @default(false)
+    courseId    String
+    createdAt   DateTime    @default(now())
+    updatedAt   DateTime    @updatedAt
+
+    course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+    @@index([courseId])
+    @@index([subject])
+    @@map("books")
+}
+
+enum BookSubject {
+    math
+    physics
+    chemistry
+    biology
+}
+
+enum BookStatus {
+    available
+    coming_soon
+}
