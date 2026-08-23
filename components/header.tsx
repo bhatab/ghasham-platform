@@ -28,6 +28,7 @@ import { updatePreferredLocale } from "@/actions/preferences";
 import type { CurrentUser } from "@/lib/auth";
 import { Avatar } from "@/components/ui/Avatar";
 import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
+import StableButtonContent from "@/components/ui/StableButtonContent";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,6 +57,8 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileTestsOpen, setMobileTestsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [pendingLocale, setPendingLocale] = useState<"ar" | "en" | null>(null);
+  const [logoutPending, setLogoutPending] = useState(false);
 
   const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
   const welcomeLabel = user?.gender === "female"
@@ -65,9 +68,11 @@ export default function Header({ user }: { user: CurrentUser | null }) {
       : t("welcome");
 
   const selectLanguage = (nextLocale: "ar" | "en") => {
-    setAccountMenuOpen(false);
+    setPendingLocale(nextLocale);
     startTransition(async () => {
       await updatePreferredLocale(nextLocale);
+      setPendingLocale(null);
+      setAccountMenuOpen(false);
       router.refresh();
     });
   };
@@ -79,6 +84,8 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   };
 
   const handleLogout = async () => {
+    if (logoutPending) return;
+    setLogoutPending(true);
     await logout();
     setAccountMenuOpen(false);
     router.replace("/");
@@ -223,18 +230,20 @@ export default function Header({ user }: { user: CurrentUser | null }) {
                   <span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("language")}</span>
                   <div className="grid grid-cols-2 gap-1 rounded-xl border border-border/40 bg-muted/10 p-1">
                     <button type="button" onClick={() => selectLanguage("ar")} disabled={isPending} aria-pressed={locale === "ar"} className="rounded-lg px-2 py-2 text-sm transition-colors hover:bg-muted/30 aria-pressed:bg-muted/40 disabled:opacity-50">
-                      العربية
+                      <StableButtonContent loading={pendingLocale === "ar"}>العربية</StableButtonContent>
                     </button>
                     <button type="button" onClick={() => selectLanguage("en")} disabled={isPending} aria-pressed={locale === "en"} className="rounded-lg px-2 py-2 text-sm transition-colors hover:bg-muted/30 aria-pressed:bg-muted/40 disabled:opacity-50">
-                      English
+                      <StableButtonContent loading={pendingLocale === "en"}>English</StableButtonContent>
                     </button>
                   </div>
                 </div>
 
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={handleLogout} disabled={isPending} className="flex items-center gap-2 rounded-lg p-2 text-destructive focus:bg-destructive/10">
-                  <LogOut className="h-4 w-4" />
-                  <span>{t("logout")}</span>
+                <DropdownMenuItem onSelect={handleLogout} disabled={logoutPending || isPending} className="flex items-center gap-2 rounded-lg p-2 text-destructive focus:bg-destructive/10">
+                  <StableButtonContent loading={logoutPending}>
+                    <LogOut className="h-4 w-4" />
+                    <span>{t("logout")}</span>
+                  </StableButtonContent>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -249,12 +258,13 @@ export default function Header({ user }: { user: CurrentUser | null }) {
       {mobileOpen && (
         <nav className="border-t border-border/50 bg-background lg:hidden" aria-label={t("mobileNavigation")}>
           <div className="container mx-auto grid gap-1 px-4 py-3 text-sm font-semibold">
-            <Link prefetch href="/books" onClick={closeMobileMenu} className={mobileNavClass(pathname === "/books")}>{t("books")}</Link>
-            <Link prefetch href={futureLinks.lessons} onClick={closeMobileMenu} className={mobileNavClass(pathname.startsWith("/lessons"))}>{t("lessons")}</Link>
-            <Link href={futureLinks.plans} onClick={closeMobileMenu} className={mobileNavClass()}>{t("plans")}</Link>
+            <Link prefetch href="/books" data-tour-mobile="books" onClick={closeMobileMenu} className={mobileNavClass(pathname === "/books")}>{t("books")}</Link>
+            <Link prefetch href={futureLinks.lessons} data-tour-mobile="lessons" onClick={closeMobileMenu} className={mobileNavClass(pathname.startsWith("/lessons"))}>{t("lessons")}</Link>
+            <Link href={futureLinks.plans} data-tour-mobile="plans" onClick={closeMobileMenu} className={mobileNavClass()}>{t("plans")}</Link>
 
             <button
               type="button"
+              data-tour-mobile="tests"
               onClick={() => setMobileTestsOpen((open) => !open)}
               className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-start transition-colors hover:bg-muted"
               aria-expanded={mobileTestsOpen}
