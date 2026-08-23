@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import TrainingTestPrep from "@/components/tests/TrainingTestPrep";
+import TestBuilder from "@/components/tests/TestBuilder";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
 import { getTestPrepContentGroups } from "@/lib/test-prep";
@@ -12,5 +12,5 @@ export default async function NewTrainingTestPage() {
   const { selectedCourse } = await getSelectedCourse(user);
   const contents = await getTestPrepContentGroups(selectedCourse?.id ?? null);
 
-  return <TrainingTestPrep contents={contents} />;
+  return <TestBuilder mode="training" contents={contents} />;
 }

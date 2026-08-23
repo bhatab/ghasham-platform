@@ -85,3 +85,30 @@ Treat student registration as **subscription/account activation**, not a generic
 - Always render all four Tahsili subject cards. Availability is determined by the selected DB content group. Unavailable subjects stay visible and disabled.
 - Subject cards and selected lesson states should visibly use the configured subject colors.
 - Step numbers are vertically/horizontally centered inside the leading square using a compact line-height.
+
+<!-- ghasham-test-builder-v5 -->
+## Reusable test-builder architecture
+- Keep `/tests/training` visually aligned with `/books` and `/lessons`: `max-w-7xl`, `px-5 py-10 lg:px-8`, `text-3xl font-black leading-tight` page heading, rounded-2xl bordered/shadow-sm cards, and the same compact typography scale.
+- The reusable client component is `components/tests/TestBuilder.tsx`.
+- `TestBuilder` supports three structural modes:
+  - `training`: current five-step builder: delivery -> content -> subjects -> lessons -> settings.
+  - `mock`: reserved for the future mock-test implementation; do not create or expose a mock route until explicitly requested.
+  - `external`: for tests launched from other sections such as free content. It accepts an `ExternalTestSource` with a display title and lesson subjects, renders a heading such as `إنشاء اختبار تدريبي في التسريبات`, and starts directly with the lesson-picker as step 1 labeled `اختر المحتوى`.
+- External mode is structural only for now; do not add DB schema or persistence until the external-test data model is defined.
+- Electronic/paper choices use icons.
+- Subject choice buttons keep normal app button/card styling; use only a subject-colored soft icon, not a fully colored button.
+- Lesson-group headings use the same subject icon instead of a colored dot.
+
+<!-- ghasham-training-dashboard-v6 -->
+## Training-test dashboard
+- `/tests/training` remains visually aligned with Books/Lessons.
+- Dashboard order: page title -> optional incomplete-test card -> full-width create-test card -> quick-options card -> three information cards.
+- The incomplete-test card only renders when unfinished-test data exists. It has Resume and Delete actions. The current V6 presentation uses client-only demo behavior; do not persist until the test-attempt model exists.
+- Quick Options has three root actions:
+  1. Quick Test -> 10 / 20 / 30 / 40 questions.
+  2. Train by Subject -> math / physics / chemistry / biology.
+  3. Review Mistakes -> today / yesterday / rolling 3 days / rolling 7 days.
+- IMPORTANT future semantics: "أخطاء أمس" means the combined window of today + yesterday, not yesterday-only.
+- Quick-option selections are visual-only until the real test-generation service is built.
+- Bottom dashboard cards are Test History, Review Boxes, and Test Analytics. Each card shows at most 3 rows plus View More.
+- History and Review Boxes should eventually show the 3 most recently changed entries. Analytics should show the 3 most useful/high-priority analytics rather than "recently modified".

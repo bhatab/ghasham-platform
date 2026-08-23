@@ -1,0 +1,476 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import type { LucideIcon } from "lucide-react";
+import {
+  Atom,
+  Beaker,
+  Calculator,
+  ChevronRight,
+  ClipboardCheck,
+  FileText,
+  FlaskConical,
+  Laptop,
+} from "lucide-react";
+
+import type {
+  TestPrepContentGroup,
+  TestPrepContentSubject,
+  TestPrepSubjectKey,
+} from "@/lib/test-prep";
+import { cn } from "@/lib/utils";
+
+export type TestBuilderMode = "training" | "mock" | "external";
+type DeliveryMode = "electronic" | "paper";
+
+export type ExternalTestSource = {
+  /** Display name such as "التسريبات". */
+  title: string;
+  /** Optional future return target, e.g. /free-content. */
+  backHref?: string;
+  /**
+   * Lesson data supplied by the future free-content/external-test source.
+   * No DB persistence is assumed here yet; this is deliberately structural.
+   */
+  subjects: TestPrepContentSubject[];
+};
+
+export type TestBuilderProps =
+  | {
+      mode: "training" | "mock";
+      contents: TestPrepContentGroup[];
+      externalSource?: never;
+    }
+  | {
+      mode: "external";
+      contents?: never;
+      externalSource: ExternalTestSource;
+    };
+
+const ALL_SUBJECTS: TestPrepSubjectKey[] = ["math", "physics", "chemistry", "biology"];
+
+type SubjectVisual = {
+  icon: LucideIcon;
+  iconClass: string;
+  selectedLessonClass: string;
+};
+
+const subjectVisuals: Record<TestPrepSubjectKey, SubjectVisual> = {
+  math: {
+    icon: Calculator,
+    iconClass: "bg-math/10 text-math",
+    selectedLessonClass: "border-math bg-math/10 text-math",
+  },
+  physics: {
+    icon: Atom,
+    iconClass: "bg-physics/10 text-physics",
+    selectedLessonClass: "border-physics bg-physics/10 text-physics",
+  },
+  chemistry: {
+    icon: Beaker,
+    iconClass: "bg-chemistry/10 text-chemistry",
+    selectedLessonClass: "border-chemistry bg-chemistry/10 text-chemistry",
+  },
+  biology: {
+    icon: FlaskConical,
+    iconClass: "bg-biology/10 text-biology",
+    selectedLessonClass: "border-biology bg-biology/10 text-biology",
+  },
+};
+
+function StepHeader({ number, title }: { number: number; title: string }) {
+  return (
+    <div className="mb-5 flex items-center gap-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-sm font-black leading-none text-white tabular-nums">
+        <span className="block leading-none">{number}</span>
+      </span>
+      <h2 className="text-lg font-black leading-tight text-foreground">{title}</h2>
+    </div>
+  );
+}
+
+function SubjectIcon({ subject, className }: { subject: TestPrepSubjectKey; className?: string }) {
+  const visual = subjectVisuals[subject];
+  const Icon = visual.icon;
+  return (
+    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", visual.iconClass, className)}>
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
+function LessonPicker({
+  subjects,
+  selectedLessonIds,
+  onToggleLesson,
+  emptyLabel,
+}: {
+  subjects: TestPrepContentSubject[];
+  selectedLessonIds: string[];
+  onToggleLesson: (lessonId: string) => void;
+  emptyLabel: string;
+}) {
+  const t = useTranslations("TestPrep");
+
+  if (!subjects.length) {
+    return (
+      <div className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+        {emptyLabel}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-4">
+      {subjects.map((subject) => {
+        const visual = subjectVisuals[subject.key];
+        return (
+          <div key={`${subject.key}-${subject.curriculumId}`} className="rounded-xl border border-border bg-background p-4">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <SubjectIcon subject={subject.key} />
+                <h3 className="text-sm font-black text-foreground sm:text-base">
+                  {t(`subjects.${subject.key}`)}
+                </h3>
+              </div>
+              <span className="text-xs font-bold text-muted-foreground">
+                {t("lessonsCount", { count: subject.lessons.length })}
+              </span>
+            </div>
+
+            {subject.lessons.length ? (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {subject.lessons.map((lesson) => {
+                  const active = selectedLessonIds.includes(lesson.id);
+                  return (
+                    <button
+                      key={lesson.id}
+                      type="button"
+                      onClick={() => onToggleLesson(lesson.id)}
+                      className={cn(
+                        "min-h-11 w-full rounded-xl border px-3 py-2 text-xs font-bold transition",
+                        active
+                          ? visual.selectedLessonClass
+                          : "border-border bg-card text-foreground hover:border-brand/25 hover:bg-muted/30",
+                      )}
+                      title={lesson.sectionTitle}
+                    >
+                      {lesson.title}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t("noLessons")}</p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function BuilderShell({
+  title,
+  backHref,
+  backLabel,
+  children,
+}: {
+  title: string;
+  backHref: string;
+  backLabel: string;
+  children: ReactNode;
+}) {
+  return (
+    <main className="min-h-[calc(100vh-80px)] bg-background">
+      <section className="container mx-auto max-w-7xl px-5 py-10 lg:px-8">
+        <div className="mb-6">
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-muted-foreground transition-colors hover:text-brand"
+          >
+            <ChevronRight className="size-4" />
+            {backLabel}
+          </Link>
+          <h1 className="mt-3 text-3xl font-black leading-tight text-foreground">{title}</h1>
+        </div>
+        {children}
+      </section>
+    </main>
+  );
+}
+
+function CourseTestBuilder({ mode, contents }: { mode: "training" | "mock"; contents: TestPrepContentGroup[] }) {
+  const t = useTranslations("TestPrep");
+  const [delivery, setDelivery] = useState<DeliveryMode>("electronic");
+  const [selectedContentId, setSelectedContentId] = useState<string | null>(null);
+  const [selectedSubjects, setSelectedSubjects] = useState<TestPrepSubjectKey[]>([]);
+  const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
+
+  const selectedContent = useMemo(
+    () => contents.find((content) => content.id === selectedContentId) ?? null,
+    [contents, selectedContentId],
+  );
+
+  const contentSubjectsByKey = useMemo(
+    () => new Map(selectedContent?.subjects.map((subject) => [subject.key, subject] as const) ?? []),
+    [selectedContent],
+  );
+
+  const selectedSubjectData = useMemo(
+    () => selectedSubjects
+      .map((key) => contentSubjectsByKey.get(key))
+      .filter((value): value is TestPrepContentSubject => Boolean(value)),
+    [selectedSubjects, contentSubjectsByKey],
+  );
+
+  const selectContent = (contentId: string) => {
+    setSelectedContentId(contentId);
+    setSelectedSubjects([]);
+    setSelectedLessonIds([]);
+  };
+
+  const toggleSubject = (subjectKey: TestPrepSubjectKey) => {
+    const subject = contentSubjectsByKey.get(subjectKey);
+    if (!subject) return;
+
+    setSelectedSubjects((current) => {
+      if (!current.includes(subjectKey)) return [...current, subjectKey];
+
+      const subjectLessonIds = new Set(subject.lessons.map((lesson) => lesson.id));
+      setSelectedLessonIds((ids) => ids.filter((id) => !subjectLessonIds.has(id)));
+      return current.filter((item) => item !== subjectKey);
+    });
+  };
+
+  const toggleLesson = (lessonId: string) => {
+    setSelectedLessonIds((current) =>
+      current.includes(lessonId)
+        ? current.filter((item) => item !== lessonId)
+        : [...current, lessonId],
+    );
+  };
+
+  return (
+    <BuilderShell
+      title={mode === "mock" ? t("builder.mockTitle") : t("builder.title")}
+      backHref="/tests/training"
+      backLabel={t("builder.back")}
+    >
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid gap-5">
+          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <StepHeader number={1} title={t("steps.delivery")} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              {([
+                ["electronic", Laptop],
+                ["paper", FileText],
+              ] as const).map(([value, Icon]) => {
+                const active = delivery === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setDelivery(value)}
+                    className={cn(
+                      "flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-start text-sm font-black transition",
+                      active
+                        ? "border-brand bg-brand/5 text-brand ring-1 ring-brand/15"
+                        : "border-border bg-background text-foreground hover:border-brand/25 hover:bg-muted/30",
+                    )}
+                  >
+                    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", active ? "bg-brand text-white" : "bg-muted text-muted-foreground")}>
+                      <Icon className="size-4" />
+                    </span>
+                    <span>{t(value)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <StepHeader number={2} title={t("steps.content")} />
+            {contents.length ? (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {contents.map((content) => {
+                  const active = selectedContentId === content.id;
+                  return (
+                    <button
+                      key={content.id}
+                      type="button"
+                      onClick={() => selectContent(content.id)}
+                      className={cn(
+                        "flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-start transition",
+                        active
+                          ? "border-brand bg-brand/5 text-brand ring-1 ring-brand/15"
+                          : "border-border bg-background text-foreground hover:border-brand/25 hover:bg-muted/30",
+                      )}
+                    >
+                      <span className="text-sm font-black">{content.name}</span>
+                      <span className="rounded-md bg-muted px-2 py-1 text-[11px] font-extrabold text-muted-foreground">
+                        {t("contentSubjectsCount", { count: content.subjects.length })}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+                {t("noTestContent")}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <StepHeader number={3} title={t("steps.subjects")} />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {ALL_SUBJECTS.map((subjectKey) => {
+                const available = contentSubjectsByKey.has(subjectKey);
+                const active = selectedSubjects.includes(subjectKey);
+                return (
+                  <button
+                    key={subjectKey}
+                    type="button"
+                    disabled={!available}
+                    onClick={() => toggleSubject(subjectKey)}
+                    className={cn(
+                      "flex min-h-14 w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-start transition",
+                      available && active && "border-brand bg-brand/5 ring-1 ring-brand/15",
+                      available && !active && "border-border bg-background hover:border-brand/25 hover:bg-muted/30",
+                      !available && "cursor-not-allowed border-border bg-muted/25 opacity-50",
+                    )}
+                  >
+                    <SubjectIcon subject={subjectKey} />
+                    <span className="min-w-0 flex-1 text-sm font-black text-foreground">
+                      {t(`subjects.${subjectKey}`)}
+                    </span>
+                    {!available && (
+                      <span className="text-[10px] font-bold text-muted-foreground">{t("notIncluded")}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {!selectedContent && (
+              <p className="mt-3 text-xs font-semibold text-muted-foreground">{t("chooseContentFirst")}</p>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <StepHeader number={4} title={t("steps.lessons")} />
+            <LessonPicker
+              subjects={selectedSubjectData}
+              selectedLessonIds={selectedLessonIds}
+              onToggleLesson={toggleLesson}
+              emptyLabel={selectedContent ? t("selectSubjectFirst") : t("chooseContentFirst")}
+            />
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <StepHeader number={5} title={t("steps.settings")} />
+            <div className="rounded-xl border border-dashed border-border p-5 text-center">
+              <p className="text-base font-black text-foreground">{t("comingSoon")}</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{t("settingsDescription")}</p>
+            </div>
+          </section>
+        </div>
+
+        <aside className="h-max rounded-2xl border border-border bg-card p-5 shadow-sm xl:sticky xl:top-24">
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-9 place-items-center rounded-lg bg-brand/10 text-brand">
+              <ClipboardCheck className="size-4" />
+            </span>
+            <h2 className="text-base font-black text-foreground">{t("selectionSummary")}</h2>
+          </div>
+
+          <div className="mt-4 grid gap-3">
+            <div className="rounded-xl bg-muted/30 p-4">
+              <p className="text-xs font-bold text-muted-foreground">{t("summary.delivery")}</p>
+              <p className="mt-1 text-sm font-black text-foreground">{t(delivery)}</p>
+            </div>
+            <div className="rounded-xl bg-muted/30 p-4">
+              <p className="text-xs font-bold text-muted-foreground">{t("summary.content")}</p>
+              <p className="mt-1 text-sm font-black text-foreground">{selectedContent?.name ?? t("noneSelected")}</p>
+            </div>
+            <div className="rounded-xl bg-muted/30 p-4">
+              <p className="text-xs font-bold text-muted-foreground">{t("summary.subjects")}</p>
+              <p className="mt-1 text-sm font-black text-foreground">
+                {selectedSubjects.length
+                  ? selectedSubjects.map((item) => t(`subjects.${item}`)).join(" • ")
+                  : t("noneSelected")}
+              </p>
+            </div>
+            <div className="rounded-xl bg-muted/30 p-4">
+              <p className="text-xs font-bold text-muted-foreground">{t("summary.lessonCount")}</p>
+              <p className="mt-1 text-sm font-black text-foreground">{selectedLessonIds.length}</p>
+            </div>
+          </div>
+
+          <button type="button" className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-black text-white transition-colors hover:bg-brand-hover">
+            {t("continueButton")}
+          </button>
+        </aside>
+      </div>
+    </BuilderShell>
+  );
+}
+
+function ExternalTestBuilder({ source }: { source: ExternalTestSource }) {
+  const t = useTranslations("TestPrep");
+  const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
+
+  const toggleLesson = (lessonId: string) => {
+    setSelectedLessonIds((current) =>
+      current.includes(lessonId)
+        ? current.filter((item) => item !== lessonId)
+        : [...current, lessonId],
+    );
+  };
+
+  return (
+    <BuilderShell
+      title={t("builder.externalTitle", { source: source.title })}
+      backHref={source.backHref ?? "/"}
+      backLabel={t("builder.externalBack")}
+    >
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <StepHeader number={1} title={t("steps.externalContent")} />
+          <LessonPicker
+            subjects={source.subjects}
+            selectedLessonIds={selectedLessonIds}
+            onToggleLesson={toggleLesson}
+            emptyLabel={t("noLessons")}
+          />
+        </section>
+
+        <aside className="h-max rounded-2xl border border-border bg-card p-5 shadow-sm xl:sticky xl:top-24">
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-9 place-items-center rounded-lg bg-brand/10 text-brand">
+              <ClipboardCheck className="size-4" />
+            </span>
+            <h2 className="text-base font-black text-foreground">{t("selectionSummary")}</h2>
+          </div>
+          <div className="mt-4 rounded-xl bg-muted/30 p-4">
+            <p className="text-xs font-bold text-muted-foreground">{t("summary.lessonCount")}</p>
+            <p className="mt-1 text-sm font-black text-foreground">{selectedLessonIds.length}</p>
+          </div>
+          <button type="button" className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-black text-white transition-colors hover:bg-brand-hover">
+            {t("continueButton")}
+          </button>
+        </aside>
+      </div>
+    </BuilderShell>
+  );
+}
+
+export default function TestBuilder(props: TestBuilderProps) {
+  if (props.mode === "external") {
+    return <ExternalTestBuilder source={props.externalSource} />;
+  }
+
+  return <CourseTestBuilder mode={props.mode} contents={props.contents} />;
+}

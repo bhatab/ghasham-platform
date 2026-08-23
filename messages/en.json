@@ -1303,7 +1303,8 @@
       "subjects": "Choose the subjects",
       "lessons": "Choose the lessons",
       "settings": "Test settings",
-      "content": "Choose the content"
+      "content": "Choose the content",
+      "externalContent": "Choose the content"
     },
     "subjects": {
       "math": "Math",
@@ -1325,7 +1326,24 @@
       "reviewBoxes": "Review boxes",
       "errors": "Error log",
       "comingSoon": "Coming soon",
-      "title": "Training tests"
+      "title": "Training tests",
+      "continueTitle": "Continue where you left off",
+      "continueDemoMeta": "Math · 12 of 20 questions",
+      "continueButton": "Continue",
+      "deleteButton": "Delete test",
+      "quickOptions": "Quick options",
+      "quickTest": "Quick test",
+      "trainSubject": "Train by subject",
+      "reviewErrors": "Review your mistakes",
+      "back": "Back",
+      "questionCount": "{count} questions",
+      "errorsToday": "Today's mistakes",
+      "errorsYesterday": "Yesterday's mistakes",
+      "errorsThreeDays": "Last 3 days",
+      "errorsSevenDays": "Last 7 days",
+      "viewMore": "View more",
+      "demoOnly": "This section is currently a visual demo",
+      "quickDemo": "This option is selected for demo purposes only"
     },
     "summary": {
       "delivery": "Test type",
@@ -1339,7 +1357,30 @@
     "noTestContent": "No training-test content is enabled for this course yet.",
     "builder": {
       "title": "Create a training test",
-      "back": "Back to training tests"
+      "back": "Back to training tests",
+      "mockTitle": "Create a mock test",
+      "externalTitle": "Create a training test in {source}",
+      "externalBack": "Back"
+    },
+    "demo": {
+      "history1Title": "Math test",
+      "history1Meta": "20 questions · 85%",
+      "history2Title": "Physics test",
+      "history2Meta": "10 questions · 70%",
+      "history3Title": "Chemistry test",
+      "history3Meta": "30 questions · 90%",
+      "review1Title": "Electricity laws",
+      "review1Meta": "8 saved questions",
+      "review2Title": "Acids and bases",
+      "review2Meta": "5 saved questions",
+      "review3Title": "Genetics",
+      "review3Meta": "6 saved questions",
+      "analytics1Title": "Strongest subject",
+      "analytics1Meta": "Biology",
+      "analytics2Title": "Answer accuracy",
+      "analytics2Meta": "82%",
+      "analytics3Title": "Average answer time",
+      "analytics3Meta": "47 seconds"
     }
   }
 }

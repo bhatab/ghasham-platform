@@ -1303,7 +1303,8 @@
       "subjects": "اختر المواد",
       "lessons": "اختر الدروس",
       "settings": "إعدادات الاختبار",
-      "content": "اختر المحتوى"
+      "content": "اختر المحتوى",
+      "externalContent": "اختر المحتوى"
     },
     "subjects": {
       "math": "الرياضيات",
@@ -1325,7 +1326,24 @@
       "reviewBoxes": "صناديق المراجعة",
       "errors": "سجل الأخطاء",
       "comingSoon": "قريبًا",
-      "title": "الاختبارات التدريبية"
+      "title": "الاختبارات التدريبية",
+      "continueTitle": "أكمل من حيث توقفت",
+      "continueDemoMeta": "الرياضيات · 12 من 20 سؤال",
+      "continueButton": "إكمال",
+      "deleteButton": "حذف الاختبار",
+      "quickOptions": "خيارات سريعة",
+      "quickTest": "اختبار سريع",
+      "trainSubject": "تدرب على مادة",
+      "reviewErrors": "راجع أخطاءك",
+      "back": "رجوع",
+      "questionCount": "{count} أسئلة",
+      "errorsToday": "أخطاء اليوم",
+      "errorsYesterday": "أخطاء أمس",
+      "errorsThreeDays": "أخطاء آخر 3 أيام",
+      "errorsSevenDays": "أخطاء آخر 7 أيام",
+      "viewMore": "عرض المزيد",
+      "demoOnly": "هذا القسم استعراضي حاليًا",
+      "quickDemo": "تم اختيار الخيار استعراضيًا فقط"
     },
     "summary": {
       "delivery": "نوع الاختبار",
@@ -1339,7 +1357,30 @@
     "noTestContent": "لا يوجد محتوى مفعّل للاختبارات التدريبية في هذه الدورة حاليًا.",
     "builder": {
       "title": "إنشاء اختبار تدريبي",
-      "back": "العودة إلى الاختبارات التدريبية"
+      "back": "العودة إلى الاختبارات التدريبية",
+      "mockTitle": "إنشاء اختبار محاكي",
+      "externalTitle": "إنشاء اختبار تدريبي في {source}",
+      "externalBack": "العودة"
+    },
+    "demo": {
+      "history1Title": "اختبار الرياضيات",
+      "history1Meta": "20 سؤال · 85%",
+      "history2Title": "اختبار الفيزياء",
+      "history2Meta": "10 أسئلة · 70%",
+      "history3Title": "اختبار الكيمياء",
+      "history3Meta": "30 سؤال · 90%",
+      "review1Title": "قوانين الكهرباء",
+      "review1Meta": "8 أسئلة محفوظة",
+      "review2Title": "الأحماض والقواعد",
+      "review2Meta": "5 أسئلة محفوظة",
+      "review3Title": "الوراثة",
+      "review3Meta": "6 أسئلة محفوظة",
+      "analytics1Title": "أقوى مادة",
+      "analytics1Meta": "الأحياء",
+      "analytics2Title": "دقة الإجابات",
+      "analytics2Meta": "82%",
+      "analytics3Title": "متوسط زمن الإجابة",
+      "analytics3Meta": "47 ثانية"
     }
   }
 }
