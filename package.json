@@ -14,6 +14,8 @@
     "check": "pnpm lint && pnpm typecheck"
   },
   "dependencies": {
+    "@dicebear/core": "10.6.1",
+    "@dicebear/styles": "10.5.0",
     "@prisma/adapter-mariadb": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@upstash/ratelimit": "^2.0.8",

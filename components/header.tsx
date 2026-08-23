@@ -26,7 +26,7 @@ import {
 import { logout } from "@/actions/auth";
 import type { CurrentUser } from "@/lib/auth";
 import { Avatar } from "@/components/ui/Avatar";
-import IllustratedAvatar from "@/components/profile/IllustratedAvatar";
+import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -156,7 +156,7 @@ export default function Header({ user }: { user: CurrentUser | null }) {
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
               <DropdownMenuTrigger className="flex items-center gap-2 rounded-xl p-1.5 outline-none transition-colors hover:bg-muted">
                 <Avatar className="h-9 w-9 overflow-hidden border border-brand/30">
-                  <IllustratedAvatar avatar={user.avatar} alt={displayName || t("profile")} />
+                  <AvataaarsAvatar avatar={user.avatar} alt={displayName || t("profile")} />
                 </Avatar>
                 <div className="hidden flex-col text-start sm:flex">
                   <span className="text-xs font-medium text-muted-foreground">{t("welcome")}</span>

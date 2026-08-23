@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import ProfileForm from "@/components/profile/ProfileForm";
-import IllustratedAvatar from "@/components/profile/IllustratedAvatar";
+import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
 import { getCurrentUser } from "@/lib/auth";
 import { getPageMetadata } from "@/lib/seo";
 
@@ -25,11 +25,10 @@ export default async function ProfilePage() {
           <section className="overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-sm md:p-8">
             <div className="flex items-center gap-4">
               <div className="h-20 w-20 shrink-0 overflow-hidden rounded-3xl border border-border/60 bg-muted shadow-sm">
-                <IllustratedAvatar avatar={user.avatar} alt={t("avatarAlt")} />
+                <AvataaarsAvatar avatar={user.avatar} alt={t("avatarAlt")} />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-brand">{t("title")}</p>
-                <h1 className="mt-1 truncate text-2xl font-black text-foreground">
+                <h1 className="truncate text-2xl font-black text-foreground">
                   {displayName || t("title")}
                 </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -44,7 +43,6 @@ export default async function ProfilePage() {
             lastName={user.lastName || ""}
             phone={user.phone}
             avatar={user.avatar}
-            canDeleteAccount={!user.isAdmin && user.permissions === "0"}
             labels={{
               editProfile: t("editProfile"),
               editName: t("editName"),
@@ -71,13 +69,20 @@ export default async function ProfilePage() {
               passwordMismatch: t("passwordMismatch"),
               avatarTitle: t("avatarTitle"),
               avatarDescription: t("avatarDescription"),
-              customizeAvatar: t("customizeAvatar"),
+              changeAvatar: t("changeAvatar"),
+              removeAvatar: t("removeAvatar"),
+              avatarRemoved: t("avatarRemoved"),
+              randomizeAvatar: t("randomizeAvatar"),
               avatarSkin: t("avatarSkin"),
               avatarHair: t("avatarHair"),
               avatarHairColor: t("avatarHairColor"),
+              avatarHeadwearColor: t("avatarHeadwearColor"),
               avatarEyes: t("avatarEyes"),
+              avatarEyebrows: t("avatarEyebrows"),
               avatarMouth: t("avatarMouth"),
+              avatarFacialHair: t("avatarFacialHair"),
               avatarOutfit: t("avatarOutfit"),
+              avatarOutfitColor: t("avatarOutfitColor"),
               avatarAccessory: t("avatarAccessory"),
               avatarBackground: t("avatarBackground"),
               saveAvatar: t("saveAvatar"),

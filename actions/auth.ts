@@ -16,7 +16,7 @@ import {
 } from "@/lib/jwt";
 import { logEvent } from "@/lib/logger";
 import { authRateLimit, otpRateLimit, sallaRateLimit } from "@/lib/ratelimit";
-import { isCustomAvatar } from "@/lib/avatar";
+import { isAvataaarsAvatar } from "@/lib/avataaars";
 import {
   ACCOUNT_DELETION_GRACE_DAYS,
   permanentlyDeleteUser,
@@ -452,12 +452,12 @@ export async function updateProfile(formData: FormData) {
   return { success: true };
 }
 
-export async function updateAvatar(avatar: string) {
+export async function updateAvatar(avatar: string | null) {
   const t = await getTranslations("Profile");
   const userId = await getAuthenticatedUserId();
   if (!userId) return { error: t("sessionExpired"), status: 401 };
 
-  if (!isCustomAvatar(avatar)) {
+  if (avatar !== null && !isAvataaarsAvatar(avatar)) {
     return { error: t("invalidAvatar"), status: 400 };
   }
 
@@ -470,8 +470,6 @@ export async function updateAvatar(avatar: string) {
       phone: true,
       isActive: true,
       avatar: true,
-      isAdmin: true,
-      permissions: true,
       deletionScheduledFor: true,
     },
   });
@@ -528,17 +526,12 @@ export async function requestAccountDeletion(currentPassword: string) {
       phone: true,
       password: true,
       isActive: true,
-      isAdmin: true,
-      permissions: true,
       deletionScheduledFor: true,
     },
   });
 
   if (!user || user.deletionScheduledFor) {
     return { error: t("sessionExpired"), status: 401 };
-  }
-  if (user.isAdmin || user.permissions !== "0") {
-    return { error: t("adminDeletionBlocked"), status: 403 };
   }
   if (!currentPassword || !(await bcrypt.compare(currentPassword, user.password))) {
     return { error: t("currentPasswordIncorrect"), status: 400 };

@@ -7,14 +7,13 @@ import {
   Check,
   CheckCircle2,
   Pencil,
-  ShieldCheck,
   Trash2,
   X,
   XCircle,
 } from "lucide-react";
 
 import { requestAccountDeletion, updateProfile } from "@/actions/auth";
-import AvatarEditor from "@/components/profile/AvatarEditor";
+import ProfileAvatarSettings from "@/components/profile/ProfileAvatarSettings";
 import { useToast } from "@/components/ui/Toast";
 
 interface ProfileFormProps {
@@ -22,7 +21,6 @@ interface ProfileFormProps {
   lastName: string;
   phone: string;
   avatar?: string | null;
-  canDeleteAccount?: boolean;
   labels: {
     editProfile: string;
     editName: string;
@@ -49,14 +47,21 @@ interface ProfileFormProps {
     passwordMismatch: string;
     avatarTitle: string;
     avatarDescription: string;
-    customizeAvatar: string;
+    changeAvatar: string;
+    removeAvatar: string;
+    avatarRemoved: string;
+    randomizeAvatar: string;
     avatarSkin: string;
     avatarHair: string;
     avatarHairColor: string;
+    avatarHeadwearColor: string;
     avatarEyes: string;
+    avatarEyebrows: string;
     avatarMouth: string;
-    avatarOutfit: string;
+    avatarFacialHair: string;
     avatarAccessory: string;
+    avatarOutfit: string;
+    avatarOutfitColor: string;
     avatarBackground: string;
     saveAvatar: string;
     avatarSaved: string;
@@ -96,7 +101,6 @@ export default function ProfileForm({
   lastName,
   phone,
   avatar,
-  canDeleteAccount = true,
   labels,
 }: ProfileFormProps) {
   const toast = useToast();
@@ -173,7 +177,35 @@ export default function ProfileForm({
 
   return (
     <div className="grid gap-6">
-      <AvatarEditor initialAvatar={avatar} labels={labels} />
+      <ProfileAvatarSettings
+        avatar={avatar}
+        labels={{
+          sectionTitle: labels.avatarTitle,
+          sectionDescription: labels.avatarDescription,
+          changeAvatar: labels.changeAvatar,
+          removeAvatar: labels.removeAvatar,
+          saved: labels.avatarSaved,
+          removed: labels.avatarRemoved,
+          failed: labels.updateFailed,
+          title: labels.changeAvatar,
+          description: labels.avatarDescription,
+          skin: labels.avatarSkin,
+          hair: labels.avatarHair,
+          hairColor: labels.avatarHairColor,
+          headwearColor: labels.avatarHeadwearColor,
+          eyes: labels.avatarEyes,
+          eyebrows: labels.avatarEyebrows,
+          mouth: labels.avatarMouth,
+          facialHair: labels.avatarFacialHair,
+          accessories: labels.avatarAccessory,
+          clothes: labels.avatarOutfit,
+          clothesColor: labels.avatarOutfitColor,
+          background: labels.avatarBackground,
+          randomize: labels.randomizeAvatar,
+          save: labels.saveAvatar,
+          cancel: labels.cancel,
+        }}
+      />
 
       <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm">
         <div className="flex items-center justify-between gap-4">
@@ -243,14 +275,9 @@ export default function ProfileForm({
       </section>
 
       <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
-            <ShieldCheck className="size-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-black text-foreground">{labels.passwordTitle}</h2>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">{labels.passwordDescription}</p>
-          </div>
+        <div>
+          <h2 className="text-lg font-black text-foreground">{labels.passwordTitle}</h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{labels.passwordDescription}</p>
         </div>
 
         <form action={handlePasswordSubmit} className="mt-5 grid gap-4">
@@ -324,8 +351,7 @@ export default function ProfileForm({
         </form>
       </section>
 
-      {canDeleteAccount && (
-        <section className="rounded-3xl border border-destructive/25 bg-card p-6 shadow-sm">
+      <section className="rounded-3xl border border-destructive/25 bg-card p-6 shadow-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive">
@@ -345,9 +371,8 @@ export default function ProfileForm({
             </button>
           </div>
         </section>
-      )}
 
-      {canDeleteAccount && deleteOpen && (
+      {deleteOpen && (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-black/45 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
           <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
