@@ -4,12 +4,12 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, ArrowRight, RotateCcw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
 import { SiWhatsapp } from "react-icons/si";
 
 import { PhoneField, toInternationalPhone, type PhoneCountry } from "@/components/auth/PhoneField";
 import OtpCodeInput from "@/components/auth/OtpCodeInput";
-import { BrandLoader, BrandMark } from "@/components/ui/BrandMark";
+import { BrandLoader } from "@/components/ui/BrandMark";
 import {
   PasswordMatchStatus,
   PasswordRequirements,
@@ -42,7 +42,7 @@ function SubmitButton({ pending, disabled = false, children }: { pending: boolea
     <button
       type="submit"
       disabled={pending || disabled}
-      className="activation-primary-button group relative mt-1 inline-flex h-12 items-center justify-center overflow-hidden rounded-2xl bg-brand px-5 text-sm font-black text-white shadow-lg shadow-brand/20 transition-all hover:-translate-y-0.5 hover:bg-brand-hover hover:shadow-xl hover:shadow-brand/20 disabled:pointer-events-none"
+      className="activation-primary-button group relative mt-1 inline-flex h-12 items-center justify-center overflow-hidden rounded-2xl bg-brand px-5 text-sm font-black text-white transition-all hover:-translate-y-0.5 hover:bg-brand-hover disabled:pointer-events-none"
     >
       <span className={`transition-all duration-200 ${pending ? "scale-90 opacity-0" : "scale-100 opacity-100"}`}>{children}</span>
       {pending && (
@@ -178,12 +178,9 @@ export default function SignupForm() {
       <div key={step} className="animate-activation-step-in">
         {step === 1 && (
           <form onSubmit={(event) => { event.preventDefault(); sendCode(); }} className="grid gap-4">
-            <div className="mb-1 flex items-center gap-3 rounded-2xl bg-brand/[0.06] p-4 text-brand">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10">
-                <BrandMark className="h-7 w-auto" />
-              </span>
-              <p className="text-xs leading-5 text-muted-foreground">{t("readyDescription")}</p>
-            </div>
+            <p className="mb-1 text-sm leading-6 text-muted-foreground">
+              {t("readyDescription")}
+            </p>
 
             <PhoneField
               id="activation-phone"
@@ -266,12 +263,9 @@ export default function SignupForm() {
 
         {step === 3 && (
           <form onSubmit={(event) => { event.preventDefault(); complete(); }} className="grid gap-4">
-            <div className="flex items-center gap-3 rounded-2xl bg-emerald-500/[0.06] p-4">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600">
-                <ShieldCheck className="size-5" />
-              </span>
-              <p className="text-xs leading-5 text-muted-foreground">{t("secureAccountDescription")}</p>
-            </div>
+            <p className="text-sm leading-6 text-muted-foreground">
+              {t("secureAccountDescription")}
+            </p>
 
             <label className="grid content-start gap-2 text-sm font-bold text-foreground">
               <span>{t("passwordLabel")}</span>
