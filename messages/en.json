@@ -1279,21 +1279,18 @@
   },
   "TestPrep": {
     "trainingBadge": "Training tests",
-    "mockBadge": "Mock tests",
     "trainingTitle": "Training test setup",
-    "mockTitle": "Mock test setup",
     "trainingDescription": "Prepare your training test through a clear flow: choose the type, version, subjects, and lessons before the final settings.",
-    "mockDescription": "Use the same preparation flow, then choose the type, subjects, and lessons before launching the mock test.",
     "electronic": "Digital",
     "paper": "Paper",
     "electronicHint": "An interactive experience inside the platform.",
     "paperHint": "A printable paper-based version for traditional study.",
     "subjectsHint": "You can select more than one subject.",
-    "selectSubjectFirst": "Select at least one subject to show the available lessons.",
+    "selectSubjectFirst": "Select at least one subject first.",
     "curriculaCount": "{count} curricula",
     "lessonsCount": "{count} lessons",
     "comingSoon": "Coming soon...",
-    "settingsDescription": "Settings such as duration, number of questions, and display controls will be added here.",
+    "settingsDescription": "Test settings such as duration, number of questions, and display controls will be added here.",
     "summaryTitle": "Setup summary",
     "summaryHint": "A quick review of your choices.",
     "noneSelected": "Nothing selected yet",
@@ -1305,7 +1302,9 @@
       "version": "Choose the version",
       "subjects": "Choose the subjects",
       "lessons": "Choose the lessons",
-      "settings": "Test settings"
+      "settings": "Test settings",
+      "content": "Choose the content",
+      "curriculumLessons": "Choose curriculum and lessons"
     },
     "subjects": {
       "math": "Math",
@@ -1316,9 +1315,26 @@
     "versions": {
       "collections": "Collections",
       "mastery": "Mastery test",
-      "questionBank": "Question bank",
-      "fullSimulation": "Full mock",
-      "timedSimulation": "Timed mock"
+      "questionBank": "Question bank"
+    },
+    "notIncluded": "Not included",
+    "chooseCurriculum": "Choose an available curriculum",
+    "chooseCurriculumFirst": "Choose a curriculum first to see its lessons.",
+    "chooseLessons": "Choose lessons",
+    "selectionSummary": "Test selections",
+    "dashboard": {
+      "newTest": "Create a new test",
+      "history": "Test history",
+      "analytics": "Test analytics",
+      "reviewBoxes": "Review boxes",
+      "errors": "Error log",
+      "comingSoon": "Coming soon"
+    },
+    "summary": {
+      "delivery": "Test type",
+      "content": "Content",
+      "subjects": "Subjects",
+      "lessonCount": "Lesson count"
     }
   }
 }

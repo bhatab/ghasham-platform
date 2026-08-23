@@ -1279,17 +1279,14 @@
   },
   "TestPrep": {
     "trainingBadge": "الاختبارات التدريبية",
-    "mockBadge": "الاختبارات المحاكية",
     "trainingTitle": "تحضير الاختبار التدريبي",
-    "mockTitle": "تحضير الاختبار المحاكي",
     "trainingDescription": "جهّز اختبارك التدريبي بخطوات واضحة ومرتبة، واختر النوع والنسخة والمواد والدروس قبل الانتقال إلى الإعدادات النهائية.",
-    "mockDescription": "ابدأ من شاشة التحضير نفسها، ثم اختر النوع والمواد والدروس المطلوبة قبل تشغيل الاختبار المحاكي.",
     "electronic": "إلكتروني",
     "paper": "ورقي",
     "electronicHint": "تجربة تفاعلية داخل المنصة.",
     "paperHint": "نسخة ورقية للطباعة أو الدراسة بالطريقة التقليدية.",
     "subjectsHint": "يمكنك اختيار أكثر من مادة.",
-    "selectSubjectFirst": "اختر مادة واحدة على الأقل لتظهر لك الدروس المتاحة.",
+    "selectSubjectFirst": "اختر مادة واحدة على الأقل أولًا.",
     "curriculaCount": "{count} مناهج",
     "lessonsCount": "{count} درس",
     "comingSoon": "قريبًا...",
@@ -1305,7 +1302,9 @@
       "version": "اختر النسخة",
       "subjects": "اختر المواد",
       "lessons": "اختر الدروس",
-      "settings": "إعدادات الاختبار"
+      "settings": "إعدادات الاختبار",
+      "content": "اختر المحتوى",
+      "curriculumLessons": "اختر المنهج والدروس"
     },
     "subjects": {
       "math": "الرياضيات",
@@ -1316,9 +1315,26 @@
     "versions": {
       "collections": "التجميعات",
       "mastery": "اختبار المتقن",
-      "questionBank": "بحر الأسئلة",
-      "fullSimulation": "محاكٍ كامل",
-      "timedSimulation": "محاكٍ زمني"
+      "questionBank": "بحر الأسئلة"
+    },
+    "notIncluded": "غير مشمول",
+    "chooseCurriculum": "اختر المنهج من المتوفر",
+    "chooseCurriculumFirst": "اختر المنهج أولًا لتظهر لك دروسه.",
+    "chooseLessons": "اختر الدروس",
+    "selectionSummary": "اختيارات الاختبار",
+    "dashboard": {
+      "newTest": "إنشاء اختبار جديد",
+      "history": "سجل الاختبارات",
+      "analytics": "تحليلات الاختبارات",
+      "reviewBoxes": "صناديق المراجعة",
+      "errors": "سجل الأخطاء",
+      "comingSoon": "قريبًا"
+    },
+    "summary": {
+      "delivery": "نوع الاختبار",
+      "content": "المحتوى",
+      "subjects": "المواد",
+      "lessonCount": "عدد الدروس"
     }
   }
 }

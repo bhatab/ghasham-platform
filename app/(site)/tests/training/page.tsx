@@ -21,7 +21,6 @@ export default async function TrainingTestsPage() {
   return (
     <TrainingTestPrep
       courseName={courseName}
-      mode="training"
       subjects={subjectGroups}
     />
   );

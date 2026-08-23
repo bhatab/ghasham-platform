@@ -42,7 +42,6 @@ const futureLinks = {
   tools: "/#tools",
   freeContent: "/#free-content",
   trainingTests: "/tests/training",
-  simulatedTests: "/tests/mock",
 } as const;
 
 export default function Header({ user }: { user: CurrentUser | null }) {
@@ -140,7 +139,8 @@ export default function Header({ user }: { user: CurrentUser | null }) {
                 <ClipboardCheck className="h-4 w-4 text-physics" />
                 <span>{t("trainingTests")}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => router.push(futureLinks.simulatedTests)} className="flex items-center gap-3 rounded-lg p-2.5">
+              <DropdownMenuItem disabled className="flex items-center gap-3 rounded-lg p-2.5 opacity-55">
+
                 <FileCode className="h-4 w-4 text-chemistry" />
                 <span>{t("simulatedTests")}</span>
               </DropdownMenuItem>
@@ -273,10 +273,11 @@ export default function Header({ user }: { user: CurrentUser | null }) {
                   <ClipboardCheck className="h-4 w-4 text-physics" />
                   <span>{t("trainingTests")}</span>
                 </Link>
-                <Link href={futureLinks.simulatedTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <button type="button" disabled className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start text-muted-foreground opacity-55">
+
                   <FileCode className="h-4 w-4 text-chemistry" />
                   <span>{t("simulatedTests")}</span>
-                </Link>
+                </button>
               </div>
             )}
 

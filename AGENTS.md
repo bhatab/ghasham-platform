@@ -62,3 +62,14 @@ Treat student registration as **subscription/account activation**, not a generic
 - Confetti belongs after successful completion of the product tour, not before the tour begins.
 - Async action buttons use the animated Ghasham brand mark as their loading state. Preserve the original button dimensions by keeping the normal content in layout but visually hidden while loading. Use components/ui/StableButtonContent.tsx for this pattern.
 - Development-only account helpers are exposed through `pnpm dev:user -- ...`; keep their production/local-database guards intact.
+
+<!-- ghasham-training-test-prep-v3 -->
+## Training test preparation
+- The Tests dropdown exposes two product labels: "اختبار تدريبي" and "اختبار محاكي".
+- Only the training-test flow is implemented for now. Do not build or infer the mock-test experience until it is explicitly specified; the mock option may remain visibly disabled.
+- `/tests/training` starts with a full-width "إنشاء اختبار جديد" card, followed by four 2x2 placeholder dashboard cards: test history, test analytics, review boxes, and error log.
+- Training setup flow: test type -> content -> subjects -> curriculum + lessons -> test settings.
+- Always show all four Tahsili subjects. Subjects not included in the active course remain visible but disabled.
+- Curricula and lessons must come from the active course database content. The student chooses an available curriculum before its lessons appear.
+- Step numbers belong inside the leading rounded square; do not duplicate the number as a separate line beside the heading.
+- Summary labels use nouns: نوع الاختبار، المحتوى، المواد، عدد الدروس.
