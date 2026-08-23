@@ -1228,7 +1228,9 @@
     "finish": "Finish setup",
     "couldNotContinue": "Could not continue",
     "nameRequired": "Enter your first and last name to continue.",
-    "tryAgain": "Please try again."
+    "tryAgain": "Please try again.",
+    "logoAlt": "Ghasham",
+    "previous": "Previous"
   },
   "OnboardingTour": {
     "student": "student",

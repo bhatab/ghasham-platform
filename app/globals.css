@@ -828,13 +828,12 @@ html[dir="rtl"] .platform-select { background-position: left .72rem center; padd
   background: var(--card);
   padding: 1rem;
   text-align: start;
-  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
 }
 .onboarding-choice-card:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--color-brand) 45%, var(--border)); }
 .onboarding-choice-card[data-selected="true"] {
   border-color: color-mix(in srgb, var(--color-brand) 70%, var(--border));
   background: color-mix(in srgb, var(--color-brand) 7%, var(--card));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 10%, transparent);
 }
 
 @keyframes onboarding-confetti-fall {
