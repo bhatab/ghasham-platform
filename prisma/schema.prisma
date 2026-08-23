@@ -1,361 +1,361 @@
 datasource db {
-    provider = "mysql"
+  provider = "mysql"
 }
 
 generator client {
-    provider = "prisma-client"
-    output   = "../app/generated/prisma"
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
 }
 
 model User {
-    id          String   @id @default(cuid())
-    firstName   String?
-    lastName    String?
-    phone       String   @unique
-    password    String
-    avatar      String?
-    isActive    Boolean  @default(true)
-    isAdmin              Boolean   @default(false)
-    permissions          String    @default("0") @db.VarChar(128)
-    deletionRequestedAt  DateTime?
-    deletionScheduledFor DateTime?
-    createdAt            DateTime  @default(now())
-    updatedAt   DateTime @updatedAt
+  id                   String    @id @default(cuid())
+  firstName            String?
+  lastName             String?
+  phone                String    @unique
+  password             String
+  avatar               String?
+  isActive             Boolean   @default(true)
+  isAdmin              Boolean   @default(false)
+  permissions          String    @default("0") @db.VarChar(128)
+  deletionRequestedAt  DateTime?
+  deletionScheduledFor DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
-    refreshTokens    RefreshToken[]
-    activatedCourses ActivatedCourses[]
-    bookDownloads    BookDownload[]
-    lessonProgress   LessonProgress[]
-    lessonQuestions  LessonQuestion[]       @relation("LessonQuestionAuthor")
-    lessonAnswers    LessonQuestionAnswer[] @relation("LessonAnswerAuthor")
+  refreshTokens    RefreshToken[]
+  activatedCourses ActivatedCourses[]
+  bookDownloads    BookDownload[]
+  lessonProgress   LessonProgress[]
+  lessonQuestions  LessonQuestion[]       @relation("LessonQuestionAuthor")
+  lessonAnswers    LessonQuestionAnswer[] @relation("LessonAnswerAuthor")
 
-    @@index([deletionScheduledFor])
-    @@map("user")
+  @@index([deletionScheduledFor])
+  @@map("user")
 }
 
 model RefreshToken {
-    id         String   @id @default(cuid())
-    token      String   @unique @db.VarChar(500)
-    deviceName String?
-    deviceType String?
-    expiresAt  DateTime
-    isRevoked  Boolean  @default(false)
-    revokedBy  String?
+  id         String   @id @default(cuid())
+  token      String   @unique @db.VarChar(500)
+  deviceName String?
+  deviceType String?
+  expiresAt  DateTime
+  isRevoked  Boolean  @default(false)
+  revokedBy  String?
 
-    userId String
-    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-    createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-    @@index([userId])
-    @@map("refresh_tokens")
+  @@index([userId])
+  @@map("refresh_tokens")
 }
 
 model ApiTokens {
-    id           String   @id @default(cuid())
-    service      String   @unique
-    accessToken  String   @db.Text
-    refreshToken String   @db.Text
-    expiresAt    DateTime
-    updatedAt    DateTime @updatedAt
+  id           String   @id @default(cuid())
+  service      String   @unique
+  accessToken  String   @db.Text
+  refreshToken String   @db.Text
+  expiresAt    DateTime
+  updatedAt    DateTime @updatedAt
 
-    @@map("api_tokens")
+  @@map("api_tokens")
 }
 
 model AvailableCourses {
-    id               String             @id @default(cuid())
-    shortCode        String             @unique @db.VarChar(6)
-    startingDate     DateTime
-    endingDate       DateTime
-    isActive         Boolean            @default(true)
-    activatedCourses ActivatedCourses[]
-    knownAlloweds    KnownAllowed[]
-    books            Books[]
-    curricula        Curriculum[]
-    instructors      Instructor[]
+  id               String             @id @default(cuid())
+  shortCode        String             @unique @db.VarChar(6)
+  startingDate     DateTime
+  endingDate       DateTime
+  isActive         Boolean            @default(true)
+  activatedCourses ActivatedCourses[]
+  knownAlloweds    KnownAllowed[]
+  books            Books[]
+  curricula        Curriculum[]
+  instructors      Instructor[]
 
-    @@index([isActive])
-    @@map("available_courses")
+  @@index([isActive])
+  @@map("available_courses")
 }
 
 model ActivatedCourses {
-    id           String   @id @default(cuid())
-    userId       String
-    courseId     String
-    activatedAt  DateTime @default(now())
-    isActive     Boolean  @default(true)
-    migratedFrom String?
+  id           String   @id @default(cuid())
+  userId       String
+  courseId     String
+  activatedAt  DateTime @default(now())
+  isActive     Boolean  @default(true)
+  migratedFrom String?
 
-    user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-    course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
-    @@unique([userId, courseId])
-    @@index([userId])
-    @@index([courseId])
-    @@map("activated_courses")
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+  @@map("activated_courses")
 }
 
 model AuditLog {
-    id        String   @id @default(cuid())
-    action    String
-    metadata  Json?
-    createdAt DateTime @default(now())
+  id        String   @id @default(cuid())
+  action    String
+  metadata  Json?
+  createdAt DateTime @default(now())
 
-    @@index([action])
-    @@index([createdAt])
-    @@map("audit_logs")
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
 
 model KnownAllowed {
-    id                 String            @id @default(cuid())
-    phone              String
-    firstName          String?
-    lastName           String?
-    courseShortCode    String
-    createdAt          DateTime          @default(now())
-    updatedAt          DateTime          @updatedAt
-    availableCourses   AvailableCourses? @relation(fields: [availableCoursesId], references: [id])
-    availableCoursesId String?
+  id                 String            @id @default(cuid())
+  phone              String
+  firstName          String?
+  lastName           String?
+  courseShortCode    String
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  availableCourses   AvailableCourses? @relation(fields: [availableCoursesId], references: [id])
+  availableCoursesId String?
 
-    @@unique([phone])
-    @@index([phone])
-    @@map("known_allowed")
+  @@unique([phone])
+  @@index([phone])
+  @@map("known_allowed")
 }
 
 model BannedUsers {
-    id        String   @id @default(cuid())
-    phone     String   @unique()
-    type      String   @default("P")
-    reason    String?
-    createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
+  id        String   @id @default(cuid())
+  phone     String   @unique()
+  type      String   @default("P")
+  reason    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-    @@index([phone])
-    @@map("banned_users")
+  @@index([phone])
+  @@map("banned_users")
 }
 
 model Curriculum {
-    id              String      @id @default(cuid())
-    courseId        String
-    groupId         String      @db.VarChar(64)
-    name            String      @db.VarChar(120)
-    subject         BookSubject
-    isUnified       Boolean     @default(false)
-    hasLessons      Boolean     @default(true)
-    hasOnlineTests  Boolean     @default(false)
-    isVisible       Boolean     @default(true)
-    bookVisible     Boolean     @default(true)
-    sortOrder       Int         @default(0)
-    bookSortOrder   Int         @default(0)
-    lessonsSourceId String?
-    createdAt       DateTime    @default(now())
-    updatedAt       DateTime    @updatedAt
+  id              String      @id @default(cuid())
+  courseId        String
+  groupId         String      @db.VarChar(64)
+  name            String      @db.VarChar(120)
+  subject         BookSubject
+  isUnified       Boolean     @default(false)
+  hasLessons      Boolean     @default(true)
+  hasOnlineTests  Boolean     @default(false)
+  isVisible       Boolean     @default(true)
+  bookVisible     Boolean     @default(true)
+  sortOrder       Int         @default(0)
+  bookSortOrder   Int         @default(0)
+  lessonsSourceId String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 
-    course          AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
-    lessonsSource   Curriculum?      @relation("CurriculumLessonSource", fields: [lessonsSourceId], references: [id], onDelete: SetNull)
-    linkedCurricula Curriculum[]     @relation("CurriculumLessonSource")
-    sections        CurriculumSection[]
-    book            Books?
+  course          AvailableCourses    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessonsSource   Curriculum?         @relation("CurriculumLessonSource", fields: [lessonsSourceId], references: [id], onDelete: SetNull)
+  linkedCurricula Curriculum[]        @relation("CurriculumLessonSource")
+  sections        CurriculumSection[]
+  book            Books?
 
-    @@unique([courseId, subject, name])
-    @@index([courseId, groupId])
-    @@index([courseId, subject, sortOrder])
-    @@index([courseId, subject, bookSortOrder])
-    @@index([lessonsSourceId])
-    @@map("curricula")
+  @@unique([courseId, subject, name])
+  @@index([courseId, groupId])
+  @@index([courseId, subject, sortOrder])
+  @@index([courseId, subject, bookSortOrder])
+  @@index([lessonsSourceId])
+  @@map("curricula")
 }
 
 model CurriculumSection {
-    id           String   @id @default(cuid())
-    curriculumId String
-    title        String   @db.VarChar(160)
-    sortOrder    Int      @default(0)
-    createdAt    DateTime @default(now())
-    updatedAt    DateTime @updatedAt
+  id           String   @id @default(cuid())
+  curriculumId String
+  title        String   @db.VarChar(160)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-    curriculum Curriculum @relation(fields: [curriculumId], references: [id], onDelete: Cascade)
-    lessons    Lesson[]
+  curriculum Curriculum @relation(fields: [curriculumId], references: [id], onDelete: Cascade)
+  lessons    Lesson[]
 
-    @@index([curriculumId, sortOrder])
-    @@map("curriculum_sections")
+  @@index([curriculumId, sortOrder])
+  @@map("curriculum_sections")
 }
 
 model Lesson {
-    id        String   @id @default(cuid())
-    sectionId String
-    title     String   @db.VarChar(180)
-    sortOrder Int      @default(0)
-    createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
+  id        String   @id @default(cuid())
+  sectionId String
+  title     String   @db.VarChar(180)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-    section   CurriculumSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-    videos    LessonVideo[]
-    progress  LessonProgress[]
-    questions LessonQuestion[]
+  section   CurriculumSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  videos    LessonVideo[]
+  progress  LessonProgress[]
+  questions LessonQuestion[]
 
-    @@index([sectionId, sortOrder])
-    @@map("lessons")
+  @@index([sectionId, sortOrder])
+  @@map("lessons")
 }
 
 model Instructor {
-    id        String       @id @default(cuid())
-    courseId  String
-    subject   BookSubject?
-    name      String       @db.VarChar(120)
-    isActive  Boolean      @default(true)
-    sortOrder Int          @default(0)
-    createdAt DateTime     @default(now())
-    updatedAt DateTime     @updatedAt
+  id        String       @id @default(cuid())
+  courseId  String
+  subject   BookSubject?
+  name      String       @db.VarChar(120)
+  isActive  Boolean      @default(true)
+  sortOrder Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
 
-    course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
-    videos LessonVideo[]
+  course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  videos LessonVideo[]
 
-    @@unique([courseId, name])
-    @@index([courseId, subject, sortOrder])
-    @@map("instructors")
+  @@unique([courseId, name])
+  @@index([courseId, subject, sortOrder])
+  @@map("instructors")
 }
 
 model LessonVideo {
-    id             String   @id @default(cuid())
-    lessonId       String
-    instructorId   String
-    youtubeVideoId String   @db.VarChar(32)
-    isDefault      Boolean  @default(false)
-    sortOrder      Int      @default(0)
-    createdAt      DateTime @default(now())
-    updatedAt      DateTime @updatedAt
+  id             String   @id @default(cuid())
+  lessonId       String
+  instructorId   String
+  youtubeVideoId String   @db.VarChar(32)
+  isDefault      Boolean  @default(false)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-    lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-    instructor Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  instructor Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
 
-    @@unique([lessonId, instructorId])
-    @@index([lessonId, isDefault, sortOrder])
-    @@index([instructorId])
-    @@map("lesson_videos")
+  @@unique([lessonId, instructorId])
+  @@index([lessonId, isDefault, sortOrder])
+  @@index([instructorId])
+  @@map("lesson_videos")
 }
 
 model LessonProgress {
-    id             String    @id @default(cuid())
-    userId         String
-    lessonId       String
-    watchedSeconds Int       @default(0)
-    isCompleted    Boolean   @default(false)
-    completedAt    DateTime?
-    createdAt      DateTime  @default(now())
-    updatedAt      DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  userId         String
+  lessonId       String
+  watchedSeconds Int       @default(0)
+  isCompleted    Boolean   @default(false)
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-    lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
-    @@unique([userId, lessonId])
-    @@index([lessonId, isCompleted])
-    @@map("lesson_progress")
+  @@unique([userId, lessonId])
+  @@index([lessonId, isCompleted])
+  @@map("lesson_progress")
 }
 
 model LessonQuestion {
-    id        String   @id @default(cuid())
-    userId    String
-    lessonId  String
-    content   String   @db.Text
-    isVisible Boolean  @default(true)
-    createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String
+  content   String   @db.Text
+  isVisible Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-    user   User                  @relation("LessonQuestionAuthor", fields: [userId], references: [id], onDelete: Cascade)
-    lesson Lesson                @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-    answer LessonQuestionAnswer?
+  user   User                  @relation("LessonQuestionAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson                @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  answer LessonQuestionAnswer?
 
-    @@index([lessonId, createdAt])
-    @@index([userId, createdAt])
-    @@map("lesson_questions")
+  @@index([lessonId, createdAt])
+  @@index([userId, createdAt])
+  @@map("lesson_questions")
 }
 
 model LessonQuestionAnswer {
-    id         String   @id @default(cuid())
-    questionId String   @unique
-    authorId   String
-    content    String   @db.Text
-    createdAt  DateTime @default(now())
-    updatedAt  DateTime @updatedAt
+  id         String   @id @default(cuid())
+  questionId String   @unique
+  authorId   String
+  content    String   @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-    question LessonQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
-    author   User           @relation("LessonAnswerAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  question LessonQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author   User           @relation("LessonAnswerAuthor", fields: [authorId], references: [id], onDelete: Cascade)
 
-    @@index([authorId, createdAt])
-    @@map("lesson_question_answers")
+  @@index([authorId, createdAt])
+  @@map("lesson_question_answers")
 }
 
 model Books {
-    id                      String      @id @default(cuid())
-    title                   String
-    filePath                String?
-    subject                 BookSubject @default(math)
-    isVisible               Boolean     @default(true)
-    sortOrder               Int         @default(0)
-    metadataTemplateVersion Int         @default(0)
-    metadataOffset          Int?
-    metadataSlotSize        Int         @default(1024)
-    courseId                String
-    curriculumId            String?     @unique
-    createdAt               DateTime    @default(now())
-    updatedAt               DateTime    @updatedAt
+  id                      String      @id @default(cuid())
+  title                   String
+  filePath                String?
+  subject                 BookSubject @default(math)
+  isVisible               Boolean     @default(true)
+  sortOrder               Int         @default(0)
+  metadataTemplateVersion Int         @default(0)
+  metadataOffset          Int?
+  metadataSlotSize        Int         @default(1024)
+  courseId                String
+  curriculumId            String?     @unique
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
 
-    course      AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
-    curriculum  Curriculum?      @relation(fields: [curriculumId], references: [id], onDelete: SetNull)
-    downloads   BookDownload[]
+  course     AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  curriculum Curriculum?      @relation(fields: [curriculumId], references: [id], onDelete: SetNull)
+  downloads  BookDownload[]
 
-    @@index([courseId])
-    @@index([subject])
-    @@index([courseId, subject, sortOrder])
-    @@map("books")
+  @@index([courseId])
+  @@index([subject])
+  @@index([courseId, subject, sortOrder])
+  @@map("books")
 }
 
 model PendingRegistration {
-    phone      String   @id @db.VarChar(32)
-    firstName  String?  @db.VarChar(80)
-    lastName   String?  @db.VarChar(80)
-    courseIds  String   @db.Text
-    step       Int      @default(1)
-    expiresAt  DateTime
-    createdAt  DateTime @default(now())
-    updatedAt  DateTime @updatedAt
+  phone     String   @id @db.VarChar(32)
+  firstName String?  @db.VarChar(80)
+  lastName  String?  @db.VarChar(80)
+  courseIds String   @db.Text
+  step      Int      @default(1)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-    @@index([expiresAt])
-    @@map("pending_registrations")
+  @@index([expiresAt])
+  @@map("pending_registrations")
 }
 
 model BookDownload {
-    id          String             @id @default(cuid())
-    userId      String
-    bookId      String
-    fileName    String
-    ipAddress   String?            @db.VarChar(64)
-    userAgent   String?            @db.VarChar(500)
-    status      BookDownloadStatus @default(preparing)
-    failureCode String?            @db.VarChar(80)
-    createdAt   DateTime           @default(now())
-    completedAt DateTime?
+  id          String             @id @default(cuid())
+  userId      String
+  bookId      String
+  fileName    String
+  ipAddress   String?            @db.VarChar(64)
+  userAgent   String?            @db.VarChar(500)
+  status      BookDownloadStatus @default(preparing)
+  failureCode String?            @db.VarChar(80)
+  createdAt   DateTime           @default(now())
+  completedAt DateTime?
 
-    user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-    book Books @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Books @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
-    @@index([userId, createdAt])
-    @@index([bookId, createdAt])
-    @@index([status, createdAt])
-    @@map("book_downloads")
+  @@index([userId, createdAt])
+  @@index([bookId, createdAt])
+  @@index([status, createdAt])
+  @@map("book_downloads")
 }
 
 enum BookDownloadStatus {
-    preparing
-    success
-    failed
-    blocked
+  preparing
+  success
+  failed
+  blocked
 }
 
 enum BookSubject {
-    math
-    physics
-    chemistry
-    biology
+  math
+  physics
+  chemistry
+  biology
 }
