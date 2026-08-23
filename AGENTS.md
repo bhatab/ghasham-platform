@@ -38,3 +38,14 @@ Treat student registration as **subscription/account activation**, not a generic
 - Existing accounts at the time this feature is introduced must be baselined as onboarding/tour completed so they are not unexpectedly forced through first-run screens. New accounts start onboarding normally.
 <!-- END:ghasham-student-activation-oobe -->
 
+
+<!-- ghasham-exam-schedule-window-rule -->
+## Exam schedule business rule
+- Each course has one schedule state for both testing periods together; periods are never announced independently.
+- The default state is official dates, not approximate dates.
+- In official mode, administration sets a selectable date window for period one and another for period two.
+- Each selectable window may contain at most 10 calendar days inclusive.
+- Students choose one exam day inside each official window. Client-side min/max is not sufficient; server actions must also reject dates outside the saved window.
+- Before official dates are announced, administration may enable one course-level "approximate dates" option. In this state both periods are approximate and student date selection is locked.
+- Approximate mode uses one approximate date per period. Once the course returns to official mode, both periods become selectable together.
+- If administration changes an official window, stored student dates outside the new window must be cleared.

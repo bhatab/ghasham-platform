@@ -73,6 +73,11 @@ model AvailableCourses {
   shortCode                  String             @unique @db.VarChar(6)
   startingDate               DateTime
   endingDate                 DateTime
+  examScheduleIsApproximate  Boolean            @default(false)
+  periodOneExamWindowStart   DateTime?
+  periodOneExamWindowEnd     DateTime?
+  periodTwoExamWindowStart   DateTime?
+  periodTwoExamWindowEnd     DateTime?
   periodOneApproxExamDate    DateTime?
   periodOneDateSelectionOpen Boolean            @default(false)
   periodTwoApproxExamDate    DateTime?

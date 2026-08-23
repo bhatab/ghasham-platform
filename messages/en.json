@@ -827,7 +827,18 @@
     "periodTwoApproxExamDate": "Approximate period-two exam date",
     "periodOneDateSelectionOpen": "Official date announced — allow students to choose their date",
     "periodTwoDateSelectionOpen": "Official date announced — allow students to choose their date",
-    "examDateOnboardingHint": "Before the official announcement, students see the approximate date locked. Open selection once they are allowed to choose their actual date."
+    "examDateOnboardingHint": "Before the official announcement, students see the approximate date locked. Open selection once they are allowed to choose their actual date.",
+    "examScheduleTitle": "Exam schedule",
+    "examScheduleApproximateToggle": "Dates are approximate",
+    "examScheduleApproximateToggleHint": "Enable this only before the official dates are announced. It applies to both periods together.",
+    "examScheduleOfficialHint": "Dates are official. Set a selection window for each period and the student will choose one exam day inside it.",
+    "examScheduleApproximateHint": "Set one approximate date for each period. Students cannot choose a day until the official schedule is announced.",
+    "periodOneLabel": "Period one",
+    "periodTwoLabel": "Period two",
+    "examWindowFrom": "From",
+    "examWindowTo": "To",
+    "approximateDateLabel": "Approximate date",
+    "examWindowMaxRange": "Maximum selectable window: 10 days."
   },
   "AdminHeader": {
     "brandName": "Ghasham Educational Platform",
@@ -1219,7 +1230,7 @@
     "periodOne": "Period one exam",
     "periodTwo": "Period two exam",
     "approximate": "Approx.",
-    "approximateHint": "This is an approximate locked date. You can edit it after the official announcement.",
+    "approximateHint": "This is only an approximate date. You can choose your exam day after the official dates are announced.",
     "officialDateHint": "The date is now open for editing after the official announcement.",
     "dateNotSet": "No approximate date has been set yet.",
     "plansTitle": "Study plans",
@@ -1230,7 +1241,10 @@
     "nameRequired": "Enter your first and last name to continue.",
     "tryAgain": "Please try again.",
     "logoAlt": "Ghasham",
-    "previous": "Previous"
+    "previous": "Previous",
+    "officialRangeHint": "Choose your exam day between {from} and {to}.",
+    "officialRangeNotSet": "The official date window has not been set yet.",
+    "dateOutsideRange": "Choose a date inside the range set by the administration."
   },
   "OnboardingTour": {
     "student": "student",

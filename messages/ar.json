@@ -827,7 +827,18 @@
     "periodTwoApproxExamDate": "الموعد التقريبي لاختبار الفترة الثانية",
     "periodOneDateSelectionOpen": "تم إعلان الموعد الرسمي — اسمح للطالب بتحديد موعده",
     "periodTwoDateSelectionOpen": "تم إعلان الموعد الرسمي — اسمح للطالب بتحديد موعده",
-    "examDateOnboardingHint": "قبل الإعلان الرسمي يظهر الموعد التقريبي للطالب بشكل مقفل. عند فتح الاختيار يقدر الطالب يحدد موعده الفعلي."
+    "examDateOnboardingHint": "قبل الإعلان الرسمي يظهر الموعد التقريبي للطالب بشكل مقفل. عند فتح الاختيار يقدر الطالب يحدد موعده الفعلي.",
+    "examScheduleTitle": "مواعيد الاختبارات",
+    "examScheduleApproximateToggle": "المواعيد تقريبية",
+    "examScheduleApproximateToggleHint": "فعّل هذا الخيار فقط إذا لم تُعلن المواعيد الرسمية بعد. ينطبق على الفترتين معًا.",
+    "examScheduleOfficialHint": "المواعيد رسمية. حدّد نافذة اختيار لكل فترة، وسيختار الطالب يوم اختباره داخلها.",
+    "examScheduleApproximateHint": "حدّد موعدًا تقريبيًا لكل فترة. لن يتمكن الطالب من اختيار يومه حتى إعلان المواعيد الرسمية.",
+    "periodOneLabel": "الفترة الأولى",
+    "periodTwoLabel": "الفترة الثانية",
+    "examWindowFrom": "من",
+    "examWindowTo": "إلى",
+    "approximateDateLabel": "الموعد التقريبي",
+    "examWindowMaxRange": "حد أقصى 10 أيام للاختيار."
   },
   "AdminHeader": {
     "brandName": "منصة أ. غشام التعليمية",
@@ -1219,9 +1230,9 @@
     "periodOne": "اختبار الفترة الأولى",
     "periodTwo": "اختبار الفترة الثانية",
     "approximate": "تقريبي",
-    "approximateHint": "هذا موعد تقريبي ومغلق حاليًا. يمكنك تعديله بعد الإعلان عن الموعد الرسمي.",
+    "approximateHint": "هذا موعد تقريبي فقط. ستتمكن من اختيار يوم اختبارك بعد إعلان المواعيد الرسمية.",
     "officialDateHint": "أصبح الموعد متاحًا للتعديل بعد الإعلان الرسمي.",
-    "dateNotSet": "لم تحدد الإدارة موعدًا تقريبيًا بعد.",
+    "dateNotSet": "لم يُحدد موعد تقريبي بعد.",
     "plansTitle": "إنشاء الخطط",
     "plansComingSoon": "قريبًا، وسيتم ربط الخطط بمواعيد اختباراتك.",
     "noActiveContent": "لا يوجد محتوى مفعّل على حسابك حاليًا.",
@@ -1230,7 +1241,10 @@
     "nameRequired": "أدخل الاسم الأول واسم العائلة للمتابعة.",
     "tryAgain": "حاول مرة أخرى.",
     "logoAlt": "غشام",
-    "previous": "السابق"
+    "previous": "السابق",
+    "officialRangeHint": "اختر يوم اختبارك بين {from} و{to}.",
+    "officialRangeNotSet": "لم تُحدد نافذة الموعد الرسمي بعد.",
+    "dateOutsideRange": "اختر موعدًا داخل الفترة التي حددتها الإدارة."
   },
   "OnboardingTour": {
     "student": "طالبنا",
