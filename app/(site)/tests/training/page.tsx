@@ -35,6 +35,7 @@ export default async function TrainingTestsPage() {
     <TrainingTestsDashboard
       initialTests={tests.map((test) => ({
         ...test,
+        status: test.status as "active" | "completed",
         lastActivityAt: test.lastActivityAt.toISOString(),
         completedAt: test.completedAt?.toISOString() ?? null,
       }))}

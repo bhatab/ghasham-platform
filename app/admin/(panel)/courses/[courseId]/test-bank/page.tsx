@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Eye, EyeOff, FileImage, FileQuestion, Pencil, Plus, Trash2, Youtube } from "lucide-react";
+import { Eye, EyeOff, FileImage, FileQuestion, Pencil, PlayCircle, Plus, Trash2 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import {
@@ -135,7 +135,7 @@ function QuestionCard({ question, index, t }: { question: QuestionRow; index: nu
             <span className="rounded-full bg-brand/10 px-2.5 py-1 text-brand">#{index + 1}</span>
             <span>{t(`questionDifficulty.${question.difficulty}`)}</span>
             {question.imageFileName && <span className="inline-flex items-center gap-1"><FileImage className="size-3.5" />{t("questionHasImage")}</span>}
-            {question.explanationYoutubeVideoId && <span className="inline-flex items-center gap-1"><Youtube className="size-3.5" />{t("questionHasExplanation")}</span>}
+            {question.explanationYoutubeVideoId && <span className="inline-flex items-center gap-1"><PlayCircle className="size-3.5" />{t("questionHasExplanation")}</span>}
             {question._count.testItems > 0 && <span>{t("usedInTests", { count: question._count.testItems })}</span>}
           </div>
           <p className="mt-3 whitespace-pre-wrap text-sm font-black leading-7">{question.prompt}</p>
