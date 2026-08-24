@@ -13,35 +13,44 @@ export default async function TrainingTestsPage() {
   const { selectedCourse } = await getSelectedCourse(user);
   await finalizeExpiredTrainingTests(user.id, selectedCourse?.id ?? null);
 
-  const tests = await prisma.trainingTest.findMany({
-    where: {
-      userId: user.id,
-      ...(selectedCourse ? { courseId: selectedCourse.id } : {}),
-    },
-    orderBy: [{ lastActivityAt: "desc" }, { createdAt: "desc" }],
-    take: 100,
-    select: {
-      id: true,
-      title: true,
-      status: true,
-      generationMode: true,
-      selectedSubjects: true,
-      questionCount: true,
-      currentPosition: true,
-      answeredCount: true,
-      correctCount: true,
-      wrongCount: true,
-      flaggedCount: true,
-      scorePercent: true,
-      lastActivityAt: true,
-      completedAt: true,
-      expiresAt: true,
-      createdAt: true,
-    },
-  });
+  const [tests, reviewBoxes] = await Promise.all([
+    prisma.trainingTest.findMany({
+      where: {
+        userId: user.id,
+        ...(selectedCourse ? { courseId: selectedCourse.id } : {}),
+      },
+      orderBy: [{ lastActivityAt: "desc" }, { createdAt: "desc" }],
+      take: 100,
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        generationMode: true,
+        selectedSubjects: true,
+        questionCount: true,
+        currentPosition: true,
+        answeredCount: true,
+        correctCount: true,
+        wrongCount: true,
+        flaggedCount: true,
+        scorePercent: true,
+        lastActivityAt: true,
+        completedAt: true,
+        expiresAt: true,
+        createdAt: true,
+      },
+    }),
+    prisma.reviewBox.findMany({
+      where: { userId: user.id },
+      orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+      take: 3,
+      select: { id: true, name: true, _count: { select: { items: true } } },
+    }),
+  ]);
 
   return (
     <TrainingTestsDashboard
+      initialReviewBoxes={reviewBoxes.map((box) => ({ id: box.id, name: box.name, questionCount: box._count.items }))}
       initialTests={tests.map((test) => ({
         ...test,
         status: test.status as "active" | "completed" | "abandoned",

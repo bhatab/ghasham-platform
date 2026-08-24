@@ -28,7 +28,7 @@ function riyadhDayStart(offsetDays = 0) {
 
 function errorRange(value: unknown) {
   if (value === "today") return { gte: riyadhDayStart(0) };
-  if (value === "yesterday") return { gte: riyadhDayStart(-1), lt: riyadhDayStart(0) };
+  if (value === "yesterday") return { gte: riyadhDayStart(-1) };
   if (value === "3days") return { gte: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) };
   if (value === "7days") return { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };
   return { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };

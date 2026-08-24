@@ -114,15 +114,17 @@ export async function POST(request: NextRequest) {
   const requestedCountRaw = typeof body.questionCount === "number" ? body.questionCount : Number(body.questionCount);
   const requestedCount = Number.isFinite(requestedCountRaw) ? Math.floor(requestedCountRaw) : pool.length;
   const questionCount = Math.min(Math.max(requestedCount, 1), pool.length, TRAINING_TEST_MAX_QUESTIONS);
-  const shuffleQuestions = body.shuffleQuestions !== false;
-  const shuffleChoices = body.shuffleChoices !== false;
+  // A partial/custom draw must be randomized server-side so clients cannot request
+  // a deterministic subset by tampering with the browser payload. Full-pool tests
+  // may keep the stored lesson/question order when the student leaves shuffling off.
+  const shuffleQuestions = questionCount < pool.length ? true : body.shuffleQuestions === true;
+  const shuffleChoices = body.shuffleChoices === true;
   const revealMode = body.revealMode === "immediate" ? "immediate" : "after_completion";
 
   const durationRaw = Number(body.durationMinutes);
-  const durationMinutes = Number.isFinite(durationRaw) && durationRaw > 0
-    ? Math.min(600, Math.max(1, Math.floor(durationRaw)))
+  const durationSeconds = Number.isFinite(durationRaw) && durationRaw > 0
+    ? Math.min(36_000, Math.max(60, Math.round(durationRaw * 60)))
     : null;
-  const durationSeconds = durationMinutes ? durationMinutes * 60 : null;
   const startedAt = new Date();
   const expiresAt = durationSeconds ? new Date(startedAt.getTime() + durationSeconds * 1000) : null;
 

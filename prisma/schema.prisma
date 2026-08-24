@@ -37,6 +37,7 @@ model User {
   trainingTests     TrainingTest[]
   trainingAnswers   TrainingTestAnswer[]
   trainingMutations TrainingTestAnswerMutation[]
+  reviewBoxes       ReviewBox[]
 
   @@index([deletionScheduledFor])
   @@map("user")
@@ -248,6 +249,7 @@ model PracticeQuestion {
   testItems TrainingTestQuestion[]
   answers   TrainingTestAnswer[]
   mutations TrainingTestAnswerMutation[]
+  reviewBoxItems ReviewBoxQuestion[]
 
   @@unique([versionGroupId, versionNumber])
   @@index([lessonId, isActive, sortOrder])
@@ -362,6 +364,35 @@ model TrainingTestAnswerMutation {
   @@index([testId, questionId, clientAnsweredAt], map: "ttam_test_question_client_idx")
   @@index([userId, receivedAt])
   @@map("training_test_answer_mutations")
+}
+
+model ReviewBox {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items ReviewBoxQuestion[]
+
+  @@unique([userId, name])
+  @@index([userId, updatedAt])
+  @@map("review_boxes")
+}
+
+model ReviewBoxQuestion {
+  id          String   @id @default(cuid())
+  reviewBoxId String
+  questionId  String
+  createdAt   DateTime @default(now())
+
+  reviewBox ReviewBox        @relation(fields: [reviewBoxId], references: [id], onDelete: Cascade)
+  question  PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([reviewBoxId, questionId])
+  @@index([questionId])
+  @@map("review_box_questions")
 }
 
 model Instructor {

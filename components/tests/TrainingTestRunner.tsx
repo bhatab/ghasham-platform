@@ -5,19 +5,32 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import {
+  BookMarked,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
   Expand,
   Flag,
+  Maximize2,
+  Minimize2,
   Pencil,
+  Plus,
   Save,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import LatexText from "@/components/math/LatexText";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/DropdownMenu";
 import { useToast } from "@/components/ui/Toast";
 import type { TrainingQuestionPayload, TrainingSessionSnapshot } from "@/lib/training-tests";
 import { cn } from "@/lib/utils";
@@ -46,6 +59,13 @@ type FinishResult = {
   flaggedCount: number;
   scorePercent: number | null;
   elapsedSeconds: number;
+};
+
+type ReviewBoxSummary = {
+  id: string;
+  name: string;
+  questionCount: number;
+  containsQuestion: boolean;
 };
 
 const PENDING_KEY = "pending_requests";
@@ -177,10 +197,23 @@ export default function TrainingTestRunner({
       : null,
   );
   const questionShownAt = useRef(Date.now());
+  const [fullscreen, setFullscreen] = useState(false);
+  const questionListRef = useRef<HTMLDivElement | null>(null);
+  const [questionListCanScroll, setQuestionListCanScroll] = useState(false);
+  const [questionListAtEnd, setQuestionListAtEnd] = useState(false);
+  const [reviewBoxes, setReviewBoxes] = useState<ReviewBoxSummary[]>([]);
+  const [reviewBoxesLoading, setReviewBoxesLoading] = useState(false);
+  const [newReviewBoxName, setNewReviewBoxName] = useState("");
+  const [creatingReviewBox, setCreatingReviewBox] = useState(false);
 
   const questionId = initialSession.questionIds[currentPosition] ?? null;
   const currentQuestion = questionId ? questions.get(questionId) ?? null : null;
   const currentAnswer = questionId ? answers[questionId] : undefined;
+
+  useEffect(() => {
+    setReviewBoxes([]);
+    setNewReviewBoxName("");
+  }, [questionId]);
 
   const mergePendingIntoAnswers = useCallback(() => {
     const pending = readPending().filter((item) => item.test_id === initialSession.id);
@@ -336,6 +369,21 @@ export default function TrainingTestRunner({
   }, [flushPending, mergePendingIntoAnswers]);
 
   useEffect(() => {
+    const onFullscreenChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      toast.warning("تعذر تفعيل ملء الشاشة", "قد يمنع المتصفح هذا الخيار في بعض الحالات.");
+    }
+  }, [toast]);
+
+  useEffect(() => {
     if (initialSession.status !== "active") return;
     const timer = window.setInterval(() => {
       if (initialSession.expiresAt) {
@@ -411,6 +459,70 @@ export default function TrainingTestRunner({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question_id: questionId, flagged }),
     }).catch(() => undefined);
+  };
+
+  const loadReviewBoxes = useCallback(async (targetQuestionId: string) => {
+    setReviewBoxesLoading(true);
+    try {
+      const response = await fetch(`/api/tests/review-boxes?questionId=${encodeURIComponent(targetQuestionId)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("load failed");
+      const payload = (await response.json()) as { boxes?: ReviewBoxSummary[] };
+      setReviewBoxes(payload.boxes ?? []);
+    } catch {
+      toast.error("تعذر تحميل صناديق المراجعة");
+    } finally {
+      setReviewBoxesLoading(false);
+    }
+  }, [toast]);
+
+  const toggleReviewBox = async (boxId: string) => {
+    if (!questionId) return;
+    const previous = reviewBoxes;
+    setReviewBoxes((current) => current.map((box) => box.id === boxId
+      ? { ...box, containsQuestion: !box.containsQuestion, questionCount: Math.max(0, box.questionCount + (box.containsQuestion ? -1 : 1)) }
+      : box));
+    try {
+      const response = await fetch(`/api/tests/review-boxes/${encodeURIComponent(boxId)}/questions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questionId }),
+      });
+      if (!response.ok) throw new Error("toggle failed");
+      const payload = (await response.json()) as { added?: boolean; questionCount?: number };
+      setReviewBoxes((current) => current.map((box) => box.id === boxId
+        ? { ...box, containsQuestion: payload.added === true, questionCount: Number.isFinite(payload.questionCount) ? Number(payload.questionCount) : box.questionCount }
+        : box));
+    } catch {
+      setReviewBoxes(previous);
+      toast.error("تعذر تحديث صندوق المراجعة");
+    }
+  };
+
+  const createReviewBox = async () => {
+    if (!questionId || creatingReviewBox) return;
+    const name = newReviewBoxName.trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!name) return;
+    setCreatingReviewBox(true);
+    try {
+      const response = await fetch("/api/tests/review-boxes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, questionId }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { box?: ReviewBoxSummary; error?: string };
+      if (!response.ok || !payload.box) {
+        if (payload.error === "NAME_ALREADY_EXISTS") toast.warning("يوجد صندوق مراجعة بهذا الاسم بالفعل");
+        else toast.error("تعذر إنشاء صندوق المراجعة");
+        return;
+      }
+      setReviewBoxes((current) => [payload.box!, ...current]);
+      setNewReviewBoxName("");
+      toast.success("تم إنشاء الصندوق وإضافة السؤال إليه");
+    } catch {
+      toast.error("تعذر إنشاء صندوق المراجعة");
+    } finally {
+      setCreatingReviewBox(false);
+    }
   };
 
   const saveTitle = async () => {
@@ -491,10 +603,35 @@ export default function TrainingTestRunner({
     void finishTest(true);
   }, [initialSession.expiresAt, initialSession.status, remainingSeconds]);
 
+  const updateQuestionListScrollState = useCallback(() => {
+    const element = questionListRef.current;
+    if (!element) return;
+    const canScroll = element.scrollHeight > element.clientHeight + 4;
+    setQuestionListCanScroll(canScroll);
+    setQuestionListAtEnd(!canScroll || element.scrollTop + element.clientHeight >= element.scrollHeight - 8);
+  }, []);
+
+  useEffect(() => {
+    updateQuestionListScrollState();
+    window.addEventListener("resize", updateQuestionListScrollState);
+    return () => window.removeEventListener("resize", updateQuestionListScrollState);
+  }, [updateQuestionListScrollState]);
+
+  useEffect(() => {
+    const container = questionListRef.current;
+    if (!container) return;
+    const active = container.querySelector<HTMLElement>(`[data-question-index="${currentPosition}"]`);
+    if (active) {
+      const top = active.offsetTop - container.clientHeight / 2 + active.clientHeight / 2;
+      container.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }
+    const timer = window.setTimeout(updateQuestionListScrollState, 120);
+    return () => window.clearTimeout(timer);
+  }, [currentPosition, initialSession.questionCount, updateQuestionListScrollState]);
+
   const answeredCount = Object.keys(answers).length;
   const flaggedCount = Object.values(flags).filter(Boolean).length;
   const unansweredCount = Math.max(0, initialSession.questionCount - answeredCount);
-  const answeredPercent = initialSession.questionCount > 0 ? Math.round((answeredCount / initialSession.questionCount) * 100) : 0;
 
   if (finishResult) {
     return (
@@ -552,35 +689,84 @@ export default function TrainingTestRunner({
               </button>
             )}
           </div>
-          <div className="hidden shrink-0 text-end sm:block">
-            <p className="text-xs font-bold text-muted-foreground">{remainingSeconds !== null ? "الوقت المتبقي" : "الوقت"}</p>
-            <p className={cn("text-sm font-black tabular-nums", remainingSeconds !== null && remainingSeconds <= 60 && "text-destructive")}>{formatElapsed(remainingSeconds ?? elapsedSeconds)}</p>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="hidden text-end sm:block">
+              <p className="text-xs font-bold text-muted-foreground">{remainingSeconds !== null ? "الوقت المتبقي" : "الوقت المنقضي"}</p>
+              <p className={cn("text-sm font-black tabular-nums", remainingSeconds !== null && remainingSeconds <= 60 && "text-destructive")}>{formatElapsed(remainingSeconds ?? elapsedSeconds)}</p>
+            </div>
+            <button type="button" onClick={() => void toggleFullscreen()} className="grid size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label={fullscreen ? "الخروج من ملء الشاشة" : "ملء الشاشة"} title={fullscreen ? "الخروج من ملء الشاشة" : "ملء الشاشة"}>
+              {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+            </button>
           </div>
         </div>
       </header>
 
       <div className="mx-auto grid max-w-[1500px] gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <section className="min-w-0 overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
-            <div><p className="text-xs font-bold text-muted-foreground">السؤال {currentPosition + 1} من {initialSession.questionCount}</p></div>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={toggleFlag} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", questionId && flags[questionId] ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-muted")}><Flag className="size-4" />تحديد للمراجعة</button>
-              <button type="button" disabled className="inline-flex h-9 cursor-not-allowed items-center gap-2 rounded-xl border border-border px-3 text-xs font-black text-muted-foreground opacity-60" title="سيتم تفعيل شرح السؤال لاحقًا"><CircleHelp className="size-4" />شرح السؤال</button>
-            </div>
+        <section className="h-max min-w-0 self-start overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-b border-border px-5 py-4 sm:px-6">
+            <button type="button" onClick={toggleFlag} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", questionId && flags[questionId] ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-muted")}><Flag className="size-4" />تحديد للمراجعة</button>
+            <DropdownMenu onOpenChange={(open) => { if (open && questionId) void loadReviewBoxes(questionId); }}>
+              <DropdownMenuTrigger asChild>
+                <button type="button" disabled={!questionId} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", reviewBoxes.some((box) => box.containsQuestion) ? "border-brand/35 bg-brand/5 text-brand" : "border-border hover:bg-muted")}>
+                  <BookMarked className="size-4" />صندوق المراجعة
+                  {reviewBoxes.some((box) => box.containsQuestion) && <span className="rounded-md bg-brand/10 px-1.5 py-0.5 text-[9px]">{reviewBoxes.filter((box) => box.containsQuestion).length}</span>}
+                  <ChevronDown className="size-3.5 opacity-60" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-72">
+                <DropdownMenuLabel className="font-black">صناديق المراجعة</DropdownMenuLabel>
+                {reviewBoxesLoading ? (
+                  <div className="px-3 py-4 text-center text-xs font-bold text-muted-foreground">جاري التحميل...</div>
+                ) : reviewBoxes.length ? (
+                  reviewBoxes.map((box) => (
+                    <DropdownMenuCheckboxItem
+                      key={box.id}
+                      checked={box.containsQuestion}
+                      onCheckedChange={() => void toggleReviewBox(box.id)}
+                      onSelect={(event) => event.preventDefault()}
+                      className="cursor-pointer"
+                    >
+                      <span className="min-w-0 flex-1 truncate">{box.name}</span>
+                      <span className="text-[10px] font-bold text-muted-foreground">{box.questionCount}</span>
+                    </DropdownMenuCheckboxItem>
+                  ))
+                ) : (
+                  <div className="px-3 py-3 text-xs font-bold text-muted-foreground">لا توجد صناديق مراجعة بعد.</div>
+                )}
+                <DropdownMenuSeparator />
+                <div className="p-2">
+                  <p className="mb-2 text-[11px] font-black text-muted-foreground">إنشاء صندوق جديد وإضافة السؤال إليه</p>
+                  <div className="flex gap-2">
+                    <input
+                      value={newReviewBoxName}
+                      onChange={(event) => setNewReviewBoxName(event.target.value)}
+                      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void createReviewBox(); } }}
+                      maxLength={120}
+                      placeholder="اسم الصندوق"
+                      className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-xs font-bold outline-none focus:border-brand"
+                    />
+                    <button type="button" disabled={!newReviewBoxName.trim() || creatingReviewBox} onClick={() => void createReviewBox()} className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand text-white disabled:opacity-50" aria-label="إنشاء صندوق"><Plus className="size-4" /></button>
+                  </div>
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <button type="button" disabled className="inline-flex h-9 cursor-not-allowed items-center gap-2 rounded-xl border border-border px-3 text-xs font-black text-muted-foreground opacity-60" title="سيتم تفعيل شرح السؤال لاحقًا"><CircleHelp className="size-4" />شرح السؤال</button>
           </div>
 
-          <div className="min-h-[520px] p-5 sm:p-7">
+          <div className="p-5 sm:p-7">
             {currentQuestion ? (
               <div className="mx-auto max-w-4xl">
-                <div className="text-lg font-black leading-9 sm:text-xl"><LatexText text={currentQuestion.prompt} /></div>
-                {currentQuestion.imageUrl && (
-                  <button type="button" onClick={() => setImageOpen(true)} className="group relative mt-5 block w-full overflow-hidden rounded-2xl border border-border bg-muted/20 p-2">
-                    <Image src={currentQuestion.imageUrl} alt="صورة السؤال" width={900} height={460} unoptimized className="mx-auto h-[260px] w-full max-w-3xl object-contain sm:h-[340px]" />
-                    <span className="absolute bottom-4 end-4 grid size-9 place-items-center rounded-xl bg-background/90 text-foreground shadow"><Expand className="size-4" /></span>
-                  </button>
-                )}
+                <div className={cn("grid items-start gap-5", currentQuestion.imageUrl && "sm:grid-cols-[minmax(0,1fr)_220px]")}>
+                  <div className="text-lg font-black leading-9 sm:text-xl"><LatexText text={currentQuestion.prompt} /></div>
+                  {currentQuestion.imageUrl && (
+                    <button type="button" onClick={() => setImageOpen(true)} className="group relative w-full overflow-hidden rounded-2xl border border-border bg-muted/20 p-2 sm:w-[220px]">
+                      <Image src={currentQuestion.imageUrl} alt="صورة السؤال" width={440} height={320} unoptimized className="mx-auto h-36 w-full object-contain sm:h-40" />
+                      <span className="absolute bottom-3 end-3 grid size-8 place-items-center rounded-lg bg-background/90 text-foreground shadow"><Expand className="size-3.5" /></span>
+                    </button>
+                  )}
+                </div>
 
-                <div className="mt-7 grid gap-3">
+                <div className="mt-6 grid gap-3">
                   {currentQuestion.options.map((option, index) => {
                     const selected = currentAnswer?.selectedDisplayIndex === index;
                     const feedback = currentAnswer?.feedback;
@@ -603,7 +789,7 @@ export default function TrainingTestRunner({
                 </div>
               </div>
             ) : (
-              <div className="grid min-h-[430px] place-items-center"><p className="text-sm font-bold text-muted-foreground">جاري تجهيز السؤال...</p></div>
+              <div className="grid min-h-56 place-items-center"><p className="text-sm font-bold text-muted-foreground">جاري تجهيز السؤال...</p></div>
             )}
           </div>
 
@@ -619,11 +805,7 @@ export default function TrainingTestRunner({
 
         <aside className="h-max rounded-3xl border border-border bg-card p-5 shadow-sm lg:sticky lg:top-[84px]">
           <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-black">لوحة الاختبار</h2>
-              <p className="mt-1 text-[11px] font-bold text-muted-foreground">السؤال {currentPosition + 1} من {initialSession.questionCount}</p>
-            </div>
-            <span className="rounded-xl bg-brand/10 px-2.5 py-1.5 text-xs font-black text-brand">{answeredPercent}%</span>
+            <h2 className="text-base font-black">لوحة الاختبار</h2>
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
@@ -635,15 +817,22 @@ export default function TrainingTestRunner({
 
           <div className="my-4 h-px bg-border" />
           <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-black">الأسئلة</h3></div>
-          <div className="mt-3 flex max-h-[360px] flex-wrap gap-2 overflow-y-auto pe-1">
-            {initialSession.questionIds.map((id, index) => {
-              const answer = answers[id];
-              const answered = Boolean(answer);
-              const flagged = Boolean(flags[id]);
-              const active = index === currentPosition;
-              const answerLetter = answer ? answerLabels[answer.selectedDisplayIndex] : null;
-              return <button key={id} type="button" onClick={() => moveTo(index)} title={answerLetter ? `السؤال ${index + 1} · إجابتك ${answerLetter}` : `السؤال ${index + 1} · بدون إجابة`} className={cn("relative grid size-8 shrink-0 place-items-center rounded-lg border text-[11px] font-black tabular-nums transition", flagged ? "border-amber-500 bg-amber-500 text-white hover:bg-amber-600 ring-2 ring-amber-500/15" : active ? "border-brand bg-brand text-white ring-2 ring-brand/15" : answered ? "border-brand/25 bg-brand/10 text-brand hover:bg-brand/15" : "border-border bg-background text-muted-foreground hover:bg-muted")}><span>{index + 1}</span>{answerLetter && <span className={cn("absolute bottom-0.5 start-1 text-[8px] font-black", flagged || active ? "text-white/85" : "text-brand/70")}>{answerLetter}</span>}</button>;
-            })}
+          <div className="relative mt-3">
+            <div ref={questionListRef} onScroll={updateQuestionListScrollState} className="flex max-h-[320px] flex-wrap content-start gap-2 overflow-y-auto pe-1 pb-8">
+              {initialSession.questionIds.map((id, index) => {
+                const answer = answers[id];
+                const answered = Boolean(answer);
+                const flagged = Boolean(flags[id]);
+                const active = index === currentPosition;
+                const answerLetter = answer ? answerLabels[answer.selectedDisplayIndex] : null;
+                return <button data-question-index={index} key={id} type="button" onClick={() => moveTo(index)} title={answerLetter ? `السؤال ${index + 1} · إجابتك ${answerLetter}` : `السؤال ${index + 1} · بدون إجابة`} className={cn("relative grid size-8 shrink-0 place-items-center rounded-lg border text-[11px] font-black tabular-nums transition", flagged ? "border-amber-500 bg-amber-500 text-white hover:bg-amber-600 ring-2 ring-amber-500/15" : active ? "border-brand bg-brand text-white ring-2 ring-brand/15" : answered ? "border-brand/25 bg-brand/10 text-brand hover:bg-brand/15" : "border-border bg-background text-muted-foreground hover:bg-muted")}><span>{index + 1}</span>{answerLetter && <span className={cn("absolute bottom-0.5 start-1 text-[8px] font-black", flagged || active ? "text-white/85" : "text-brand/70")}>{answerLetter}</span>}</button>;
+              })}
+            </div>
+            {questionListCanScroll && !questionListAtEnd && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-end justify-center bg-gradient-to-t from-card via-card/90 to-transparent pb-1">
+                <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-[10px] font-black text-muted-foreground">المزيد بالأسفل <ChevronDown className="size-3" /></span>
+              </div>
+            )}
           </div>
           <div className="mt-5 grid gap-2 text-xs font-bold text-muted-foreground"><Legend dot="bg-brand" label="تمت الإجابة" /><Legend dot="bg-muted-foreground/30" label="لم تتم الإجابة" /><Legend dot="bg-amber-500" label="محدد للمراجعة" /></div>
           <div className="mt-5 grid gap-2 border-t border-border pt-4">

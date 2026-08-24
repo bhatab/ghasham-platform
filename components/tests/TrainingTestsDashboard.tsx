@@ -22,10 +22,9 @@ import {
   Sparkles,
   Trash2,
   TrendingUp,
-  X,
 } from "lucide-react";
 
-import ModalPortal from "@/components/ui/ModalPortal";
+import SelectMenu from "@/components/ui/SelectMenu";
 import { useToast } from "@/components/ui/Toast";
 import type { TestPrepSubjectKey } from "@/lib/test-prep";
 import { cn } from "@/lib/utils";
@@ -60,9 +59,15 @@ type TrainingDashboardTest = {
 };
 
 type DashboardCard = {
-  key: "history" | "reviewBoxes" | "analytics";
+  key: "reviewBoxes" | "analytics";
   icon: LucideIcon;
   entries: DashboardEntry[];
+};
+
+type ReviewBoxDashboardItem = {
+  id: string;
+  name: string;
+  questionCount: number;
 };
 
 const SUBJECTS: Array<{
@@ -86,7 +91,7 @@ function revealModeFromCookie() {
   return value === "immediate" ? "immediate" as const : "after_completion" as const;
 }
 
-export default function TrainingTestsDashboard({ initialTests }: { initialTests: TrainingDashboardTest[] }) {
+export default function TrainingTestsDashboard({ initialTests, initialReviewBoxes = [] }: { initialTests: TrainingDashboardTest[]; initialReviewBoxes?: ReviewBoxDashboardItem[] }) {
   const t = useTranslations("TestPrep");
   const router = useRouter();
   const toast = useToast();
@@ -94,7 +99,7 @@ export default function TrainingTestsDashboard({ initialTests }: { initialTests:
   const [quickSelection, setQuickSelection] = useState<string | null>(null);
   const [quickLoading, setQuickLoading] = useState<string | null>(null);
   const [tests, setTests] = useState(initialTests);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
   const [historyStatus, setHistoryStatus] = useState<"all" | TestStatus>("all");
   const [historySubject, setHistorySubject] = useState<"all" | SubjectKey>("all");
@@ -130,24 +135,11 @@ export default function TrainingTestsDashboard({ initialTests }: { initialTests:
 
   const dashboardCards: DashboardCard[] = [
     {
-      key: "history",
-      icon: History,
-      entries: tests.length
-        ? tests.slice(0, 3).map((test) => ({
-            title: test.title,
-            meta: testMeta(test),
-            href: test.status === "abandoned" ? undefined : `/tests/run/${test.id}`,
-          }))
-        : [{ title: t("dashboard.noHistory"), meta: t("dashboard.noHistoryMeta") }],
-    },
-    {
       key: "reviewBoxes",
       icon: BookMarked,
-      entries: [
-        { title: t("demo.review1Title"), meta: t("demo.review1Meta") },
-        { title: t("demo.review2Title"), meta: t("demo.review2Meta") },
-        { title: t("demo.review3Title"), meta: t("demo.review3Meta") },
-      ],
+      entries: initialReviewBoxes.length
+        ? initialReviewBoxes.slice(0, 3).map((box) => ({ title: box.name, meta: `${box.questionCount} سؤال` }))
+        : [{ title: "لا توجد صناديق مراجعة بعد", meta: "أنشئ صندوقًا من داخل أي اختبار تدريبي." }],
     },
     {
       key: "analytics",
@@ -219,9 +211,9 @@ export default function TrainingTestsDashboard({ initialTests }: { initialTests:
     }
   };
 
-  const openHistory = () => {
+  const toggleHistory = () => {
     setHistoryVisible(12);
-    setHistoryOpen(true);
+    setHistoryExpanded((value) => !value);
   };
 
   return (
@@ -267,6 +259,72 @@ export default function TrainingTestsDashboard({ initialTests }: { initialTests:
             </span>
             <ChevronLeft className="size-5 shrink-0 text-muted-foreground transition group-hover:-translate-x-0.5 group-hover:text-brand rtl:rotate-0 ltr:rotate-180" />
           </button>
+          <button type="button" onClick={toggleHistory} className="group flex w-full items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md">
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><History className="size-5" /></span>
+              <span>
+                <span className="block text-base font-black text-foreground sm:text-lg">سجل الاختبارات</span>
+                <span className="mt-0.5 block text-xs font-semibold text-muted-foreground">المكتملة وغير المكتملة والمتروكة</span>
+              </span>
+            </span>
+            <ChevronLeft className={cn("size-5 shrink-0 text-muted-foreground transition group-hover:text-brand rtl:rotate-0 ltr:rotate-180", historyExpanded && "rtl:-rotate-90 ltr:rotate-90")} />
+          </button>
+
+          {historyExpanded && (
+            <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+              <div className="border-b border-border p-4 sm:p-5">
+                <h2 className="text-lg font-black text-foreground">سجل الاختبارات</h2>
+                <p className="mt-1 text-xs font-semibold text-muted-foreground">ابحث وفلتر جميع محاولاتك، بما فيها الاختبارات التي لم تُكملها بعد.</p>
+              </div>
+              <div className="grid gap-2 border-b border-border p-4 md:grid-cols-[minmax(220px,1fr)_160px_160px_160px]">
+                <label className="relative block">
+                  <Search className="absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <input value={historySearch} onChange={(event) => { setHistorySearch(event.target.value); setHistoryVisible(12); }} placeholder="ابحث باسم الاختبار أو المادة" className="h-10 w-full rounded-xl border border-border bg-background pe-10 ps-3 text-sm font-bold outline-none focus:border-brand" />
+                </label>
+                <SelectMenu<"all" | TestStatus>
+                  value={historyStatus}
+                  onValueChange={(value) => { setHistoryStatus(value); setHistoryVisible(12); }}
+                  options={[{ value: "all", label: "كل الحالات" }, { value: "active", label: "غير مكتمل" }, { value: "completed", label: "مكتمل" }, { value: "abandoned", label: "متروك" }]}
+                  ariaLabel="فلترة حسب حالة الاختبار"
+                  className="text-xs font-black"
+                />
+                <SelectMenu<"all" | SubjectKey>
+                  value={historySubject}
+                  onValueChange={(value) => { setHistorySubject(value); setHistoryVisible(12); }}
+                  options={[{ value: "all" as const, label: "كل المواد" }, ...SUBJECTS.map(({ key }) => ({ value: key, label: t(`subjects.${key}`) }))]}
+                  ariaLabel="فلترة حسب المادة"
+                  className="text-xs font-black"
+                />
+                <SelectMenu<"newest" | "oldest" | "score">
+                  value={historySort}
+                  onValueChange={setHistorySort}
+                  options={[{ value: "newest", label: "الأحدث" }, { value: "oldest", label: "الأقدم" }, { value: "score", label: "أعلى درجة" }]}
+                  ariaLabel="ترتيب سجل الاختبارات"
+                  className="text-xs font-black"
+                />
+              </div>
+              <div className="p-3 sm:p-4">
+                {filteredHistory.length ? (
+                  <div className="grid gap-2">
+                    {filteredHistory.slice(0, historyVisible).map((test) => (
+                      <button key={test.id} type="button" disabled={test.status === "abandoned"} onClick={() => router.push(`/tests/run/${test.id}`)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-start transition hover:bg-muted/30 disabled:cursor-default disabled:opacity-75">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-black text-foreground">{test.title}</p><StatusBadge status={test.status} /></div>
+                          <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-[11px] font-bold text-muted-foreground">
+                            <span>{testMeta(test)}</span>
+                            {test.subjects.length > 0 && <><span>•</span><span>{test.subjects.map((subject) => t(`subjects.${subject}`)).join("، ")}</span></>}
+                            <span>•</span><span>{new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { day: "numeric", month: "short", year: "numeric" }).format(new Date(test.lastActivityAt))}</span>
+                          </div>
+                        </div>
+                        {test.status !== "abandoned" && <ChevronLeft className="size-4 shrink-0 text-muted-foreground" />}
+                      </button>
+                    ))}
+                    {historyVisible < filteredHistory.length && <button type="button" onClick={() => setHistoryVisible((value) => value + 12)} className="mt-2 h-10 rounded-xl border border-border text-sm font-black text-brand hover:bg-muted">عرض المزيد ({filteredHistory.length - historyVisible})</button>}
+                  </div>
+                ) : <div className="grid min-h-44 place-items-center text-sm font-bold text-muted-foreground">لا توجد اختبارات تطابق الفلاتر.</div>}
+              </div>
+            </section>
+          )}
 
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <div className="mb-4 flex items-center justify-between gap-3">
@@ -332,7 +390,7 @@ export default function TrainingTestsDashboard({ initialTests }: { initialTests:
             )}
           </section>
 
-          <div className="grid gap-5 xl:grid-cols-3">
+          <div className="grid gap-5 xl:grid-cols-2">
             {dashboardCards.map(({ key, icon: Icon, entries }) => (
               <section key={key} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                 <div className="flex items-center justify-between gap-3 border-b border-border p-4">
@@ -340,12 +398,12 @@ export default function TrainingTestsDashboard({ initialTests }: { initialTests:
                     <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Icon className="size-4" /></span>
                     <h2 className="truncate text-sm font-black text-foreground sm:text-base">{t(`dashboard.${key}`)}</h2>
                   </div>
-                  <button type="button" onClick={key === "history" ? openHistory : showDemoToast} className="shrink-0 text-xs font-black text-brand transition hover:text-brand-hover">{t("dashboard.viewMore")}</button>
+                  <button type="button" onClick={showDemoToast} className="shrink-0 text-xs font-black text-brand transition hover:text-brand-hover">{t("dashboard.viewMore")}</button>
                 </div>
 
                 <div className="divide-y divide-border">
                   {entries.slice(0, 3).map((entry, index) => (
-                    <button key={`${key}-${index}`} type="button" onClick={() => entry.href ? router.push(entry.href) : key === "history" ? openHistory() : showDemoToast()} className="flex w-full items-center justify-between gap-3 p-4 text-start transition hover:bg-muted/30">
+                    <button key={`${key}-${index}`} type="button" onClick={() => entry.href ? router.push(entry.href) : showDemoToast()} className="flex w-full items-center justify-between gap-3 p-4 text-start transition hover:bg-muted/30">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-black text-foreground">{entry.title}</p>
                         <p className="mt-1 truncate text-xs font-semibold text-muted-foreground">{entry.meta}</p>
@@ -360,72 +418,6 @@ export default function TrainingTestsDashboard({ initialTests }: { initialTests:
         </div>
       </section>
 
-      {historyOpen && (
-        <ModalPortal>
-          <div className="fixed inset-0 z-[100] grid place-items-center bg-black/45 p-4" onMouseDown={() => setHistoryOpen(false)}>
-            <div className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
-              <div className="flex items-center justify-between gap-4 border-b border-border p-4 sm:p-5">
-                <div>
-                  <h2 className="text-lg font-black text-foreground">سجل الاختبارات</h2>
-                  <p className="mt-1 text-xs font-semibold text-muted-foreground">المكتملة وغير المكتملة والمتروكة في مكان واحد.</p>
-                </div>
-                <button type="button" onClick={() => setHistoryOpen(false)} className="grid size-9 shrink-0 place-items-center rounded-xl border border-border hover:bg-muted" aria-label="إغلاق"><X className="size-4" /></button>
-              </div>
-
-              <div className="grid gap-2 border-b border-border p-4 md:grid-cols-[minmax(220px,1fr)_150px_150px_150px]">
-                <label className="relative block">
-                  <Search className="absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <input value={historySearch} onChange={(event) => { setHistorySearch(event.target.value); setHistoryVisible(12); }} placeholder="ابحث باسم الاختبار أو المادة" className="h-10 w-full rounded-xl border border-border bg-background pe-10 ps-3 text-sm font-bold outline-none focus:border-brand" />
-                </label>
-                <select value={historyStatus} onChange={(event) => { setHistoryStatus(event.target.value as "all" | TestStatus); setHistoryVisible(12); }} className="h-10 rounded-xl border border-border bg-background px-3 text-xs font-black outline-none focus:border-brand">
-                  <option value="all">كل الحالات</option>
-                  <option value="active">غير مكتمل</option>
-                  <option value="completed">مكتمل</option>
-                  <option value="abandoned">متروك</option>
-                </select>
-                <select value={historySubject} onChange={(event) => { setHistorySubject(event.target.value as "all" | SubjectKey); setHistoryVisible(12); }} className="h-10 rounded-xl border border-border bg-background px-3 text-xs font-black outline-none focus:border-brand">
-                  <option value="all">كل المواد</option>
-                  {SUBJECTS.map(({ key }) => <option key={key} value={key}>{t(`subjects.${key}`)}</option>)}
-                </select>
-                <select value={historySort} onChange={(event) => setHistorySort(event.target.value as "newest" | "oldest" | "score")} className="h-10 rounded-xl border border-border bg-background px-3 text-xs font-black outline-none focus:border-brand">
-                  <option value="newest">الأحدث</option>
-                  <option value="oldest">الأقدم</option>
-                  <option value="score">أعلى درجة</option>
-                </select>
-              </div>
-
-              <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-                {filteredHistory.length ? (
-                  <div className="grid gap-2">
-                    {filteredHistory.slice(0, historyVisible).map((test) => (
-                      <button key={test.id} type="button" disabled={test.status === "abandoned"} onClick={() => router.push(`/tests/run/${test.id}`)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-start transition hover:bg-muted/30 disabled:cursor-default disabled:opacity-75">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-black text-foreground">{test.title}</p>
-                            <StatusBadge status={test.status} />
-                          </div>
-                          <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-[11px] font-bold text-muted-foreground">
-                            <span>{testMeta(test)}</span>
-                            {test.subjects.length > 0 && <><span>•</span><span>{test.subjects.map((subject) => t(`subjects.${subject}`)).join("، ")}</span></>}
-                            <span>•</span>
-                            <span>{new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { day: "numeric", month: "short", year: "numeric" }).format(new Date(test.lastActivityAt))}</span>
-                          </div>
-                        </div>
-                        {test.status !== "abandoned" && <ChevronLeft className="size-4 shrink-0 text-muted-foreground" />}
-                      </button>
-                    ))}
-                    {historyVisible < filteredHistory.length && (
-                      <button type="button" onClick={() => setHistoryVisible((value) => value + 12)} className="mt-2 h-10 rounded-xl border border-border text-sm font-black text-brand hover:bg-muted">عرض المزيد ({filteredHistory.length - historyVisible})</button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="grid min-h-44 place-items-center text-sm font-bold text-muted-foreground">لا توجد اختبارات تطابق الفلاتر.</div>
-                )}
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
     </main>
   );
 }

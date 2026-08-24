@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import {
-  ChevronDown,
   ClipboardCheck,
   Maximize,
   Minimize,
@@ -18,13 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { updateLessonProgress } from "@/actions/lessons";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/DropdownMenu";
+import SelectMenu from "@/components/ui/SelectMenu";
 
 interface YoutubePlayer {
   playVideo(): void;
@@ -124,26 +117,14 @@ export function LessonPlayerPanel(props: Props) {
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span className="text-xs font-black text-muted-foreground">{t("teacher")}</span>
           {props.videos.length > 0 ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="inline-flex h-10 min-w-0 max-w-xs flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 text-sm font-bold text-foreground shadow-sm outline-none transition-colors hover:bg-muted/45 focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/15"
-                >
-                  <span className="truncate">{selectedVideo?.instructorName ?? t("chooseTeacher")}</span>
-                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-52">
-                <DropdownMenuRadioGroup value={selectedVideo?.id ?? ""} onValueChange={setSelectedVideoId}>
-                  {props.videos.map((video) => (
-                    <DropdownMenuRadioItem key={video.id} value={video.id} className="cursor-pointer">
-                      <span className="min-w-0 flex-1 truncate">{video.instructorName}</span>
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <SelectMenu<string>
+              value={selectedVideo?.id ?? ""}
+              onValueChange={setSelectedVideoId}
+              options={props.videos.map((video) => ({ value: video.id, label: video.instructorName }))}
+              placeholder={t("chooseTeacher")}
+              ariaLabel={t("teacher")}
+              className="max-w-xs flex-1 shadow-sm"
+            />
           ) : <span className="text-sm font-bold text-muted-foreground">—</span>}
         </div>
         <button type="button" disabled className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 px-4 text-sm font-black text-muted-foreground">
@@ -511,14 +492,13 @@ function CustomYoutubePlayer({
                     </div>
                     <label className="grid gap-2 text-xs font-bold">
                       {t("speed")}
-                      <select
-                        value={rate}
-                        onChange={(event) => { const next = Number(event.target.value); setRate(next); playerRef.current?.setPlaybackRate(next); }}
-                        aria-label={t("speed")}
-                        className="platform-select platform-select-on-dark h-9 min-h-9 w-full text-xs font-black"
-                      >
-                        {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => <option key={value} value={value} className="text-black">{value}x</option>)}
-                      </select>
+                      <SelectMenu<string>
+                        value={String(rate)}
+                        onValueChange={(value) => { const next = Number(value); setRate(next); playerRef.current?.setPlaybackRate(next); }}
+                        options={[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => ({ value: String(value), label: `${value}x` }))}
+                        ariaLabel={t("speed")}
+                        className="h-9 min-h-9 w-full border-white/15 bg-white/10 text-xs font-black text-white hover:bg-white/15"
+                      />
                     </label>
                   </div>
                 </div>
