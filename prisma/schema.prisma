@@ -281,6 +281,8 @@ model TrainingTest {
   flaggedCount       Int                      @default(0)
   scorePercent       Float?
   elapsedSeconds     Int                      @default(0)
+  durationSeconds    Int?
+  expiresAt          DateTime?
   startedAt          DateTime                 @default(now())
   lastActivityAt     DateTime                 @default(now())
   completedAt        DateTime?
@@ -294,6 +296,7 @@ model TrainingTest {
   mutations TrainingTestAnswerMutation[]
 
   @@index([userId, status, updatedAt])
+  @@index([userId, status, expiresAt])
   @@index([courseId, createdAt])
   @@map("training_tests")
 }

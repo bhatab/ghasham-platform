@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { LucideIcon } from "lucide-react";
@@ -44,6 +44,7 @@ type TrainingDashboardTest = {
   scorePercent: number | null;
   lastActivityAt: string;
   completedAt: string | null;
+  expiresAt: string | null;
 };
 
 type DashboardCard = {
@@ -72,6 +73,21 @@ export default function TrainingTestsDashboard({ initialTests }: { initialTests:
   const [tests, setTests] = useState(initialTests);
   const activeTest = tests.find((test) => test.status === "active");
   const completedTests = tests.filter((test) => test.status === "completed");
+
+  useEffect(() => {
+    setTests(initialTests);
+  }, [initialTests]);
+
+  useEffect(() => {
+    if (!activeTest?.expiresAt) return;
+    const delay = new Date(activeTest.expiresAt).getTime() - Date.now();
+    if (delay <= 0) {
+      router.refresh();
+      return;
+    }
+    const timer = window.setTimeout(() => router.refresh(), delay + 750);
+    return () => window.clearTimeout(timer);
+  }, [activeTest?.expiresAt, activeTest?.id, router]);
 
   const dashboardCards: DashboardCard[] = [
     {

@@ -40,6 +40,7 @@ export async function POST(request: NextRequest) {
   const contentGroupId = typeof body.contentGroupId === "string" ? body.contentGroupId.trim().slice(0, 64) : "";
   const subjectKeys = normalizeSubjectKeys(body.subjectKeys);
   const lessonIds = normalizeIdArray(body.lessonIds);
+  const requestedExcludedTestIds = normalizeIdArray(body.excludeTestIds, 50);
   if (!contentGroupId || subjectKeys.length === 0 || lessonIds.length === 0) {
     return jsonError("INCOMPLETE_SELECTION", 422);
   }
@@ -82,8 +83,25 @@ export async function POST(request: NextRequest) {
     return jsonError("INVALID_LESSON_SELECTION", 422);
   }
 
+  const ownedExcludedTests = requestedExcludedTestIds.length
+    ? await prisma.trainingTest.findMany({
+        where: {
+          id: { in: requestedExcludedTestIds },
+          userId: user.id,
+          courseId: selectedCourse.id,
+          status: { in: ["completed", "abandoned"] },
+        },
+        select: { id: true },
+      })
+    : [];
+  const excludeTestIds = ownedExcludedTests.map((test) => test.id);
+
   const pool = await prisma.practiceQuestion.findMany({
-    where: { lessonId: { in: lessonIds }, isActive: true },
+    where: {
+      lessonId: { in: lessonIds },
+      isActive: true,
+      ...(excludeTestIds.length ? { testItems: { none: { testId: { in: excludeTestIds } } } } : {}),
+    },
     select: {
       id: true,
       sortOrder: true,
@@ -99,6 +117,14 @@ export async function POST(request: NextRequest) {
   const shuffleQuestions = body.shuffleQuestions !== false;
   const shuffleChoices = body.shuffleChoices !== false;
   const revealMode = body.revealMode === "immediate" ? "immediate" : "after_completion";
+
+  const durationRaw = Number(body.durationMinutes);
+  const durationMinutes = Number.isFinite(durationRaw) && durationRaw > 0
+    ? Math.min(600, Math.max(1, Math.floor(durationRaw)))
+    : null;
+  const durationSeconds = durationMinutes ? durationMinutes * 60 : null;
+  const startedAt = new Date();
+  const expiresAt = durationSeconds ? new Date(startedAt.getTime() + durationSeconds * 1000) : null;
 
   const lessonPosition = new Map(lessonIds.map((lessonId, index) => [lessonId, index] as const));
   const orderedPool = shuffleQuestions
@@ -131,6 +157,10 @@ export async function POST(request: NextRequest) {
         shuffleChoices,
         questionCount: selectedQuestions.length,
         unansweredCount: selectedQuestions.length,
+        durationSeconds,
+        expiresAt,
+        startedAt,
+        lastActivityAt: startedAt,
       },
       select: { id: true, title: true },
     });

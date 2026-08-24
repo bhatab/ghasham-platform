@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { finalizeTrainingTest } from "@/lib/training-tests";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ testId: string }> }) {
   const contentLength = Number(request.headers.get("content-length") ?? 0);
@@ -22,9 +23,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const test = await prisma.trainingTest.findFirst({
     where: { id: testId, userId: user.id },
-    select: { id: true, status: true, questionCount: true },
+    select: { id: true, status: true, questionCount: true, expiresAt: true },
   });
   if (!test) return NextResponse.json({ error: "TEST_NOT_FOUND" }, { status: 404 });
+  if (test.status === "active" && test.expiresAt && test.expiresAt.getTime() <= Date.now()) {
+    await finalizeTrainingTest({ testId: test.id, userId: user.id });
+    return NextResponse.json({ error: "TEST_TIME_EXPIRED" }, { status: 409 });
+  }
   if (test.status !== "active") return NextResponse.json({ error: "TEST_NOT_ACTIVE" }, { status: 409 });
 
   const data: { currentPosition?: number; title?: string; lastActivityAt: Date } = { lastActivityAt: new Date() };

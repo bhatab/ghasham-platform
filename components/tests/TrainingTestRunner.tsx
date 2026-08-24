@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useLocale } from "next-intl";
 import {
-  Bookmark,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -112,6 +113,9 @@ export default function TrainingTestRunner({
   initialQuestions: TrainingQuestionPayload[];
 }) {
   const toast = useToast();
+  const router = useRouter();
+  const locale = useLocale();
+  const answerLabels = locale.toLowerCase().startsWith("ar") ? ["أ", "ب", "ج", "د"] : ["A", "B", "C", "D"];
   const [title, setTitle] = useState(initialSession.title);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(initialSession.title);
@@ -144,6 +148,8 @@ export default function TrainingTestRunner({
   const [pendingCount, setPendingCount] = useState(0);
   const [imageOpen, setImageOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [savingExit, setSavingExit] = useState(false);
+  const autoFinishTriggered = useRef(false);
   const [finishResult, setFinishResult] = useState<FinishResult | null>(
     initialSession.status === "completed"
       ? {
@@ -160,8 +166,16 @@ export default function TrainingTestRunner({
   );
   const [elapsedSeconds, setElapsedSeconds] = useState(() => {
     if (initialSession.status === "completed") return initialSession.elapsedSeconds;
-    return Math.max(initialSession.elapsedSeconds, Math.floor((Date.now() - new Date(initialSession.startedAt).getTime()) / 1000));
+    const liveElapsed = Math.floor((Date.now() - new Date(initialSession.startedAt).getTime()) / 1000);
+    return initialSession.durationSeconds
+      ? Math.min(initialSession.durationSeconds, Math.max(initialSession.elapsedSeconds, liveElapsed))
+      : Math.max(initialSession.elapsedSeconds, liveElapsed);
   });
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(() =>
+    initialSession.expiresAt
+      ? Math.max(0, Math.ceil((new Date(initialSession.expiresAt).getTime() - Date.now()) / 1000))
+      : null,
+  );
   const questionShownAt = useRef(Date.now());
 
   const questionId = initialSession.questionIds[currentPosition] ?? null;
@@ -323,9 +337,17 @@ export default function TrainingTestRunner({
 
   useEffect(() => {
     if (initialSession.status !== "active") return;
-    const timer = window.setInterval(() => setElapsedSeconds((value) => value + 1), 1000);
+    const timer = window.setInterval(() => {
+      if (initialSession.expiresAt) {
+        const remaining = Math.max(0, Math.ceil((new Date(initialSession.expiresAt).getTime() - Date.now()) / 1000));
+        setRemainingSeconds(remaining);
+        if (initialSession.durationSeconds) setElapsedSeconds(Math.max(0, initialSession.durationSeconds - remaining));
+      } else {
+        setElapsedSeconds((value) => value + 1);
+      }
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [initialSession.status]);
+  }, [initialSession.durationSeconds, initialSession.expiresAt, initialSession.status]);
 
   useEffect(() => {
     currentPositionRef.current = currentPosition;
@@ -409,12 +431,14 @@ export default function TrainingTestRunner({
     }
   };
 
-  const finishTest = async () => {
+  const finishTest = async (automatic = false) => {
     if (finishing || finishResult) return;
     setFinishing(true);
     await flushPending();
     if (readPending().some((item) => item.test_id === initialSession.id)) {
-      toast.warning("توجد إجابات لم تتم مزامنتها بعد", "تأكد من الاتصال بالإنترنت ثم حاول إنهاء الاختبار مرة أخرى.");
+      if (!automatic) {
+        toast.warning("توجد إجابات لم تتم مزامنتها بعد", "تأكد من الاتصال بالإنترنت ثم حاول إنهاء الاختبار مرة أخرى.");
+      }
       setFinishing(false);
       return;
     }
@@ -424,16 +448,50 @@ export default function TrainingTestRunner({
       const payload = (await response.json()) as { test: FinishResult };
       setFinishResult(payload.test);
       setElapsedSeconds(payload.test.elapsedSeconds);
+      setRemainingSeconds(0);
       await fetchWindow(currentPosition);
     } catch {
-      toast.error("تعذر إنهاء الاختبار", "حاول مرة أخرى بعد التحقق من الاتصال.");
+      if (!automatic) toast.error("تعذر إنهاء الاختبار", "حاول مرة أخرى بعد التحقق من الاتصال.");
     } finally {
       setFinishing(false);
     }
   };
 
+  const saveAndExit = async () => {
+    if (savingExit || finishing || finishResult) return;
+    if (remainingSeconds === 0 && initialSession.expiresAt) {
+      await finishTest(true);
+      return;
+    }
+    setSavingExit(true);
+    await flushPending();
+    try {
+      await fetch(`/api/tests/training/${initialSession.id}/state`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_position: currentPositionRef.current }),
+      });
+    } catch {
+      // Pending answers remain locally and will sync when the student returns on this device.
+    }
+    if (readPending().some((item) => item.test_id === initialSession.id)) {
+      toast.warning("تم حفظ التقدم على هذا الجهاز", "بعض الإجابات ما زالت بانتظار المزامنة وستُرسل عند عودة الاتصال.");
+    }
+    router.push("/tests/training");
+  };
+
+  useEffect(() => {
+    if (
+      initialSession.status !== "active" ||
+      !initialSession.expiresAt ||
+      remainingSeconds !== 0 ||
+      autoFinishTriggered.current
+    ) return;
+    autoFinishTriggered.current = true;
+    void finishTest(true);
+  }, [initialSession.expiresAt, initialSession.status, remainingSeconds]);
+
   const answeredCount = Object.keys(answers).length;
-  const progressPercent = initialSession.questionCount ? Math.round((answeredCount / initialSession.questionCount) * 100) : 0;
 
   if (finishResult) {
     return (
@@ -476,19 +534,18 @@ export default function TrainingTestRunner({
             )}
           </div>
           <div className="hidden shrink-0 text-end sm:block">
-            <p className="text-xs font-bold text-muted-foreground">الوقت</p>
-            <p className="text-sm font-black tabular-nums">{formatElapsed(elapsedSeconds)}</p>
+            <p className="text-xs font-bold text-muted-foreground">{remainingSeconds !== null ? "الوقت المتبقي" : "الوقت"}</p>
+            <p className={cn("text-sm font-black tabular-nums", remainingSeconds !== null && remainingSeconds <= 60 && "text-destructive")}>{formatElapsed(remainingSeconds ?? elapsedSeconds)}</p>
           </div>
-          <span className={cn("size-2.5 shrink-0 rounded-full", pendingCount ? "bg-amber-500" : syncing ? "bg-brand" : "bg-success")} title={pendingCount ? `${pendingCount} طلبات بانتظار المزامنة` : "تمت المزامنة"} />
         </div>
       </header>
 
       <div className="mx-auto grid max-w-[1500px] gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0 rounded-3xl border border-border bg-card shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
-            <div><p className="text-xs font-bold text-muted-foreground">السؤال {currentPosition + 1} من {initialSession.questionCount}</p><div className="mt-2 h-1.5 w-40 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-brand transition-all" style={{ width: `${progressPercent}%` }} /></div></div>
+            <div><p className="text-xs font-bold text-muted-foreground">السؤال {currentPosition + 1} من {initialSession.questionCount}</p></div>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={toggleFlag} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", questionId && flags[questionId] ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-muted")}><Flag className="size-4" />تحديد</button>
+              <button type="button" onClick={toggleFlag} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", questionId && flags[questionId] ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-muted")}><Flag className="size-4" />تحديد للمراجعة</button>
               <button type="button" disabled className="inline-flex h-9 cursor-not-allowed items-center gap-2 rounded-xl border border-border px-3 text-xs font-black text-muted-foreground opacity-60" title="سيتم تفعيل شرح السؤال لاحقًا"><CircleHelp className="size-4" />شرح السؤال</button>
             </div>
           </div>
@@ -519,7 +576,7 @@ export default function TrainingTestRunner({
                         feedback && wrongSelected && "border-destructive/50 bg-destructive/10",
                         feedback && !isCorrectOption && !wrongSelected && "border-border bg-background opacity-75",
                       )}>
-                        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg border text-xs font-black", selected ? "border-brand bg-brand text-white" : "border-border bg-card text-muted-foreground", feedback && isCorrectOption && "border-success bg-success text-white", feedback && wrongSelected && "border-destructive bg-destructive text-white")}>{String.fromCharCode(65 + index)}</span>
+                        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg border text-xs font-black", selected ? "border-brand bg-brand text-white" : "border-border bg-card text-muted-foreground", feedback && isCorrectOption && "border-success bg-success text-white", feedback && wrongSelected && "border-destructive bg-destructive text-white")}>{answerLabels[index]}</span>
                         <LatexText text={option} className="pt-1 text-sm font-bold leading-7 sm:text-base" />
                       </button>
                     );
@@ -542,19 +599,22 @@ export default function TrainingTestRunner({
         </section>
 
         <aside className="h-max rounded-3xl border border-border bg-card p-5 shadow-sm lg:sticky lg:top-[84px]">
-          <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-black">التقدم</h2><p className="mt-1 text-xs font-bold text-muted-foreground">{answeredCount} مجاب · {initialSession.questionCount - answeredCount} متبقي</p></div><Bookmark className="size-5 text-muted-foreground" /></div>
-          <div className="mt-4 grid grid-cols-5 gap-2 sm:grid-cols-8 lg:grid-cols-5">
+          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-black">التقدم</h2><span className="text-xs font-bold text-muted-foreground">{answeredCount} مجاب · {initialSession.questionCount - answeredCount} متبقي</span></div>
+          <div className="mt-4 flex max-h-[420px] flex-wrap gap-2 overflow-y-auto pe-1">
             {initialSession.questionIds.map((id, index) => {
               const answer = answers[id];
               const answered = Boolean(answer);
               const flagged = Boolean(flags[id]);
               const active = index === currentPosition;
-              const answerLetter = answer ? String.fromCharCode(65 + answer.selectedDisplayIndex) : null;
-              return <button key={id} type="button" onClick={() => moveTo(index)} title={answerLetter ? `السؤال ${index + 1} · إجابتك ${answerLetter}` : `السؤال ${index + 1} · بدون إجابة`} className={cn("relative grid aspect-square place-items-center rounded-xl border text-xs font-black tabular-nums transition", active ? "border-brand bg-brand text-white ring-2 ring-brand/15" : answered ? "border-brand/25 bg-brand/10 text-brand hover:bg-brand/15" : "border-border bg-background text-muted-foreground hover:bg-muted", flagged && !active && "ring-1 ring-amber-500/50")}><span>{index + 1}</span>{answerLetter && <span className={cn("absolute bottom-0.5 start-1 text-[8px] font-black", active ? "text-white/80" : "text-brand/70")}>{answerLetter}</span>}{flagged && <span className={cn("absolute end-1 top-1 size-1.5 rounded-full", active ? "bg-white" : "bg-amber-500")} />}</button>;
+              const answerLetter = answer ? answerLabels[answer.selectedDisplayIndex] : null;
+              return <button key={id} type="button" onClick={() => moveTo(index)} title={answerLetter ? `السؤال ${index + 1} · إجابتك ${answerLetter}` : `السؤال ${index + 1} · بدون إجابة`} className={cn("relative grid size-8 shrink-0 place-items-center rounded-lg border text-[11px] font-black tabular-nums transition", active ? "border-brand bg-brand text-white ring-2 ring-brand/15" : answered ? "border-brand/25 bg-brand/10 text-brand hover:bg-brand/15" : "border-border bg-background text-muted-foreground hover:bg-muted", flagged && !active && "ring-1 ring-amber-500/50")}><span>{index + 1}</span>{answerLetter && <span className={cn("absolute bottom-0.5 start-1 text-[8px] font-black", active ? "text-white/80" : "text-brand/70")}>{answerLetter}</span>}{flagged && <span className={cn("absolute end-1 top-1 size-1.5 rounded-full", active ? "bg-white" : "bg-amber-500")} />}</button>;
             })}
           </div>
           <div className="mt-5 grid gap-2 text-xs font-bold text-muted-foreground"><Legend dot="bg-brand" label="تمت الإجابة" /><Legend dot="bg-muted-foreground/30" label="لم تتم الإجابة" /><Legend dot="bg-amber-500" label="محدد للمراجعة" /></div>
-          <div className="mt-5 border-t border-border pt-4"><button type="button" disabled={finishing} onClick={() => void finishTest()} className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-destructive/30 text-sm font-black text-destructive transition hover:bg-destructive/10 disabled:opacity-60">إنهاء الاختبار</button></div>
+          <div className="mt-5 grid gap-2 border-t border-border pt-4">
+            <button type="button" disabled={savingExit || finishing} onClick={() => void saveAndExit()} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-black text-foreground transition hover:bg-muted disabled:opacity-60"><Save className="size-4" />حفظ والخروج</button>
+            <button type="button" disabled={finishing || savingExit} onClick={() => void finishTest()} className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-destructive/30 text-sm font-black text-destructive transition hover:bg-destructive/10 disabled:opacity-60">إنهاء الاختبار</button>
+          </div>
         </aside>
       </div>
 

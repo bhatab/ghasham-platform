@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { testAnswerRateLimit } from "@/lib/ratelimit";
-import { safeChoiceOrder } from "@/lib/training-tests";
+import { finalizeTrainingTest, safeChoiceOrder } from "@/lib/training-tests";
 
 type IncomingAnswer = {
   req_id?: unknown;
@@ -63,6 +63,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       status: true,
       revealMode: true,
       startedAt: true,
+      expiresAt: true,
       questionCount: true,
       items: {
         where: {
@@ -81,6 +82,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     },
   });
   if (!test) return NextResponse.json({ error: "TEST_NOT_FOUND" }, { status: 404 });
+  if (test.status === "active" && test.expiresAt && test.expiresAt.getTime() <= Date.now()) {
+    await finalizeTrainingTest({ testId: test.id, userId: user.id });
+    const results = incoming.flatMap((item) => {
+      const requestId = cleanRequestId(item.req_id);
+      return requestId ? [{ req_id: requestId, ack: true, ignored: "TEST_COMPLETED" }] : [];
+    });
+    return NextResponse.json({ results }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (test.status !== "active") {
     // A stale queue can survive on another device after a test is completed/abandoned.
     // ACK owned stale requests without applying them so the client can safely clear its durability queue.

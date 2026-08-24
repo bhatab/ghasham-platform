@@ -23,6 +23,8 @@ export type TrainingSessionSnapshot = {
   startedAt: string;
   completedAt: string | null;
   elapsedSeconds: number;
+  durationSeconds: number | null;
+  expiresAt: string | null;
   scorePercent: number | null;
   correctCount: number;
   wrongCount: number;
@@ -140,6 +142,121 @@ export function buildAutomaticTestTitle(subjects: TrainingTestSubject[], locale 
   return `Test in ${subjectText || "selected content"} — ${date}`;
 }
 
+
+export type CompletedTrainingTest = {
+  id: string;
+  title: string;
+  questionCount: number;
+  correctCount: number;
+  wrongCount: number;
+  unansweredCount: number;
+  flaggedCount: number;
+  scorePercent: number | null;
+  elapsedSeconds: number;
+  completedAt: Date | null;
+};
+
+const completedTrainingTestSelect = {
+  id: true,
+  title: true,
+  questionCount: true,
+  correctCount: true,
+  wrongCount: true,
+  unansweredCount: true,
+  flaggedCount: true,
+  scorePercent: true,
+  elapsedSeconds: true,
+  completedAt: true,
+} as const;
+
+export async function finalizeTrainingTest({
+  testId,
+  userId,
+  force = false,
+  now = new Date(),
+}: {
+  testId: string;
+  userId: string;
+  force?: boolean;
+  now?: Date;
+}): Promise<CompletedTrainingTest | null> {
+  const test = await prisma.trainingTest.findFirst({
+    where: { id: testId, userId },
+    select: {
+      id: true,
+      status: true,
+      questionCount: true,
+      startedAt: true,
+      durationSeconds: true,
+      expiresAt: true,
+    },
+  });
+  if (!test) return null;
+  if (test.status === "completed") {
+    return prisma.trainingTest.findUnique({ where: { id: test.id }, select: completedTrainingTestSelect });
+  }
+  if (test.status !== "active") return null;
+  if (!force && (!test.expiresAt || test.expiresAt.getTime() > now.getTime())) return null;
+
+  const completedAt = !force && test.expiresAt && test.expiresAt.getTime() <= now.getTime()
+    ? test.expiresAt
+    : now;
+
+  const completed = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.trainingTest.updateMany({
+      where: { id: test.id, userId, status: "active" },
+      data: { status: "completed", completedAt, lastActivityAt: completedAt },
+    });
+    if (!claimed.count) return null;
+
+    const [correctCount, answeredCount, flaggedCount] = await Promise.all([
+      tx.trainingTestAnswer.count({ where: { testId: test.id, isCorrect: true } }),
+      tx.trainingTestAnswer.count({ where: { testId: test.id } }),
+      tx.trainingTestQuestion.count({ where: { testId: test.id, isFlagged: true } }),
+    ]);
+    const wrongCount = Math.max(0, answeredCount - correctCount);
+    const unansweredCount = Math.max(0, test.questionCount - answeredCount);
+    const scorePercent = test.questionCount ? (correctCount / test.questionCount) * 100 : 0;
+    const rawElapsed = Math.max(0, Math.floor((completedAt.getTime() - test.startedAt.getTime()) / 1000));
+    const elapsedSeconds = test.durationSeconds ? Math.min(test.durationSeconds, rawElapsed) : rawElapsed;
+
+    return tx.trainingTest.update({
+      where: { id: test.id },
+      data: {
+        answeredCount,
+        elapsedSeconds,
+        correctCount,
+        wrongCount,
+        unansweredCount,
+        flaggedCount,
+        scorePercent,
+      },
+      select: completedTrainingTestSelect,
+    });
+  });
+
+  if (completed) return completed;
+  return prisma.trainingTest.findFirst({
+    where: { id: test.id, userId, status: "completed" },
+    select: completedTrainingTestSelect,
+  });
+}
+
+export async function finalizeExpiredTrainingTests(userId: string, courseId?: string | null) {
+  const now = new Date();
+  const expired = await prisma.trainingTest.findMany({
+    where: {
+      userId,
+      status: "active",
+      expiresAt: { lte: now },
+      ...(courseId ? { courseId } : {}),
+    },
+    select: { id: true },
+    take: 50,
+  });
+  await Promise.all(expired.map((test) => finalizeTrainingTest({ testId: test.id, userId, now })));
+}
+
 export async function getOwnedTrainingTest(testId: string, userId: string) {
   return prisma.trainingTest.findFirst({
     where: { id: testId, userId },
@@ -150,6 +267,7 @@ export async function getTrainingSessionSnapshot(
   testId: string,
   user: CurrentUser,
 ): Promise<TrainingSessionSnapshot | null> {
+  await finalizeTrainingTest({ testId, userId: user.id });
   const test = await prisma.trainingTest.findFirst({
     where: { id: testId, userId: user.id },
     select: {
@@ -163,6 +281,8 @@ export async function getTrainingSessionSnapshot(
       startedAt: true,
       completedAt: true,
       elapsedSeconds: true,
+      durationSeconds: true,
+      expiresAt: true,
       scorePercent: true,
       correctCount: true,
       wrongCount: true,
@@ -220,6 +340,8 @@ export async function getTrainingSessionSnapshot(
     startedAt: test.startedAt.toISOString(),
     completedAt: test.completedAt?.toISOString() ?? null,
     elapsedSeconds: test.elapsedSeconds,
+    durationSeconds: test.durationSeconds,
+    expiresAt: test.expiresAt?.toISOString() ?? null,
     scorePercent: test.scorePercent,
     correctCount: test.correctCount,
     wrongCount: test.wrongCount,
@@ -248,6 +370,7 @@ export async function getTrainingQuestionWindow({
       id: true,
       status: true,
       revealMode: true,
+      expiresAt: true,
       items: {
         where: { position: { gte: start, lte: end } },
         orderBy: { position: "asc" },
@@ -283,8 +406,11 @@ export async function getTrainingQuestionWindow({
   });
   if (!test) return null;
 
+  const expired = test.status === "active" && Boolean(test.expiresAt && test.expiresAt.getTime() <= Date.now());
+  if (expired) await finalizeTrainingTest({ testId: test.id, userId });
+
   const answers = new Map(test.answers.map((answer) => [answer.questionId, answer] as const));
-  const revealFeedback = test.status === "completed" || test.revealMode === "immediate";
+  const revealFeedback = test.status === "completed" || expired || test.revealMode === "immediate";
 
   return test.items.map((item) => {
     const canonical = [
