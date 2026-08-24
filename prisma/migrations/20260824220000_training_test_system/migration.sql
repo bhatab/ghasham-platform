@@ -1,0 +1,128 @@
+CREATE TABLE `practice_questions` (
+  `id` VARCHAR(191) NOT NULL,
+  `lessonId` VARCHAR(191) NOT NULL,
+  `authorId` VARCHAR(191) NULL,
+  `versionGroupId` VARCHAR(64) NOT NULL,
+  `versionNumber` INTEGER NOT NULL DEFAULT 1,
+  `prompt` TEXT NOT NULL,
+  `optionA` TEXT NOT NULL,
+  `optionB` TEXT NOT NULL,
+  `optionC` TEXT NOT NULL,
+  `optionD` TEXT NOT NULL,
+  `correctOption` INTEGER NOT NULL,
+  `imageData` LONGBLOB NULL,
+  `imageMimeType` VARCHAR(80) NULL,
+  `imageFileName` VARCHAR(180) NULL,
+  `explanationYoutubeVideoId` VARCHAR(32) NULL,
+  `difficulty` ENUM('easy', 'medium', 'hard') NOT NULL DEFAULT 'medium',
+  `isActive` BOOLEAN NOT NULL DEFAULT true,
+  `sortOrder` INTEGER NOT NULL DEFAULT 0,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+
+  PRIMARY KEY (`id`),
+  UNIQUE INDEX `practice_questions_versionGroupId_versionNumber_key` (`versionGroupId`, `versionNumber`),
+  INDEX `practice_questions_lessonId_isActive_sortOrder_idx` (`lessonId`, `isActive`, `sortOrder`),
+  INDEX `practice_questions_authorId_idx` (`authorId`),
+  CONSTRAINT `practice_questions_lessonId_fkey` FOREIGN KEY (`lessonId`) REFERENCES `lessons`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `practice_questions_authorId_fkey` FOREIGN KEY (`authorId`) REFERENCES `user`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `training_tests` (
+  `id` VARCHAR(191) NOT NULL,
+  `userId` VARCHAR(191) NOT NULL,
+  `courseId` VARCHAR(191) NOT NULL,
+  `title` VARCHAR(180) NOT NULL,
+  `deliveryMode` ENUM('electronic', 'paper') NOT NULL DEFAULT 'electronic',
+  `revealMode` ENUM('immediate', 'after_completion') NOT NULL DEFAULT 'after_completion',
+  `status` ENUM('active', 'completed', 'abandoned') NOT NULL DEFAULT 'active',
+  `contentGroupId` VARCHAR(64) NULL,
+  `generationMode` VARCHAR(32) NOT NULL DEFAULT 'custom',
+  `engineVersion` INTEGER NOT NULL DEFAULT 1,
+  `selectedSubjects` JSON NOT NULL,
+  `selectedLessonIds` JSON NOT NULL,
+  `selectedSubjectCount` INTEGER NOT NULL,
+  `selectedLessonCount` INTEGER NOT NULL,
+  `shuffleQuestions` BOOLEAN NOT NULL DEFAULT true,
+  `shuffleChoices` BOOLEAN NOT NULL DEFAULT true,
+  `questionCount` INTEGER NOT NULL,
+  `currentPosition` INTEGER NOT NULL DEFAULT 0,
+  `answeredCount` INTEGER NOT NULL DEFAULT 0,
+  `correctCount` INTEGER NOT NULL DEFAULT 0,
+  `wrongCount` INTEGER NOT NULL DEFAULT 0,
+  `unansweredCount` INTEGER NOT NULL DEFAULT 0,
+  `flaggedCount` INTEGER NOT NULL DEFAULT 0,
+  `scorePercent` DOUBLE NULL,
+  `elapsedSeconds` INTEGER NOT NULL DEFAULT 0,
+  `startedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `lastActivityAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `completedAt` DATETIME(3) NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+
+  PRIMARY KEY (`id`),
+  INDEX `training_tests_userId_status_updatedAt_idx` (`userId`, `status`, `updatedAt`),
+  INDEX `training_tests_courseId_createdAt_idx` (`courseId`, `createdAt`),
+  CONSTRAINT `training_tests_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `training_tests_courseId_fkey` FOREIGN KEY (`courseId`) REFERENCES `available_courses`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `training_test_questions` (
+  `id` VARCHAR(191) NOT NULL,
+  `testId` VARCHAR(191) NOT NULL,
+  `questionId` VARCHAR(191) NOT NULL,
+  `position` INTEGER NOT NULL,
+  `choiceOrder` JSON NOT NULL,
+  `isFlagged` BOOLEAN NOT NULL DEFAULT false,
+  `visitedAt` DATETIME(3) NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+
+  PRIMARY KEY (`id`),
+  UNIQUE INDEX `training_test_questions_testId_position_key` (`testId`, `position`),
+  UNIQUE INDEX `training_test_questions_testId_questionId_key` (`testId`, `questionId`),
+  INDEX `training_test_questions_questionId_idx` (`questionId`),
+  CONSTRAINT `training_test_questions_testId_fkey` FOREIGN KEY (`testId`) REFERENCES `training_tests`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `training_test_questions_questionId_fkey` FOREIGN KEY (`questionId`) REFERENCES `practice_questions`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `training_test_answers` (
+  `id` VARCHAR(191) NOT NULL,
+  `testId` VARCHAR(191) NOT NULL,
+  `userId` VARCHAR(191) NOT NULL,
+  `questionId` VARCHAR(191) NOT NULL,
+  `selectedOption` INTEGER NOT NULL,
+  `isCorrect` BOOLEAN NOT NULL,
+  `clientAnsweredAt` DATETIME(3) NOT NULL,
+  `responseTimeMs` INTEGER NULL,
+  `answeredAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+
+  PRIMARY KEY (`id`),
+  UNIQUE INDEX `training_test_answers_testId_questionId_key` (`testId`, `questionId`),
+  INDEX `training_test_answers_userId_updatedAt_idx` (`userId`, `updatedAt`),
+  INDEX `training_test_answers_questionId_isCorrect_idx` (`questionId`, `isCorrect`),
+  CONSTRAINT `training_test_answers_testId_fkey` FOREIGN KEY (`testId`) REFERENCES `training_tests`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `training_test_answers_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `training_test_answers_questionId_fkey` FOREIGN KEY (`questionId`) REFERENCES `practice_questions`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `training_test_answer_mutations` (
+  `requestId` VARCHAR(80) NOT NULL,
+  `testId` VARCHAR(191) NOT NULL,
+  `userId` VARCHAR(191) NOT NULL,
+  `questionId` VARCHAR(191) NOT NULL,
+  `selectedOption` INTEGER NOT NULL,
+  `isCorrect` BOOLEAN NOT NULL,
+  `clientAnsweredAt` DATETIME(3) NOT NULL,
+  `responseTimeMs` INTEGER NULL,
+  `receivedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+  PRIMARY KEY (`requestId`),
+  INDEX `ttam_test_question_client_idx` (`testId`, `questionId`, `clientAnsweredAt`),
+  INDEX `training_test_answer_mutations_userId_receivedAt_idx` (`userId`, `receivedAt`),
+  CONSTRAINT `training_test_answer_mutations_testId_fkey` FOREIGN KEY (`testId`) REFERENCES `training_tests`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `training_test_answer_mutations_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `training_test_answer_mutations_questionId_fkey` FOREIGN KEY (`questionId`) REFERENCES `practice_questions`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

@@ -95,6 +95,20 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={theme === "dark" ? "dark" : undefined}
     >
+      <head>
+        <link
+          rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/katex@0.18.4/dist/katex.min.css"
+          integrity="sha384-u1zONI5gPXUx0UKI62c75/zww972y0v2rSK5ZYlVdS6xEuWDeZWUI66v6t1gvlXJ"
+          crossOrigin="anonymous"
+        />
+        <script
+          defer
+          src="https://cdn.jsdelivr.net/npm/katex@0.18.4/dist/katex.min.js"
+          integrity="sha384-ykMNcWQhhTUb0YV9SPpPUFURHZ+tWmubkakGBP+OgNK/UXdO2gtzglWx0Rj9hnO3"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className={tajawal.className}>
         <NextIntlClientProvider messages={messages} locale={locale}>
           <ThemeProvider

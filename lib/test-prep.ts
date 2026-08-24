@@ -8,6 +8,7 @@ export interface TestPrepLessonItem {
   id: string;
   title: string;
   sectionTitle: string;
+  questionCount: number;
 }
 
 export interface TestPrepContentSubject {
@@ -59,6 +60,11 @@ export const getTestPrepContentGroups = cache(
               select: {
                 id: true,
                 title: true,
+                _count: {
+                  select: {
+                    practiceQuestions: { where: { isActive: true } },
+                  },
+                },
               },
             },
           },
@@ -75,6 +81,7 @@ export const getTestPrepContentGroups = cache(
           id: lesson.id,
           title: lesson.title,
           sectionTitle: section.title,
+          questionCount: lesson._count.practiceQuestions,
         })),
       );
 

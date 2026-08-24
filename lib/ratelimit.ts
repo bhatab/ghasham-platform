@@ -97,3 +97,17 @@ export const sallaRateLimit = resilientLimiter({
   window: "24 h",
   windowMs: 24 * 60 * 60 * 1_000,
 });
+
+export const testCreateRateLimit = resilientLimiter({
+  prefix: "ratelimit:test-create",
+  limit: 30,
+  window: "5 m",
+  windowMs: 5 * 60 * 1_000,
+});
+
+export const testAnswerRateLimit = resilientLimiter({
+  prefix: "ratelimit:test-answer",
+  limit: 120,
+  window: "1 m",
+  windowMs: 60 * 1_000,
+});

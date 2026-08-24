@@ -83,6 +83,7 @@ type AdminTitleKey =
   | "curriculumLessonsTitle"
   | "instructorsTitle"
   | "studentQuestionsTitle"
+  | "testQuestionBank"
   | "lessonMediaTitle"
   | "errorsTitle";
 

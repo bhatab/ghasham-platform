@@ -31,6 +31,19 @@ type SubjectKey = "math" | "physics" | "chemistry" | "biology";
 type DashboardEntry = {
   title: string;
   meta: string;
+  href?: string;
+};
+
+type TrainingDashboardTest = {
+  id: string;
+  title: string;
+  status: "active" | "completed";
+  questionCount: number;
+  currentPosition: number;
+  correctCount: number;
+  scorePercent: number | null;
+  lastActivityAt: string;
+  completedAt: string | null;
 };
 
 type DashboardCard = {
@@ -50,23 +63,31 @@ const SUBJECTS: Array<{
   { key: "biology", icon: FlaskConical, soft: "bg-biology/10 text-biology" },
 ];
 
-export default function TrainingTestsDashboard() {
+export default function TrainingTestsDashboard({ initialTests }: { initialTests: TrainingDashboardTest[] }) {
   const t = useTranslations("TestPrep");
   const router = useRouter();
   const toast = useToast();
   const [quickMode, setQuickMode] = useState<QuickMode>("root");
   const [quickSelection, setQuickSelection] = useState<string | null>(null);
-  const [showIncompleteDemo, setShowIncompleteDemo] = useState(true);
+  const [tests, setTests] = useState(initialTests);
+  const activeTest = tests.find((test) => test.status === "active");
+  const completedTests = tests.filter((test) => test.status === "completed");
 
   const dashboardCards: DashboardCard[] = [
     {
       key: "history",
       icon: History,
-      entries: [
-        { title: t("demo.history1Title"), meta: t("demo.history1Meta") },
-        { title: t("demo.history2Title"), meta: t("demo.history2Meta") },
-        { title: t("demo.history3Title"), meta: t("demo.history3Meta") },
-      ],
+      entries: completedTests.length
+        ? completedTests.slice(0, 3).map((test) => ({
+            title: test.title,
+            meta: t("dashboard.completedTestMeta", {
+              correct: test.correctCount,
+              count: test.questionCount,
+              score: Math.round(test.scorePercent ?? 0),
+            }),
+            href: `/tests/run/${test.id}`,
+          }))
+        : [{ title: t("dashboard.noHistory"), meta: t("dashboard.noHistoryMeta") }],
     },
     {
       key: "reviewBoxes",
@@ -92,6 +113,18 @@ export default function TrainingTestsDashboard() {
     toast.info(t("dashboard.demoOnly"));
   };
 
+  const abandonActiveTest = async () => {
+    if (!activeTest) return;
+    try {
+      const response = await fetch(`/api/tests/training/${activeTest.id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("ABANDON_FAILED");
+      setTests((current) => current.filter((test) => test.id !== activeTest.id));
+      toast.success(t("dashboard.testAbandoned"));
+    } catch {
+      toast.error(t("dashboard.testAbandonError"));
+    }
+  };
+
   const chooseQuick = (value: string) => {
     setQuickSelection(value);
     toast.info(t("dashboard.quickDemo"));
@@ -105,7 +138,7 @@ export default function TrainingTestsDashboard() {
         </h1>
 
         <div className="grid gap-5">
-          {showIncompleteDemo && (
+          {activeTest && (
             <section className="rounded-2xl border border-amber-500/25 bg-card p-5 shadow-sm">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
@@ -117,7 +150,7 @@ export default function TrainingTestsDashboard() {
                       {t("dashboard.continueTitle")}
                     </h2>
                     <p className="mt-1 text-xs font-semibold text-muted-foreground">
-                      {t("dashboard.continueDemoMeta")}
+                      {t("dashboard.continueRealMeta", { current: Math.min(activeTest.currentPosition + 1, activeTest.questionCount), count: activeTest.questionCount })}
                     </p>
                   </div>
                 </div>
@@ -125,7 +158,7 @@ export default function TrainingTestsDashboard() {
                 <div className="flex items-center gap-2 sm:shrink-0">
                   <button
                     type="button"
-                    onClick={showDemoToast}
+                    onClick={() => router.push(`/tests/run/${activeTest.id}`)}
                     className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-black text-white transition hover:bg-brand-hover"
                   >
                     <RotateCcw className="size-4" />
@@ -133,7 +166,7 @@ export default function TrainingTestsDashboard() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowIncompleteDemo(false)}
+                    onClick={abandonActiveTest}
                     className="grid size-9 place-items-center rounded-xl border border-destructive/25 text-destructive transition hover:bg-destructive/10"
                     aria-label={t("dashboard.deleteButton")}
                     title={t("dashboard.deleteButton")}
@@ -144,7 +177,7 @@ export default function TrainingTestsDashboard() {
               </div>
 
               <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted">
-                <div className="h-full w-[60%] rounded-full bg-amber-500" />
+                <div className="h-full rounded-full bg-amber-500" style={{ width: `${Math.max(2, Math.min(100, ((activeTest.currentPosition + 1) / Math.max(activeTest.questionCount, 1)) * 100))}%` }} />
               </div>
             </section>
           )}
@@ -291,7 +324,7 @@ export default function TrainingTestsDashboard() {
                     <button
                       key={`${key}-${index}`}
                       type="button"
-                      onClick={showDemoToast}
+                      onClick={() => entry.href ? router.push(entry.href) : showDemoToast()}
                       className="flex w-full items-center justify-between gap-3 p-4 text-start transition hover:bg-muted/30"
                     >
                       <div className="min-w-0">

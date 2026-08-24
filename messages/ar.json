@@ -845,7 +845,33 @@
     "examWindowFrom": "من",
     "examWindowTo": "إلى",
     "approximateDateLabel": "الموعد التقريبي",
-    "examWindowMaxRange": "حد أقصى 10 أيام للاختيار."
+    "examWindowMaxRange": "حد أقصى 10 أيام للاختيار.",
+    "testQuestionBank": "بنك أسئلة الاختبارات",
+    "testQuestionBankHint": "إدارة أسئلة الاختبارات التدريبية وربطها بالدروس. إجمالي الأسئلة حاليًا: {count}.",
+    "practiceQuestionsCount": "{count} سؤال اختباري",
+    "addPracticeQuestion": "إضافة سؤال",
+    "editPracticeQuestion": "تعديل السؤال",
+    "deletePracticeQuestion": "حذف السؤال",
+    "noPracticeQuestions": "لا توجد أسئلة اختبارية في هذا الدرس حتى الآن.",
+    "questionPrompt": "نص السؤال",
+    "latexQuestionHint": "يدعم النص العادي وLaTeX مثل $x^2$ أو $$\\frac{a}{b}$$",
+    "questionOption": "الخيار {letter}",
+    "correctOption": "الإجابة الصحيحة",
+    "questionDifficultyLabel": "مستوى الصعوبة",
+    "questionDifficulty": {
+      "easy": "سهل",
+      "medium": "متوسط",
+      "hard": "صعب"
+    },
+    "questionImage": "صورة السؤال",
+    "questionImageHint": "اختياري · JPG / PNG / WebP / GIF · حتى 8MB",
+    "removeCurrentImage": "إزالة الصورة الحالية",
+    "youtubeExplanation": "رابط شرح السؤال على يوتيوب",
+    "questionHasImage": "صورة مرفقة",
+    "questionHasExplanation": "شرح متوفر",
+    "usedInTests": "استُخدم في {count} اختبار",
+    "retireQuestionWarning": "هذا السؤال مستخدم في اختبارات سابقة؛ لن يُحذف من السجل حفاظًا على سلامة الاختبارات، وسيتم تعطيله فقط للاختبارات الجديدة.",
+    "deletePracticeQuestionWarning": "سيتم حذف السؤال نهائيًا لأنه لم يُستخدم في أي اختبار بعد."
   },
   "AdminHeader": {
     "brandName": "منصة أ. غشام التعليمية",
@@ -1343,7 +1369,13 @@
       "errorsSevenDays": "أخطاء آخر 7 أيام",
       "viewMore": "عرض المزيد",
       "demoOnly": "هذا القسم استعراضي حاليًا",
-      "quickDemo": "تم اختيار الخيار استعراضيًا فقط"
+      "quickDemo": "تم اختيار الخيار استعراضيًا فقط",
+      "continueRealMeta": "السؤال {current} من {count}",
+      "completedTestMeta": "{correct} من {count} صحيح · {score}٪",
+      "noHistory": "لا توجد اختبارات مكتملة بعد",
+      "noHistoryMeta": "سيظهر سجل اختباراتك هنا بعد إنهاء أول اختبار",
+      "testAbandoned": "تم إغلاق الاختبار غير المكتمل",
+      "testAbandonError": "تعذر إغلاق الاختبار الآن"
     },
     "summary": {
       "delivery": "نوع الاختبار",
@@ -1381,6 +1413,22 @@
       "analytics2Meta": "82%",
       "analytics3Title": "متوسط زمن الإجابة",
       "analytics3Meta": "47 ثانية"
+    },
+    "questionsCount": "{count} سؤال",
+    "noQuestionsAvailable": "لا توجد أسئلة مفعّلة في الدروس المحددة حتى الآن.",
+    "createError": "تعذر إنشاء الاختبار. تحقق من الاختيارات وحاول مرة أخرى.",
+    "startTestButton": "ابدأ الاختبار",
+    "settings": {
+      "testName": "اسم الاختبار",
+      "testNamePlaceholder": "اتركه فارغًا ليُنشأ الاسم تلقائيًا",
+      "testNameHint": "مثال تلقائي: اختبار في الرياضيات والفيزياء بتاريخ اليوم.",
+      "questionCount": "عدد الأسئلة",
+      "availableQuestions": "{count} سؤال متاح في الدروس المحددة",
+      "revealTitle": "إظهار التصحيح",
+      "revealEnd": "في نهاية الاختبار",
+      "revealImmediate": "مباشرة بعد الإجابة",
+      "shuffleQuestions": "خلط ترتيب الأسئلة",
+      "shuffleChoices": "خلط ترتيب الخيارات"
     }
   }
 }

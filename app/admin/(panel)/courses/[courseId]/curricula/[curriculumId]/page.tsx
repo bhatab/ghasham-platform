@@ -52,7 +52,7 @@ type LessonItem = {
     isDefault: boolean;
     instructor: { name: string };
   }>;
-  _count: { questions: number };
+  _count: { questions: number; practiceQuestions: number };
 };
 
 export default async function CurriculumLessonsPage({
@@ -111,7 +111,7 @@ export default async function CurriculumLessonsPage({
                 instructor: { select: { name: true } },
               },
             },
-            _count: { select: { questions: true } },
+            _count: { select: { questions: true, practiceQuestions: true } },
           },
         },
       },
@@ -264,6 +264,7 @@ export default async function CurriculumLessonsPage({
                               {lesson.videos.length ? t("videoCount", { count: lesson.videos.length }) : t("noLessonVideos")}
                             </span>
                             {lesson._count.questions > 0 && <span>· {t("studentQuestions")}: {lesson._count.questions}</span>}
+                            {lesson._count.practiceQuestions > 0 && <span>· {t("practiceQuestionsCount", { count: lesson._count.practiceQuestions })}</span>}
                           </div>
                         </div>
                       </div>

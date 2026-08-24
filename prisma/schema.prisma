@@ -33,6 +33,10 @@ model User {
   lessonProgress   LessonProgress[]
   lessonQuestions  LessonQuestion[]       @relation("LessonQuestionAuthor")
   lessonAnswers    LessonQuestionAnswer[] @relation("LessonAnswerAuthor")
+  authoredPracticeQuestions PracticeQuestion[] @relation("PracticeQuestionAuthor")
+  trainingTests     TrainingTest[]
+  trainingAnswers   TrainingTestAnswer[]
+  trainingMutations TrainingTestAnswerMutation[]
 
   @@index([deletionScheduledFor])
   @@map("user")
@@ -88,6 +92,7 @@ model AvailableCourses {
   books                      Books[]
   curricula                  Curriculum[]
   instructors                Instructor[]
+  trainingTests              TrainingTest[]
 
   @@index([isActive])
   @@map("available_courses")
@@ -209,9 +214,151 @@ model Lesson {
   videos    LessonVideo[]
   progress  LessonProgress[]
   questions LessonQuestion[]
+  practiceQuestions PracticeQuestion[]
 
   @@index([sectionId, sortOrder])
   @@map("lessons")
+}
+
+
+model PracticeQuestion {
+  id                        String                     @id @default(cuid())
+  lessonId                  String
+  authorId                  String?
+  versionGroupId            String                     @default(cuid()) @db.VarChar(64)
+  versionNumber             Int                        @default(1)
+  prompt                    String                     @db.Text
+  optionA                   String                     @db.Text
+  optionB                   String                     @db.Text
+  optionC                   String                     @db.Text
+  optionD                   String                     @db.Text
+  correctOption             Int
+  imageData                 Bytes?                     @db.LongBlob
+  imageMimeType             String?                    @db.VarChar(80)
+  imageFileName             String?                    @db.VarChar(180)
+  explanationYoutubeVideoId String?                    @db.VarChar(32)
+  difficulty                PracticeQuestionDifficulty @default(medium)
+  isActive                  Boolean                    @default(true)
+  sortOrder                 Int                        @default(0)
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+
+  lesson    Lesson                       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  author    User?                        @relation("PracticeQuestionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  testItems TrainingTestQuestion[]
+  answers   TrainingTestAnswer[]
+  mutations TrainingTestAnswerMutation[]
+
+  @@unique([versionGroupId, versionNumber])
+  @@index([lessonId, isActive, sortOrder])
+  @@index([authorId])
+  @@map("practice_questions")
+}
+
+model TrainingTest {
+  id                 String                   @id @default(cuid())
+  userId             String
+  courseId           String
+  title              String                   @db.VarChar(180)
+  deliveryMode       TrainingTestDeliveryMode @default(electronic)
+  revealMode         TrainingTestRevealMode   @default(after_completion)
+  status             TrainingTestStatus       @default(active)
+  contentGroupId     String?                  @db.VarChar(64)
+  generationMode    String                   @default("custom") @db.VarChar(32)
+  engineVersion     Int                      @default(1)
+  selectedSubjects   Json
+  selectedLessonIds  Json
+  selectedSubjectCount Int
+  selectedLessonCount  Int
+  shuffleQuestions   Boolean                  @default(true)
+  shuffleChoices     Boolean                  @default(true)
+  questionCount      Int
+  currentPosition    Int                      @default(0)
+  answeredCount      Int                      @default(0)
+  correctCount       Int                      @default(0)
+  wrongCount         Int                      @default(0)
+  unansweredCount    Int                      @default(0)
+  flaggedCount       Int                      @default(0)
+  scorePercent       Float?
+  elapsedSeconds     Int                      @default(0)
+  startedAt          DateTime                 @default(now())
+  lastActivityAt     DateTime                 @default(now())
+  completedAt        DateTime?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  user      User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    AvailableCourses             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  items     TrainingTestQuestion[]
+  answers   TrainingTestAnswer[]
+  mutations TrainingTestAnswerMutation[]
+
+  @@index([userId, status, updatedAt])
+  @@index([courseId, createdAt])
+  @@map("training_tests")
+}
+
+model TrainingTestQuestion {
+  id          String   @id @default(cuid())
+  testId      String
+  questionId  String
+  position    Int
+  choiceOrder Json
+  isFlagged   Boolean  @default(false)
+  visitedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  test     TrainingTest    @relation(fields: [testId], references: [id], onDelete: Cascade)
+  question PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([testId, position])
+  @@unique([testId, questionId])
+  @@index([questionId])
+  @@map("training_test_questions")
+}
+
+model TrainingTestAnswer {
+  id               String   @id @default(cuid())
+  testId           String
+  userId           String
+  questionId       String
+  selectedOption   Int
+  isCorrect        Boolean
+  clientAnsweredAt DateTime
+  responseTimeMs   Int?
+  answeredAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  test     TrainingTest     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([testId, questionId])
+  @@index([userId, updatedAt])
+  @@index([questionId, isCorrect])
+  @@map("training_test_answers")
+}
+
+model TrainingTestAnswerMutation {
+  requestId        String   @id @db.VarChar(80)
+  testId           String
+  userId           String
+  questionId       String
+  selectedOption   Int
+  isCorrect        Boolean
+  clientAnsweredAt DateTime
+  responseTimeMs   Int?
+  receivedAt       DateTime @default(now())
+
+  test     TrainingTest     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@index([testId, questionId, clientAnsweredAt], map: "ttam_test_question_client_idx")
+  @@index([userId, receivedAt])
+  @@map("training_test_answer_mutations")
 }
 
 model Instructor {
@@ -374,4 +521,27 @@ enum BookSubject {
   physics
   chemistry
   biology
+}
+
+
+enum PracticeQuestionDifficulty {
+  easy
+  medium
+  hard
+}
+
+enum TrainingTestDeliveryMode {
+  electronic
+  paper
+}
+
+enum TrainingTestRevealMode {
+  immediate
+  after_completion
+}
+
+enum TrainingTestStatus {
+  active
+  completed
+  abandoned
 }

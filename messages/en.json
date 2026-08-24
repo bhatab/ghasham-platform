@@ -845,7 +845,33 @@
     "examWindowFrom": "From",
     "examWindowTo": "To",
     "approximateDateLabel": "Approximate date",
-    "examWindowMaxRange": "Maximum selectable window: 10 days."
+    "examWindowMaxRange": "Maximum selectable window: 10 days.",
+    "testQuestionBank": "Test question bank",
+    "testQuestionBankHint": "Manage training-test questions and attach them to lessons. Current total: {count}.",
+    "practiceQuestionsCount": "{count} test questions",
+    "addPracticeQuestion": "Add question",
+    "editPracticeQuestion": "Edit question",
+    "deletePracticeQuestion": "Delete question",
+    "noPracticeQuestions": "There are no test questions in this lesson yet.",
+    "questionPrompt": "Question prompt",
+    "latexQuestionHint": "Supports plain text and LaTeX such as $x^2$ or $$\\frac{a}{b}$$",
+    "questionOption": "Option {letter}",
+    "correctOption": "Correct answer",
+    "questionDifficultyLabel": "Difficulty",
+    "questionDifficulty": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard"
+    },
+    "questionImage": "Question image",
+    "questionImageHint": "Optional · JPG / PNG / WebP / GIF · up to 8MB",
+    "removeCurrentImage": "Remove current image",
+    "youtubeExplanation": "YouTube explanation link",
+    "questionHasImage": "Image attached",
+    "questionHasExplanation": "Explanation available",
+    "usedInTests": "Used in {count} tests",
+    "retireQuestionWarning": "This question is already used in previous tests. To preserve test history it will be retired instead of hard-deleted.",
+    "deletePracticeQuestionWarning": "This question has never been used and will be permanently deleted."
   },
   "AdminHeader": {
     "brandName": "Ghasham Educational Platform",
@@ -1343,7 +1369,13 @@
       "errorsSevenDays": "Last 7 days",
       "viewMore": "View more",
       "demoOnly": "This section is currently a visual demo",
-      "quickDemo": "This option is selected for demo purposes only"
+      "quickDemo": "This option is selected for demo purposes only",
+      "continueRealMeta": "Question {current} of {count}",
+      "completedTestMeta": "{correct} of {count} correct · {score}%",
+      "noHistory": "No completed tests yet",
+      "noHistoryMeta": "Your test history will appear here after you finish your first test",
+      "testAbandoned": "The unfinished test was closed",
+      "testAbandonError": "Could not close the test right now"
     },
     "summary": {
       "delivery": "Test type",
@@ -1381,6 +1413,22 @@
       "analytics2Meta": "82%",
       "analytics3Title": "Average answer time",
       "analytics3Meta": "47 seconds"
+    },
+    "questionsCount": "{count} questions",
+    "noQuestionsAvailable": "There are no active questions in the selected lessons yet.",
+    "createError": "The test could not be created. Check your selections and try again.",
+    "startTestButton": "Start test",
+    "settings": {
+      "testName": "Test name",
+      "testNamePlaceholder": "Leave blank to generate a name automatically",
+      "testNameHint": "Example: Test in Math and Physics — today.",
+      "questionCount": "Question count",
+      "availableQuestions": "{count} questions available in the selected lessons",
+      "revealTitle": "Show correction",
+      "revealEnd": "At the end of the test",
+      "revealImmediate": "Immediately after answering",
+      "shuffleQuestions": "Shuffle question order",
+      "shuffleChoices": "Shuffle answer choices"
     }
   }
 }

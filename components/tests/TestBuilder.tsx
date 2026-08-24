@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { LucideIcon } from "lucide-react";
@@ -13,6 +14,10 @@ import {
   FileText,
   FlaskConical,
   Laptop,
+  Shuffle,
+  Eye,
+  Hash,
+  PencilLine,
 } from "lucide-react";
 
 import type {
@@ -21,6 +26,8 @@ import type {
   TestPrepSubjectKey,
 } from "@/lib/test-prep";
 import { cn } from "@/lib/utils";
+import StableButtonContent from "@/components/ui/StableButtonContent";
+import { useToast } from "@/components/ui/Toast";
 
 export type TestBuilderMode = "training" | "mock" | "external";
 type DeliveryMode = "electronic" | "paper";
@@ -157,7 +164,10 @@ function LessonPicker({
                       )}
                       title={lesson.sectionTitle}
                     >
-                      {lesson.title}
+                      <span className="block">{lesson.title}</span>
+                      <span className="mt-1 block text-[10px] font-black opacity-65">
+                        {t("questionsCount", { count: lesson.questionCount })}
+                      </span>
                     </button>
                   );
                 })}
@@ -204,10 +214,18 @@ function BuilderShell({
 
 function CourseTestBuilder({ mode, contents }: { mode: "training" | "mock"; contents: TestPrepContentGroup[] }) {
   const t = useTranslations("TestPrep");
+  const router = useRouter();
+  const toast = useToast();
   const [delivery, setDelivery] = useState<DeliveryMode>("electronic");
   const [selectedContentId, setSelectedContentId] = useState<string | null>(null);
   const [selectedSubjects, setSelectedSubjects] = useState<TestPrepSubjectKey[]>([]);
   const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
+  const [testTitle, setTestTitle] = useState("");
+  const [questionCount, setQuestionCount] = useState(20);
+  const [shuffleQuestions, setShuffleQuestions] = useState(true);
+  const [shuffleChoices, setShuffleChoices] = useState(true);
+  const [revealMode, setRevealMode] = useState<"immediate" | "after_completion">("after_completion");
+  const [creating, setCreating] = useState(false);
 
   const selectedContent = useMemo(
     () => contents.find((content) => content.id === selectedContentId) ?? null,
@@ -225,6 +243,24 @@ function CourseTestBuilder({ mode, contents }: { mode: "training" | "mock"; cont
       .filter((value): value is TestPrepContentSubject => Boolean(value)),
     [selectedSubjects, contentSubjectsByKey],
   );
+
+  const availableQuestionCount = useMemo(() => {
+    const selected = new Set(selectedLessonIds);
+    return selectedSubjectData.reduce(
+      (total, subject) => total + subject.lessons.reduce(
+        (subjectTotal, lesson) => subjectTotal + (selected.has(lesson.id) ? lesson.questionCount : 0),
+        0,
+      ),
+      0,
+    );
+  }, [selectedLessonIds, selectedSubjectData]);
+
+  const canCreate = mode === "training"
+    && delivery === "electronic"
+    && Boolean(selectedContent)
+    && selectedSubjects.length > 0
+    && selectedLessonIds.length > 0
+    && availableQuestionCount > 0;
 
   const selectContent = (contentId: string) => {
     setSelectedContentId(contentId);
@@ -253,6 +289,39 @@ function CourseTestBuilder({ mode, contents }: { mode: "training" | "mock"; cont
     );
   };
 
+  const createTest = async () => {
+    if (!canCreate || !selectedContent || creating) return;
+    setCreating(true);
+    try {
+      const response = await fetch("/api/tests/training", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          deliveryMode: delivery,
+          contentGroupId: selectedContent.id,
+          subjectKeys: selectedSubjects,
+          lessonIds: selectedLessonIds,
+          title: testTitle,
+          questionCount: Math.max(1, Math.min(questionCount || availableQuestionCount, availableQuestionCount)),
+          shuffleQuestions,
+          shuffleChoices,
+          revealMode,
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { href?: string; error?: string };
+      if (!response.ok || !payload.href) {
+        if (payload.error === "NO_QUESTIONS_AVAILABLE") toast.warning(t("noQuestionsAvailable"));
+        else toast.error(t("createError"));
+        return;
+      }
+      router.push(payload.href);
+    } catch {
+      toast.error(t("createError"));
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <BuilderShell
       title={mode === "mock" ? t("builder.mockTitle") : t("builder.title")}
@@ -273,12 +342,15 @@ function CourseTestBuilder({ mode, contents }: { mode: "training" | "mock"; cont
                   <button
                     key={value}
                     type="button"
-                    onClick={() => setDelivery(value)}
+                    disabled={value === "paper"}
+                    onClick={() => value === "electronic" && setDelivery(value)}
                     className={cn(
                       "flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-start text-sm font-black transition",
-                      active
-                        ? "border-brand bg-brand/5 text-brand ring-1 ring-brand/15"
-                        : "border-border bg-background text-foreground hover:border-brand/25 hover:bg-muted/30",
+                      value === "paper"
+                        ? "cursor-not-allowed border-border bg-muted/25 text-muted-foreground opacity-55"
+                        : active
+                          ? "border-brand bg-brand/5 text-brand ring-1 ring-brand/15"
+                          : "border-border bg-background text-foreground hover:border-brand/25 hover:bg-muted/30",
                     )}
                   >
                     <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", active ? "bg-brand text-white" : "bg-muted text-muted-foreground")}>
@@ -371,9 +443,57 @@ function CourseTestBuilder({ mode, contents }: { mode: "training" | "mock"; cont
 
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <StepHeader number={5} title={t("steps.settings")} />
-            <div className="rounded-xl border border-dashed border-border p-5 text-center">
-              <p className="text-base font-black text-foreground">{t("comingSoon")}</p>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{t("settingsDescription")}</p>
+            <div className="grid gap-5">
+              <label className="grid gap-2 text-sm font-black text-foreground">
+                <span className="flex items-center gap-2"><PencilLine className="size-4 text-brand" />{t("settings.testName")}</span>
+                <input
+                  value={testTitle}
+                  onChange={(event) => setTestTitle(event.target.value)}
+                  maxLength={180}
+                  placeholder={t("settings.testNamePlaceholder")}
+                  className="h-11 rounded-xl border border-border bg-background px-3 text-sm font-bold outline-none transition focus:border-brand"
+                />
+                <span className="text-xs font-semibold text-muted-foreground">{t("settings.testNameHint")}</span>
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-2 text-sm font-black text-foreground">
+                  <span className="flex items-center gap-2"><Hash className="size-4 text-brand" />{t("settings.questionCount")}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={Math.max(availableQuestionCount, 1)}
+                    value={Math.min(questionCount, Math.max(availableQuestionCount, 1))}
+                    onChange={(event) => setQuestionCount(Math.max(1, Number(event.target.value) || 1))}
+                    disabled={!availableQuestionCount}
+                    className="h-11 rounded-xl border border-border bg-background px-3 text-sm font-bold outline-none transition focus:border-brand disabled:opacity-50"
+                  />
+                  <span className="text-xs font-semibold text-muted-foreground">{t("settings.availableQuestions", { count: availableQuestionCount })}</span>
+                </label>
+
+                <div className="grid gap-2">
+                  <span className="flex items-center gap-2 text-sm font-black text-foreground"><Eye className="size-4 text-brand" />{t("settings.revealTitle")}</span>
+                  <div className="grid gap-2">
+                    <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-background px-3 py-2.5 text-xs font-bold"><input type="radio" name="revealMode" checked={revealMode === "after_completion"} onChange={() => setRevealMode("after_completion")} className="accent-brand" />{t("settings.revealEnd")}</label>
+                    <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-background px-3 py-2.5 text-xs font-bold"><input type="radio" name="revealMode" checked={revealMode === "immediate"} onChange={() => setRevealMode("immediate")} className="accent-brand" />{t("settings.revealImmediate")}</label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-background p-3 text-sm font-bold">
+                  <span className="flex items-center gap-2"><Shuffle className="size-4 text-brand" />{t("settings.shuffleQuestions")}</span>
+                  <input type="checkbox" checked={shuffleQuestions} onChange={(event) => setShuffleQuestions(event.target.checked)} className="size-4 accent-brand" />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-background p-3 text-sm font-bold">
+                  <span className="flex items-center gap-2"><Shuffle className="size-4 text-brand" />{t("settings.shuffleChoices")}</span>
+                  <input type="checkbox" checked={shuffleChoices} onChange={(event) => setShuffleChoices(event.target.checked)} className="size-4 accent-brand" />
+                </label>
+              </div>
+
+              {selectedLessonIds.length > 0 && availableQuestionCount === 0 && (
+                <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm font-bold text-amber-700 dark:text-amber-300">{t("noQuestionsAvailable")}</p>
+              )}
             </div>
           </section>
         </div>
@@ -409,8 +529,13 @@ function CourseTestBuilder({ mode, contents }: { mode: "training" | "mock"; cont
             </div>
           </div>
 
-          <button type="button" className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-black text-white transition-colors hover:bg-brand-hover">
-            {t("continueButton")}
+          <button
+            type="button"
+            disabled={!canCreate || creating}
+            onClick={() => void createTest()}
+            className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-black text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <StableButtonContent loading={creating}>{t("startTestButton")}</StableButtonContent>
           </button>
         </aside>
       </div>
