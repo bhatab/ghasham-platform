@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Download, Loader2 } from "lucide-react";
+
+import { OMR_COLUMN_CENTERS, OMR_MARKER_CENTERS, OMR_OPTION_OFFSETS, OMR_QUESTIONS_PER_SHEET, OMR_ROW_GAP, OMR_ROW_START_Y } from "@/components/tests/paper/omr-client";
 import { PDFDocument } from "pdf-lib";
 
 import LatexText from "@/components/math/LatexText";
@@ -84,9 +86,8 @@ export default function PaperTestPrint({
     multiple: "مواد متعددة",
     created: "تاريخ الإنشاء",
     createdFor: "أُنشئ لـ",
-    sheet: "صفحة التظليل",
-    soon: "قريبًا",
-    sheetDesc: "سيتم تجهيز نموذج تظليل موحّد يدعم التصحيح الآلي وربط الإجابات بهذا الاختبار.",
+    sheet: "ورقة التظليل",
+    sheetDesc: "ظلّل دائرة واحدة فقط لكل سؤال بقلم واضح. كل صفحة تستوعب ١٠٠ سؤال.",
     image: "صورة السؤال",
     logo: "غشام",
     failed: "تعذر تنزيل الملف تلقائيًا. سيتم فتح PDF في تبويب جديد.",
@@ -102,8 +103,7 @@ export default function PaperTestPrint({
     created: "Created",
     createdFor: "Created for",
     sheet: "Answer sheet",
-    soon: "Coming soon",
-    sheetDesc: "A standardized answer sheet with automatic grading will be added later and linked to this test.",
+    sheetDesc: "Fill exactly one bubble per question with a clear mark. Each sheet holds 100 questions.",
     image: "Question image",
     logo: "Ghasham",
     failed: "Automatic download was blocked. The PDF will open in a new tab.",
@@ -245,16 +245,19 @@ export default function PaperTestPrint({
           );
         })}
 
-        <section data-paper-sheet className="paper-sheet mx-auto mt-5 flex flex-col bg-white px-[18mm] py-[12mm] shadow-xl">
-          <PaperHeader title={test.title} isArabic={isArabic} logoLabel={copy.logo} />
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <div className="grid size-20 place-items-center rounded-3xl bg-slate-100 text-slate-500"><Download className="size-9" /></div>
-            <h2 className="mt-6 text-2xl font-black">{copy.sheet}</h2>
-            <p className="mt-3 text-base font-black text-brand">{copy.soon}</p>
-            <p className="mt-3 max-w-md text-sm font-bold leading-7 text-slate-500">{copy.sheetDesc}</p>
-          </div>
-          <PaperFooter page={pages.length + 1} />
-        </section>
+        {Array.from({ length: Math.max(1, Math.ceil(test.questionCount / OMR_QUESTIONS_PER_SHEET)) }).map((_, sheetIndex) => (
+          <BubbleAnswerSheet
+            key={`answer-sheet-${sheetIndex}`}
+            testTitle={test.title}
+            sheetIndex={sheetIndex}
+            questionCount={test.questionCount}
+            isArabic={isArabic}
+            labels={answerLabels}
+            title={copy.sheet}
+            description={copy.sheetDesc}
+            pageNumber={pages.length + sheetIndex + 1}
+          />
+        ))}
       </div>
     </main>
   );
@@ -294,5 +297,47 @@ function PrintedQuestion({ question, answerLabels, imageLabel }: { question: Pap
         ))}
       </div>
     </article>
+  );
+}
+
+function BubbleAnswerSheet({
+  testTitle, sheetIndex, questionCount, isArabic, labels, title, description, pageNumber,
+}: {
+  testTitle: string; sheetIndex: number; questionCount: number; isArabic: boolean; labels: string[]; title: string; description: string; pageNumber: number;
+}) {
+  const start = sheetIndex * OMR_QUESTIONS_PER_SHEET;
+  const localCount = Math.max(0, Math.min(OMR_QUESTIONS_PER_SHEET, questionCount - start));
+  const pctX = (value: number) => `${(value / 1000) * 100}%`;
+  const pctY = (value: number) => `${(value / 1414) * 100}%`;
+  return (
+    <section data-paper-sheet className="paper-sheet relative mx-auto mt-5 overflow-hidden bg-white shadow-xl" dir="ltr">
+      {OMR_MARKER_CENTERS.map(([x, y], index) => (
+        <span key={index} aria-hidden className="absolute z-10 block bg-black" style={{ left: pctX(x), top: pctY(y), width: "7.4mm", height: "7.4mm", transform: "translate(-50%, -50%)" }} />
+      ))}
+      <div className="absolute left-1/2 top-[5.2%] w-[70%] -translate-x-1/2 text-center" dir={isArabic ? "rtl" : "ltr"}>
+        <p className="text-[15px] font-black text-slate-950">{title} {sheetIndex + 1}</p>
+        <p className="mt-1 truncate text-[9px] font-bold text-slate-600">{testTitle}</p>
+        <p className="mt-1 text-[8px] font-bold text-slate-500">{description}</p>
+      </div>
+      {Array.from({ length: localCount }).map((_, local) => {
+        const column = Math.floor(local / 25);
+        const row = local % 25;
+        const cy = OMR_ROW_START_Y + row * OMR_ROW_GAP;
+        const globalPosition = start + local;
+        const center = OMR_COLUMN_CENTERS[column]!;
+        return (
+          <div key={globalPosition}>
+            <span className="absolute w-[8mm] -translate-x-full -translate-y-1/2 pe-1 text-end text-[8px] font-black tabular-nums text-slate-950" style={{ left: pctX(center - 72), top: pctY(cy) }}>{globalPosition + 1}</span>
+            {OMR_OPTION_OFFSETS.map((offset, optionIndex) => (
+              <span key={optionIndex}>
+                <span aria-hidden className="absolute size-[4.8mm] -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.2px] border-black bg-white" style={{ left: pctX(center + offset), top: pctY(cy) }} />
+                <span className="absolute -translate-x-1/2 text-[5.5px] font-black text-black" style={{ left: pctX(center + offset), top: pctY(cy + 15) }}>{labels[optionIndex]}</span>
+              </span>
+            ))}
+          </div>
+        );
+      })}
+      <div className="absolute bottom-[3.2%] left-1/2 -translate-x-1/2 text-[7px] font-bold text-slate-400">{pageNumber}</div>
+    </section>
   );
 }

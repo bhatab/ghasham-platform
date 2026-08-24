@@ -303,7 +303,7 @@ export default function TrainingTestsHistory() {
                       ) : test.deliveryMode === "electronic" ? (
                         <button type="button" onClick={() => router.push(`/tests/run/${test.id}`)} className="h-9 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copy.continue}</button>
                       ) : (
-                        <button type="button" disabled className="h-9 cursor-not-allowed rounded-xl border border-brand/30 bg-brand/5 px-4 text-xs font-black text-brand opacity-70">{copy.correction}</button>
+                        <button type="button" onClick={() => router.push(`/tests/paper/${test.id}/grade`)} className="h-9 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copy.correction}</button>
                       )}
 
                       {test.deliveryMode === "electronic" && test.status === "completed" && (

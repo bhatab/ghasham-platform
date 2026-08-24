@@ -289,6 +289,9 @@ model TrainingTest {
   startedAt          DateTime                 @default(now())
   lastActivityAt     DateTime                 @default(now())
   completedAt        DateTime?
+  paperGradingMethod String?                  @db.VarChar(32)
+  paperGradedAt      DateTime?
+  paperReviewCount   Int                      @default(0)
   retryRootTestId    String?
   retrySourceTestId  String?
   retryAttemptNumber Int?
@@ -339,6 +342,7 @@ model TrainingTestAnswer {
   userId           String
   questionId       String
   selectedOption   Int
+  selectedOptionExact Boolean @default(true)
   isCorrect        Boolean
   clientAnsweredAt DateTime
   responseTimeMs   Int?
