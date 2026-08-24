@@ -25,6 +25,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dotenv": "^17.4.2",
+    "html2canvas-pro": "2.3.9",
     "ioredis": "^5.11.1",
     "jose": "^6.2.3",
     "libphonenumber-js": "^1.13.9",

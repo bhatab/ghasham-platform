@@ -95,7 +95,9 @@ export default function LatexText({ text, className }: { text: string; className
         return (
           <span
             key={index}
-            className={segment.display ? "my-3 block overflow-x-auto py-1" : "inline-block align-middle"}
+            dir="ltr"
+            style={{ unicodeBidi: "isolate" }}
+            className={segment.display ? "my-3 block overflow-x-auto py-1 text-left" : "inline-block align-middle"}
             dangerouslySetInnerHTML={{ __html: html }}
           />
         );

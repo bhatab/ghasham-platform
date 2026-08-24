@@ -461,7 +461,9 @@ function CourseTestBuilder({
         : isArabic
           ? `${boxNames.slice(0, 2).join("، ")}${boxNames.length > 2 ? ` و${boxNames.length - 2} أخرى` : ""}`
           : `${boxNames.slice(0, 2).join(", ")}${boxNames.length > 2 ? ` +${boxNames.length - 2}` : ""}`;
-      return isArabic ? `اختبار صناديق المراجعة: ${boxText}` : `Review boxes test: ${boxText}`;
+      return isArabic
+        ? `اختبار صناديق المراجعة: ${boxText} بتاريخ ${date}`
+        : `Review boxes test: ${boxText} — ${date}`;
     }
     const names = selectedSubjects.map((subject) => t(`subjects.${subject}`));
     const subjectText = names.length <= 1
@@ -581,7 +583,7 @@ function CourseTestBuilder({
           shuffleChoices,
           revealMode,
           excludeTestIds: excludedTestIds,
-          durationMinutes: resolvedDurationMinutes,
+          durationMinutes: delivery === "paper" ? null : resolvedDurationMinutes,
         }),
       });
       const payload = (await response.json().catch(() => ({}))) as { href?: string; error?: string };
@@ -810,30 +812,32 @@ function CourseTestBuilder({
                 </div>
               </div>
 
-              <div className="grid content-start gap-2">
-                <span className="flex items-center gap-2 text-sm font-black text-foreground"><Clock3 className="size-4 text-brand" />{copy.duration}</span>
-                {durationChoice === "custom" ? (
-                  <div className="relative">
-                    <input
-                      autoFocus
-                      type="number"
-                      min={1}
-                      max={600}
-                      value={customDurationMinutes}
-                      onChange={(event) => setCustomDurationMinutes(Math.max(1, Math.min(600, Number(event.target.value) || 1)))}
-                      className="h-10 w-full rounded-xl border border-brand bg-background pe-28 ps-3 text-sm font-black outline-none [appearance:textfield] focus:ring-2 focus:ring-brand/10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                    />
-                    <span className="absolute end-14 top-1/2 -translate-y-1/2 text-[11px] font-bold text-muted-foreground">{copy.minute}</span>
-                    <button type="button" onClick={() => setDurationChoice("none")} className="absolute end-1.5 top-1/2 h-7 -translate-y-1/2 rounded-lg px-2 text-[11px] font-black text-muted-foreground transition hover:bg-muted">{copy.back}</button>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2">
-                    {(["none", "per_question", "custom"] as const).map((value) => (
-                      <button key={String(value)} type="button" onClick={() => setDurationChoice(value)} className={cn("h-9 min-w-0 w-full whitespace-nowrap rounded-xl border px-1.5 text-[10px] font-black leading-none transition sm:px-2 sm:text-[11px]", durationChoice === value ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:bg-muted")}>{value === "none" ? copy.noTime : value === "per_question" ? copy.perQuestion : copy.custom}</button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {delivery !== "paper" && (
+                <div className="grid content-start gap-2">
+                  <span className="flex items-center gap-2 text-sm font-black text-foreground"><Clock3 className="size-4 text-brand" />{copy.duration}</span>
+                  {durationChoice === "custom" ? (
+                    <div className="relative">
+                      <input
+                        autoFocus
+                        type="number"
+                        min={1}
+                        max={600}
+                        value={customDurationMinutes}
+                        onChange={(event) => setCustomDurationMinutes(Math.max(1, Math.min(600, Number(event.target.value) || 1)))}
+                        className="h-10 w-full rounded-xl border border-brand bg-background pe-28 ps-3 text-sm font-black outline-none [appearance:textfield] focus:ring-2 focus:ring-brand/10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      />
+                      <span className="absolute end-14 top-1/2 -translate-y-1/2 text-[11px] font-bold text-muted-foreground">{copy.minute}</span>
+                      <button type="button" onClick={() => setDurationChoice("none")} className="absolute end-1.5 top-1/2 h-7 -translate-y-1/2 rounded-lg px-2 text-[11px] font-black text-muted-foreground transition hover:bg-muted">{copy.back}</button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2">
+                      {(["none", "per_question", "custom"] as const).map((value) => (
+                        <button key={String(value)} type="button" onClick={() => setDurationChoice(value)} className={cn("h-9 min-w-0 w-full whitespace-nowrap rounded-xl border px-1.5 text-[10px] font-black leading-none transition sm:px-2 sm:text-[11px]", durationChoice === value ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:bg-muted")}>{value === "none" ? copy.noTime : value === "per_question" ? copy.perQuestion : copy.custom}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="grid content-start gap-2">
                 <span className="flex items-center gap-2 text-sm font-black text-foreground"><Shuffle className="size-4 text-brand" />{copy.shuffle}</span>

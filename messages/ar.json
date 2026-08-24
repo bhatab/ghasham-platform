@@ -871,7 +871,10 @@
     "questionHasExplanation": "شرح متوفر",
     "usedInTests": "استُخدم في {count} اختبار",
     "retireQuestionWarning": "هذا السؤال مستخدم في اختبارات سابقة؛ لن يُحذف من السجل حفاظًا على سلامة الاختبارات، وسيتم تعطيله فقط للاختبارات الجديدة.",
-    "deletePracticeQuestionWarning": "سيتم حذف السؤال نهائيًا لأنه لم يُستخدم في أي اختبار بعد."
+    "deletePracticeQuestionWarning": "سيتم حذف السؤال نهائيًا لأنه لم يُستخدم في أي اختبار بعد.",
+    "curriculumQuickTestSource": "استخدام هذا المنهج للاختبارات السريعة",
+    "curriculumQuickTestSourceHint": "يمكن تحديد منهج واحد فقط لكل دورة. عند تفعيل هذا الخيار تنتقل كل الاختبارات السريعة إلى أسئلة هذا المنهج فقط.",
+    "curriculumQuickTestSourceBadge": "مصدر الاختبارات السريعة"
   },
   "AdminHeader": {
     "brandName": "منصة أ. غشام التعليمية",
@@ -1362,7 +1365,7 @@
       "trainSubject": "تدرب على مادة",
       "reviewErrors": "راجع أخطاءك",
       "back": "رجوع",
-      "questionCount": "{count} أسئلة",
+      "questionCount": "{count} سؤالًا",
       "errorsToday": "أخطاء اليوم",
       "errorsYesterday": "أخطاء أمس",
       "errorsThreeDays": "أخطاء آخر 3 أيام",

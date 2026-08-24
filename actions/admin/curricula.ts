@@ -67,37 +67,46 @@ export async function createCurriculum(formData: FormData): Promise<void> {
   const groupId = randomUUID();
   const hasLessons = formData.get("hasLessons") === "on";
   const hasOnlineTests = formData.get("hasOnlineTests") === "on";
+  const useForQuickTests = formData.get("useForQuickTests") === "on" && hasOnlineTests;
   const isVisible = formData.get("isVisible") === "on";
   const bookOrders = await Promise.all(subjects.map(async (subject) => [subject, await nextBookOrder(courseId, subject)] as const));
   const orderBySubject = new Map(bookOrders);
 
-  await prisma.$transaction(
-    subjects.map((subject) => prisma.curriculum.create({
-      data: {
-        courseId,
-        groupId,
-        name,
-        subject,
-        isUnified: subjects.length > 1,
-        hasLessons,
-        hasOnlineTests,
-        isVisible,
-        bookVisible: true,
-        sortOrder,
-        bookSortOrder: orderBySubject.get(subject) ?? sortOrder,
-        book: {
-          create: {
-            courseId,
-            title: name,
-            subject,
-            filePath: null,
-            isVisible: true,
-            sortOrder: orderBySubject.get(subject) ?? sortOrder,
+  await prisma.$transaction(async (tx) => {
+    if (useForQuickTests) {
+      await tx.availableCourses.update({
+        where: { id: courseId },
+        data: { quickTestCurriculumGroupId: groupId },
+      });
+    }
+    for (const subject of subjects) {
+      await tx.curriculum.create({
+        data: {
+          courseId,
+          groupId,
+          name,
+          subject,
+          isUnified: subjects.length > 1,
+          hasLessons,
+          hasOnlineTests,
+          isVisible,
+          bookVisible: true,
+          sortOrder,
+          bookSortOrder: orderBySubject.get(subject) ?? sortOrder,
+          book: {
+            create: {
+              courseId,
+              title: name,
+              subject,
+              filePath: null,
+              isVisible: true,
+              sortOrder: orderBySubject.get(subject) ?? sortOrder,
+            },
           },
         },
-      },
-    })),
-  );
+      });
+    }
+  });
 
   await logEvent("ADMIN_CREATE_CURRICULUM", {
     actorId: guard.user.id,
@@ -118,7 +127,14 @@ export async function updateCurriculum(formData: FormData): Promise<void> {
 
   const current = await prisma.curriculum.findUnique({
     where: { id: curriculumId },
-    select: { id: true, courseId: true, groupId: true, isUnified: true, sortOrder: true },
+    select: {
+      id: true,
+      courseId: true,
+      groupId: true,
+      isUnified: true,
+      sortOrder: true,
+      course: { select: { quickTestCurriculumGroupId: true } },
+    },
   });
   if (!current) return;
   const guard = await getAdminCourseActor(current.courseId, { permission: "COURSES_EDIT" });
@@ -135,6 +151,7 @@ export async function updateCurriculum(formData: FormData): Promise<void> {
   const addedSubjects = desiredSubjects.filter((subject) => !existingSubjects.includes(subject));
   const hasLessons = formData.get("hasLessons") === "on";
   const hasOnlineTests = formData.get("hasOnlineTests") === "on";
+  const useForQuickTests = formData.get("useForQuickTests") === "on" && hasOnlineTests;
   const isVisible = formData.get("isVisible") === "on";
 
   if (addedSubjects.length) {
@@ -154,7 +171,17 @@ export async function updateCurriculum(formData: FormData): Promise<void> {
   const orderBySubject = new Map(bookOrders);
 
   try {
+    const nextQuickTestGroupId = useForQuickTests
+      ? current.groupId
+      : current.course.quickTestCurriculumGroupId === current.groupId
+        ? null
+        : current.course.quickTestCurriculumGroupId;
+
     await prisma.$transaction([
+      prisma.availableCourses.update({
+        where: { id: current.courseId },
+        data: { quickTestCurriculumGroupId: nextQuickTestGroupId },
+      }),
       prisma.curriculum.updateMany({
         where: { id: { in: memberIds } },
         data: { name, hasLessons, hasOnlineTests, isVisible, isUnified: desiredSubjects.length > 1 },
@@ -301,7 +328,13 @@ export async function deleteCurriculum(formData: FormData): Promise<void> {
   if (!curriculumId) return;
   const current = await prisma.curriculum.findUnique({
     where: { id: curriculumId },
-    select: { id: true, courseId: true, groupId: true, isUnified: true },
+    select: {
+      id: true,
+      courseId: true,
+      groupId: true,
+      isUnified: true,
+      course: { select: { quickTestCurriculumGroupId: true } },
+    },
   });
   if (!current) return;
   const guard = await getAdminCourseActor(current.courseId, { permission: "COURSES_EDIT" });
@@ -315,6 +348,12 @@ export async function deleteCurriculum(formData: FormData): Promise<void> {
   const files = members.flatMap((item) => item.book ? [item.book] : []);
 
   await prisma.$transaction([
+    ...(current.course.quickTestCurriculumGroupId === current.groupId
+      ? [prisma.availableCourses.update({
+          where: { id: current.courseId },
+          data: { quickTestCurriculumGroupId: null },
+        })]
+      : []),
     prisma.books.deleteMany({ where: { curriculumId: { in: memberIds } } }),
     prisma.curriculum.deleteMany({ where: { id: { in: memberIds } } }),
   ]);

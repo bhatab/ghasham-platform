@@ -44,8 +44,8 @@ function automaticTitle(mode: string, subject: TestPrepSubjectKey | null, count:
     biology: ar ? "الأحياء" : "Biology",
   };
   if (mode === "subject" && subject) return ar ? `تدريب ${subjectNames[subject]} - ${count} سؤال` : `${subjectNames[subject]} practice - ${count} questions`;
-  if (mode === "errors") return ar ? `مراجعة الأخطاء - ${count} سؤال` : `Mistake review - ${count} questions`;
-  return ar ? `اختبار سريع - ${count} سؤال` : `Quick test - ${count} questions`;
+  if (mode === "errors") return ar ? `مراجعة الأخطاء - ${count} سؤالًا` : `Mistake review - ${count} questions`;
+  return ar ? `اختبار سريع - ${count} سؤالًا` : `Quick test - ${count} questions`;
 }
 
 export async function POST(request: NextRequest) {
@@ -73,8 +73,16 @@ export async function POST(request: NextRequest) {
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) return jsonError("NO_ACTIVE_COURSE", 403);
 
+  const quickSource = await prisma.availableCourses.findUnique({
+    where: { id: selectedCourse.id },
+    select: { quickTestCurriculumGroupId: true },
+  });
+  const quickTestCurriculumGroupId = quickSource?.quickTestCurriculumGroupId ?? null;
+  if (!quickTestCurriculumGroupId) return jsonError("QUICK_TEST_SOURCE_NOT_CONFIGURED", 422);
+
   const curriculumWhere = {
     courseId: selectedCourse.id,
+    groupId: quickTestCurriculumGroupId,
     isVisible: true,
     hasLessons: true,
     hasOnlineTests: true,
@@ -92,7 +100,7 @@ export async function POST(request: NextRequest) {
         question: {
           lesson: {
             section: {
-              curriculum: { courseId: selectedCourse.id },
+              curriculum: curriculumWhere,
             },
           },
         },
@@ -107,9 +115,10 @@ export async function POST(request: NextRequest) {
     const questions = await prisma.practiceQuestion.findMany({
       where: {
         id: { in: questionIds },
+        isActive: true,
         lesson: {
           section: {
-            curriculum: { courseId: selectedCourse.id },
+            curriculum: curriculumWhere,
           },
         },
       },

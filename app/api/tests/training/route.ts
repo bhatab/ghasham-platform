@@ -182,9 +182,11 @@ export async function POST(request: NextRequest) {
   const revealMode = body.revealMode === "immediate" ? "immediate" : "after_completion";
 
   const durationRaw = Number(body.durationMinutes);
-  const durationSeconds = Number.isFinite(durationRaw) && durationRaw > 0
-    ? Math.min(36_000, Math.max(60, Math.round(durationRaw * 60)))
-    : null;
+  const durationSeconds = deliveryMode === "paper"
+    ? null
+    : Number.isFinite(durationRaw) && durationRaw > 0
+      ? Math.min(36_000, Math.max(60, Math.round(durationRaw * 60)))
+      : null;
   const startedAt = new Date();
   const expiresAt = deliveryMode === "electronic" && durationSeconds ? new Date(startedAt.getTime() + durationSeconds * 1000) : null;
 
@@ -240,7 +242,7 @@ export async function POST(request: NextRequest) {
   });
 
   return NextResponse.json(
-    { id: test.id, title: test.title, href: deliveryMode === "paper" ? `/tests/print/${test.id}` : `/tests/run/${test.id}` },
+    { id: test.id, title: test.title, href: deliveryMode === "paper" ? `/tests/print/${test.id}?download=1` : `/tests/run/${test.id}` },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
 }

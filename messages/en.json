@@ -871,7 +871,10 @@
     "questionHasExplanation": "Explanation available",
     "usedInTests": "Used in {count} tests",
     "retireQuestionWarning": "This question is already used in previous tests. To preserve test history it will be retired instead of hard-deleted.",
-    "deletePracticeQuestionWarning": "This question has never been used and will be permanently deleted."
+    "deletePracticeQuestionWarning": "This question has never been used and will be permanently deleted.",
+    "curriculumQuickTestSource": "Use this curriculum for quick tests",
+    "curriculumQuickTestSourceHint": "Only one curriculum can be selected per course. Quick tests will draw questions only from this curriculum.",
+    "curriculumQuickTestSourceBadge": "Quick-test source"
   },
   "AdminHeader": {
     "brandName": "Ghasham Educational Platform",

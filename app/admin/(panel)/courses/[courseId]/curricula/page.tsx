@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Atom, Beaker, Calculator, ChevronLeft, FileQuestion, FlaskConical, Layers3, ListTree, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Atom, Beaker, Calculator, ChevronLeft, FileQuestion, FlaskConical, Layers3, ListTree, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
@@ -30,7 +30,10 @@ export default async function CourseCurriculaPage({ params }: { params: Promise<
   await requireAdminCourseAccess(courseId, { permission: "COURSES_VIEW" });
   const [t, course, curricula] = await Promise.all([
     getTranslations("Admin"),
-    prisma.availableCourses.findUnique({ where: { id: courseId }, select: { id: true, shortCode: true } }),
+    prisma.availableCourses.findUnique({
+      where: { id: courseId },
+      select: { id: true, shortCode: true, quickTestCurriculumGroupId: true },
+    }),
     prisma.curriculum.findMany({
       where: { courseId },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { subject: "asc" }],
@@ -107,6 +110,7 @@ export default async function CourseCurriculaPage({ params }: { params: Promise<
                     <div className="mt-3 flex flex-wrap gap-2">
                       {curriculum.hasLessons && <Feature icon={<ListTree className="size-3.5" />} label={t("lessons")} />}
                       {curriculum.hasOnlineTests && <Feature icon={<FileQuestion className="size-3.5" />} label={t("onlineTests")} />}
+                      {course.quickTestCurriculumGroupId === curriculum.groupId && <Feature icon={<Sparkles className="size-3.5" />} label={t("curriculumQuickTestSourceBadge")} />}
                     </div>
                   )}
                 </div>
@@ -121,7 +125,11 @@ export default async function CourseCurriculaPage({ params }: { params: Promise<
                       action={updateCurriculum}
                       courseId={course.id}
                       t={t}
-                      curriculum={{ ...curriculum, subjects: group.members.map((member) => member.subject) }}
+                      curriculum={{
+                        ...curriculum,
+                        subjects: group.members.map((member) => member.subject),
+                        isQuickTestSource: course.quickTestCurriculumGroupId === curriculum.groupId,
+                      }}
                     />
                     <AdminModal title={t("deleteCurriculum")} size="md" trigger={<Button size="icon" variant="ghost" color="destructive" title={t("delete")}><Trash2 className="size-4" /></Button>}>
                       <form action={deleteCurriculum} className="grid gap-4">
@@ -180,6 +188,7 @@ type CurriculumData = {
   isUnified: boolean;
   hasLessons: boolean;
   hasOnlineTests: boolean;
+  isQuickTestSource: boolean;
   isVisible: boolean;
   subjects?: BookSubject[];
 };
@@ -223,7 +232,9 @@ function CurriculumModal({
           <div className="grid gap-2 sm:grid-cols-2">
             <Check name="hasLessons" label={t("curriculumHasLessons")} defaultChecked={curriculum?.hasLessons ?? true} />
             <Check name="hasOnlineTests" label={t("curriculumHasOnlineTests")} defaultChecked={curriculum?.hasOnlineTests ?? false} />
+            <Check name="useForQuickTests" label={t("curriculumQuickTestSource")} defaultChecked={curriculum?.isQuickTestSource ?? false} />
           </div>
+          <p className="text-xs font-bold leading-5 text-muted-foreground sm:col-span-2">{t("curriculumQuickTestSourceHint")}</p>
         </fieldset>
 
         <div className="sm:col-span-2">

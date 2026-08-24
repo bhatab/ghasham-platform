@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
   const rows = await prisma.trainingTest.findMany({
     where: {
       userId: user.id,
+      retryRootTestId: null,
       ...(selectedCourse ? { courseId: selectedCourse.id } : {}),
       ...(status === "active" || status === "completed" ? { status } : { status: { in: ["active", "completed"] } }),
       ...(delivery === "electronic" || delivery === "paper" ? { deliveryMode: delivery } : {}),
@@ -59,6 +60,9 @@ export async function GET(request: NextRequest) {
       answeredCount: true,
       correctCount: true,
       scorePercent: true,
+      retryRootTestId: true,
+      retrySourceTestId: true,
+      retryAttemptNumber: true,
       lastActivityAt: true,
       createdAt: true,
     },
@@ -82,6 +86,9 @@ export async function GET(request: NextRequest) {
       answeredCount: test.answeredCount,
       correctCount: test.correctCount,
       scorePercent: test.scorePercent,
+      retryRootTestId: test.retryRootTestId,
+      retrySourceTestId: test.retrySourceTestId,
+      retryAttemptNumber: test.retryAttemptNumber,
       lastActivityAt: test.lastActivityAt.toISOString(),
       createdAt: test.createdAt.toISOString(),
     }];

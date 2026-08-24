@@ -88,6 +88,7 @@ model AvailableCourses {
   periodTwoApproxExamDate    DateTime?
   periodTwoDateSelectionOpen Boolean            @default(false)
   isActive                   Boolean            @default(true)
+  quickTestCurriculumGroupId String?             @db.VarChar(64)
   activatedCourses           ActivatedCourses[]
   knownAlloweds              KnownAllowed[]
   books                      Books[]
@@ -288,6 +289,9 @@ model TrainingTest {
   startedAt          DateTime                 @default(now())
   lastActivityAt     DateTime                 @default(now())
   completedAt        DateTime?
+  retryRootTestId    String?
+  retrySourceTestId  String?
+  retryAttemptNumber Int?
   createdAt          DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
 
@@ -296,7 +300,13 @@ model TrainingTest {
   items     TrainingTestQuestion[]
   answers   TrainingTestAnswer[]
   mutations TrainingTestAnswerMutation[]
+  retryRoot TrainingTest?                 @relation("TrainingTestRetryRoot", fields: [retryRootTestId], references: [id], onDelete: SetNull)
+  retrySource TrainingTest?               @relation("TrainingTestRetrySource", fields: [retrySourceTestId], references: [id], onDelete: SetNull)
+  retryAttempts TrainingTest[]            @relation("TrainingTestRetryRoot")
+  retryChildren TrainingTest[]            @relation("TrainingTestRetrySource")
 
+  @@unique([retryRootTestId, retryAttemptNumber])
+  @@index([retrySourceTestId])
   @@index([userId, status, updatedAt])
   @@index([userId, status, expiresAt])
   @@index([courseId, createdAt])

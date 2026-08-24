@@ -17,6 +17,7 @@ export default async function TrainingTestsPage() {
     prisma.trainingTest.findMany({
       where: {
         userId: user.id,
+        retryRootTestId: null,
         ...(selectedCourse ? { courseId: selectedCourse.id } : {}),
         status: { in: ["active", "completed"] },
       },

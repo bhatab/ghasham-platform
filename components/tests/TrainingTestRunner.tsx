@@ -140,11 +140,11 @@ export default function TrainingTestRunner({
   const copy = isArabic ? {
     fullscreenError: "تعذر تفعيل ملء الشاشة", fullscreenErrorBody: "قد يمنع المتصفح هذا الخيار في بعض الحالات.", localBackupError: "تعذر إنشاء نسخة أمان محلية للإجابة", localBackupBody: "سيتم إرسال الإجابة مباشرة، لكن لا تغلق الصفحة إذا كان الاتصال غير مستقر.",
     boxesLoadError: "تعذر تحميل صناديق المراجعة", boxUpdateError: "تعذر تحديث صندوق المراجعة", titleSaveError: "تعذر حفظ اسم الاختبار", pendingTitle: "توجد إجابات لم تتم مزامنتها بعد", pendingBody: "تأكد من الاتصال بالإنترنت ثم حاول إنهاء الاختبار مرة أخرى.", finishError: "تعذر إنهاء الاختبار", finishErrorBody: "حاول مرة أخرى بعد التحقق من الاتصال.", savedLocal: "تم حفظ التقدم على هذا الجهاز", savedLocalBody: "بعض الإجابات ما زالت بانتظار المزامنة وستُرسل عند عودة الاتصال.",
-    finalScore: "الدرجة النهائية", finished: "تم إنهاء الاختبار", questions: "سؤال", time: "الوقت", review: "للمراجعة", correct: "صحيح", wrong: "خطأ", unanswered: "بدون إجابة", answerRate: "نسبة الإجابة", back: "العودة للاختبارات التدريبية", backAria: "العودة للاختبارات", logoAlt: "غشام", remaining: "الوقت المتبقي", elapsed: "الوقت المنقضي", exitFullscreen: "الخروج من ملء الشاشة", fullscreen: "ملء الشاشة", flag: "تحديد للمراجعة", reviewBox: "صندوق المراجعة", reviewBoxes: "صناديق المراجعة", loading: "جاري التحميل...", noBoxes: "لا توجد صناديق مراجعة بعد.", createBox: "إنشاء صندوق جديد", explanation: "شرح السؤال", explanationSoon: "سيتم تفعيل شرح السؤال لاحقًا", imageAlt: "صورة السؤال", preparing: "جاري تجهيز السؤال...", previous: "السابق", finish: "إنهاء الاختبار", next: "التالي", panel: "لوحة الاختبار", total: "عدد الأسئلة", answered: "الأسئلة المجابة", left: "الأسئلة المتبقية", flagged: "المحددة للمراجعة", questionList: "الأسئلة", moreAbove: "المزيد في الأعلى", moreBelow: "المزيد بالأسفل", yourAnswer: "إجابتك", noAnswer: "بدون إجابة", answeredLegend: "تمت الإجابة", unansweredLegend: "لم تتم الإجابة", flaggedLegend: "محدد للمراجعة", saveExit: "الحفظ والإكمال لاحقًا",
+    finalScore: "الدرجة النهائية", finished: "تم إنهاء الاختبار", questions: "سؤال", time: "الوقت", review: "للمراجعة", correct: "صحيح", wrong: "خطأ", unanswered: "بدون إجابة", answerRate: "نسبة الإجابة", back: "العودة للاختبارات التدريبية", backAria: "العودة للاختبارات", logoAlt: "غشام", remaining: "الوقت المتبقي", elapsed: "الوقت المنقضي", exitFullscreen: "الخروج من ملء الشاشة", fullscreen: "ملء الشاشة", flag: "تحديد للمراجعة", reviewBox: "صندوق المراجعة", reviewBoxes: "صناديق المراجعة", loading: "جاري التحميل...", noBoxes: "لا توجد صناديق مراجعة بعد.", createBox: "إنشاء صندوق جديد", explanation: "شرح السؤال", explanationSoon: "سيتم تفعيل شرح السؤال لاحقًا", imageAlt: "صورة السؤال", preparing: "جاري تجهيز السؤال...", previous: "السابق", finish: "إنهاء الاختبار", next: "التالي", panel: "لوحة الاختبار", total: "عدد الأسئلة", answered: "الأسئلة المجابة", left: "الأسئلة المتبقية", flagged: "المحددة للمراجعة", questionList: "الأسئلة", moreAbove: "المزيد في الأعلى", moreBelow: "المزيد بالأسفل", yourAnswer: "إجابتك", noAnswer: "بدون إجابة", answeredLegend: "تمت الإجابة", unansweredLegend: "لم تتم الإجابة", flaggedLegend: "محدد للمراجعة", saveExit: "الحفظ والإكمال لاحقًا", questionNumber: "سؤال", of: "من", reviewBeforeSubmit: "مراجعة الاختبار", reviewBeforeSubmitBody: "راجع الأسئلة غير المجابة والمحددة للمراجعة قبل التسليم.", backToTest: "العودة للاختبار", submitTest: "تسليم الاختبار", unansweredQuestions: "الأسئلة غير المجابة", flaggedQuestions: "الأسئلة المحددة للمراجعة", noUnanswered: "أجبت عن جميع الأسئلة.", noFlagged: "لا توجد أسئلة محددة للمراجعة.", goToQuestion: "الانتقال للسؤال",
   } : {
     fullscreenError: "Could not enter fullscreen", fullscreenErrorBody: "Your browser may block fullscreen in some cases.", localBackupError: "Could not create a local safety copy of this answer", localBackupBody: "The answer will still be sent, but avoid closing the page if your connection is unstable.",
     boxesLoadError: "Could not load review boxes", boxUpdateError: "Could not update the review box", titleSaveError: "Could not save the test title", pendingTitle: "Some answers have not synced yet", pendingBody: "Check your internet connection and try finishing the test again.", finishError: "Could not finish the test", finishErrorBody: "Try again after checking your connection.", savedLocal: "Progress saved on this device", savedLocalBody: "Some answers are still waiting to sync and will be sent when the connection returns.",
-    finalScore: "Final score", finished: "Test completed", questions: "questions", time: "Time", review: "for review", correct: "Correct", wrong: "Wrong", unanswered: "Unanswered", answerRate: "Answer rate", back: "Back to training tests", backAria: "Back to tests", logoAlt: "Ghasham", remaining: "Time remaining", elapsed: "Elapsed time", exitFullscreen: "Exit fullscreen", fullscreen: "Fullscreen", flag: "Mark for review", reviewBox: "Review box", reviewBoxes: "Review boxes", loading: "Loading...", noBoxes: "No review boxes yet.", createBox: "Create new box", explanation: "Explanation", explanationSoon: "Question explanations will be available later", imageAlt: "Question image", preparing: "Preparing question...", previous: "Previous", finish: "Finish test", next: "Next", panel: "Test panel", total: "Total questions", answered: "Answered", left: "Remaining", flagged: "Marked for review", questionList: "Questions", moreAbove: "More above", moreBelow: "More below", yourAnswer: "Your answer", noAnswer: "No answer", answeredLegend: "Answered", unansweredLegend: "Not answered", flaggedLegend: "Marked for review", saveExit: "Save and continue later",
+    finalScore: "Final score", finished: "Test completed", questions: "questions", time: "Time", review: "for review", correct: "Correct", wrong: "Wrong", unanswered: "Unanswered", answerRate: "Answer rate", back: "Back to training tests", backAria: "Back to tests", logoAlt: "Ghasham", remaining: "Time remaining", elapsed: "Elapsed time", exitFullscreen: "Exit fullscreen", fullscreen: "Fullscreen", flag: "Mark for review", reviewBox: "Review box", reviewBoxes: "Review boxes", loading: "Loading...", noBoxes: "No review boxes yet.", createBox: "Create new box", explanation: "Explanation", explanationSoon: "Question explanations will be available later", imageAlt: "Question image", preparing: "Preparing question...", previous: "Previous", finish: "Finish test", next: "Next", panel: "Test panel", total: "Total questions", answered: "Answered", left: "Remaining", flagged: "Marked for review", questionList: "Questions", moreAbove: "More above", moreBelow: "More below", yourAnswer: "Your answer", noAnswer: "No answer", answeredLegend: "Answered", unansweredLegend: "Not answered", flaggedLegend: "Marked for review", saveExit: "Save and continue later", questionNumber: "Question", of: "of", reviewBeforeSubmit: "Review test", reviewBeforeSubmitBody: "Review unanswered and marked questions before submitting.", backToTest: "Back to test", submitTest: "Submit test", unansweredQuestions: "Unanswered questions", flaggedQuestions: "Marked for review", noUnanswered: "You answered every question.", noFlagged: "No questions are marked for review.", goToQuestion: "Go to question",
   };
   const [title, setTitle] = useState(initialSession.title);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -178,6 +178,7 @@ export default function TrainingTestRunner({
   const [pendingCount, setPendingCount] = useState(0);
   const [imageOpen, setImageOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [reviewingBeforeFinish, setReviewingBeforeFinish] = useState(false);
   const [savingExit, setSavingExit] = useState(false);
   const autoFinishTriggered = useRef(false);
   const [finishResult, setFinishResult] = useState<FinishResult | null>(
@@ -542,6 +543,7 @@ export default function TrainingTestRunner({
       if (!response.ok) throw new Error("finish failed");
       const payload = (await response.json()) as { test: FinishResult };
       setFinishResult(payload.test);
+      setReviewingBeforeFinish(false);
       setElapsedSeconds(payload.test.elapsedSeconds);
       setRemainingSeconds(0);
       await fetchWindow(currentPosition);
@@ -550,6 +552,17 @@ export default function TrainingTestRunner({
     } finally {
       setFinishing(false);
     }
+  };
+
+  const openFinishReview = () => {
+    if (finishing || finishResult) return;
+    void flushPending();
+    setReviewingBeforeFinish(true);
+  };
+
+  const returnToQuestionFromReview = (position: number) => {
+    setReviewingBeforeFinish(false);
+    moveTo(position);
   };
 
   const saveAndExit = async () => {
@@ -623,6 +636,8 @@ export default function TrainingTestRunner({
   const answeredCount = Object.keys(answers).length;
   const flaggedCount = Object.values(flags).filter(Boolean).length;
   const unansweredCount = Math.max(0, initialSession.questionCount - answeredCount);
+  const unansweredPositions = initialSession.questionIds.flatMap((id, index) => answers[id] ? [] : [index]);
+  const flaggedPositions = initialSession.questionIds.flatMap((id, index) => flags[id] ? [index] : []);
 
   if (finishResult) {
     return (
@@ -655,6 +670,84 @@ export default function TrainingTestRunner({
           <div className="flex flex-wrap justify-center gap-2 border-t border-border p-5 sm:justify-end">
             <Link href="/tests/training" className="inline-flex h-11 items-center justify-center rounded-xl bg-brand px-5 text-sm font-black text-white hover:bg-brand-hover">{copy.back}</Link>
           </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (reviewingBeforeFinish) {
+    const reviewQuestionButton = (position: number, tone: "unanswered" | "flagged") => (
+      <button
+        key={`${tone}-${position}`}
+        type="button"
+        onClick={() => returnToQuestionFromReview(position)}
+        title={`${copy.goToQuestion} ${position + 1}`}
+        className={cn(
+          "grid size-11 place-items-center rounded-xl border text-sm font-black tabular-nums transition",
+          tone === "flagged"
+            ? "border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+            : "border-border bg-background text-foreground hover:border-brand/30 hover:bg-brand/5",
+        )}
+      >
+        {position + 1}
+      </button>
+    );
+
+    return (
+      <main className="min-h-dvh bg-muted/20 px-5 py-8 text-foreground lg:px-8">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-black sm:text-3xl">{copy.reviewBeforeSubmit}</h1>
+              <p className="mt-1 text-sm font-bold text-muted-foreground">{copy.reviewBeforeSubmitBody}</p>
+            </div>
+            <button type="button" onClick={() => setReviewingBeforeFinish(false)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-black transition hover:bg-muted">
+              <ChevronRight className="size-4 rtl:rotate-0 ltr:rotate-180" />{copy.backToTest}
+            </button>
+          </div>
+
+          <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+            <div className="grid grid-cols-2 gap-3 border-b border-border p-5 sm:grid-cols-4">
+              <RunnerStat label={copy.total} value={String(initialSession.questionCount)} />
+              <RunnerStat label={copy.left} value={String(unansweredCount)} />
+              <RunnerStat label={copy.flagged} value={String(flaggedCount)} />
+              <RunnerStat
+                label={remainingSeconds !== null ? copy.remaining : copy.elapsed}
+                value={formatElapsed(remainingSeconds ?? elapsedSeconds)}
+              />
+            </div>
+
+            <div className="grid gap-6 p-5 sm:p-6">
+              <div>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h2 className="text-base font-black">{copy.unansweredQuestions}</h2>
+                  <span className="rounded-lg bg-muted px-2 py-1 text-xs font-black text-muted-foreground">{unansweredCount}</span>
+                </div>
+                {unansweredPositions.length ? (
+                  <div className="flex flex-wrap gap-2">{unansweredPositions.map((position) => reviewQuestionButton(position, "unanswered"))}</div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-border bg-background p-4 text-sm font-bold text-emerald-700 dark:text-emerald-300">{copy.noUnanswered}</div>
+                )}
+              </div>
+
+              <div>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h2 className="text-base font-black">{copy.flaggedQuestions}</h2>
+                  <span className="rounded-lg bg-amber-500/10 px-2 py-1 text-xs font-black text-amber-700 dark:text-amber-300">{flaggedCount}</span>
+                </div>
+                {flaggedPositions.length ? (
+                  <div className="flex flex-wrap gap-2">{flaggedPositions.map((position) => reviewQuestionButton(position, "flagged"))}</div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-border bg-background p-4 text-sm font-bold text-muted-foreground">{copy.noFlagged}</div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-5 sm:p-6">
+              <button type="button" onClick={() => setReviewingBeforeFinish(false)} className="h-11 rounded-xl border border-border px-5 text-sm font-black transition hover:bg-muted">{copy.backToTest}</button>
+              <button type="button" disabled={finishing} onClick={() => void finishTest()} className="h-11 rounded-xl bg-brand px-6 text-sm font-black text-white transition hover:bg-brand-hover disabled:opacity-60">{finishing ? copy.loading : copy.submitTest}</button>
+            </div>
+          </section>
         </div>
       </main>
     );
@@ -694,7 +787,9 @@ export default function TrainingTestRunner({
 
       <div className="mx-auto grid max-w-[1500px] gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="h-max min-w-0 self-start overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
-          <div className="flex flex-wrap items-center justify-end gap-2 border-b border-border px-5 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
+            <p className="text-xs font-black text-muted-foreground sm:text-sm">{copy.questionNumber} {currentPosition + 1} {copy.of} {initialSession.questionCount}</p>
+            <div className="flex flex-wrap items-center justify-end gap-2">
             <button type="button" onClick={toggleFlag} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", questionId && flags[questionId] ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-muted")}><Flag className="size-4" />{copy.flag}</button>
             <DropdownMenu onOpenChange={(open) => { if (open && questionId) void loadReviewBoxes(questionId); }}>
               <DropdownMenuTrigger asChild>
@@ -730,6 +825,7 @@ export default function TrainingTestRunner({
               </DropdownMenuContent>
             </DropdownMenu>
             <button type="button" disabled className="inline-flex h-9 cursor-not-allowed items-center gap-2 rounded-xl border border-border px-3 text-xs font-black text-muted-foreground opacity-60" title={copy.explanationSoon}><CircleHelp className="size-4" />{copy.explanation}</button>
+            </div>
           </div>
 
           <div className="p-5 sm:p-7">
@@ -775,7 +871,7 @@ export default function TrainingTestRunner({
           <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6">
             <button type="button" disabled={currentPosition === 0} onClick={() => moveTo(currentPosition - 1)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-black disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="size-4" />{copy.previous}</button>
             {currentPosition === initialSession.questionCount - 1 ? (
-              <button type="button" disabled={finishing} onClick={() => void finishTest()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-black text-white hover:bg-brand-hover disabled:opacity-60">{copy.finish}</button>
+              <button type="button" disabled={finishing} onClick={openFinishReview} className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-black text-white hover:bg-brand-hover disabled:opacity-60">{copy.finish}</button>
             ) : (
               <button type="button" onClick={() => moveTo(currentPosition + 1)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-black text-white hover:bg-brand-hover">{copy.next}<ChevronLeft className="size-4" /></button>
             )}
@@ -809,7 +905,7 @@ export default function TrainingTestRunner({
                 const flagged = Boolean(flags[id]);
                 const active = index === currentPosition;
                 const answerLetter = answer ? answerLabels[answer.selectedDisplayIndex] : null;
-                return <button data-question-index={index} key={id} type="button" onClick={() => moveTo(index)} title={answerLetter ? `${copy.questionList} ${index + 1} · ${copy.yourAnswer} ${answerLetter}` : `${copy.questionList} ${index + 1} · ${copy.noAnswer}`} className={cn("relative grid size-8 shrink-0 place-items-center rounded-lg border text-[11px] font-black tabular-nums transition", flagged ? "border-amber-500 bg-amber-500 text-white hover:bg-amber-600 ring-2 ring-amber-500/15" : active ? "border-brand bg-brand text-white ring-2 ring-brand/15" : answered ? "border-brand/25 bg-brand/10 text-brand hover:bg-brand/15" : "border-border bg-background text-muted-foreground hover:bg-muted")}><span>{index + 1}</span>{answerLetter && <span className={cn("absolute bottom-0.5 start-1 text-[8px] font-black", flagged || active ? "text-white/85" : "text-brand/70")}>{answerLetter}</span>}</button>;
+                return <button data-question-index={index} key={id} type="button" onClick={() => moveTo(index)} title={answerLetter ? `${copy.questionList} ${index + 1} · ${copy.yourAnswer} ${answerLetter}` : `${copy.questionList} ${index + 1} · ${copy.noAnswer}`} className={cn("relative grid size-8 shrink-0 place-items-center rounded-lg border text-[11px] font-black tabular-nums transition", flagged ? cn("border-amber-500 bg-amber-500 text-white hover:bg-amber-600", active ? "ring-2 ring-brand ring-offset-2 ring-offset-card" : "ring-2 ring-amber-500/15") : active ? "border-brand bg-brand text-white ring-2 ring-brand/15" : answered ? "border-brand/25 bg-brand/10 text-brand hover:bg-brand/15" : "border-border bg-background text-muted-foreground hover:bg-muted")}><span>{index + 1}</span>{answerLetter && <span className={cn("absolute bottom-0.5 start-1 text-[8px] font-black", flagged || active ? "text-white/85" : "text-brand/70")}>{answerLetter}</span>}</button>;
               })}
             </div>
             {questionListCanScroll && !questionListAtEnd && (
@@ -821,7 +917,7 @@ export default function TrainingTestRunner({
           <div className="mt-5 grid gap-2 text-xs font-bold text-muted-foreground"><Legend dot="bg-brand" label={copy.answeredLegend} /><Legend dot="bg-muted-foreground/30" label={copy.unansweredLegend} /><Legend dot="bg-amber-500" label={copy.flaggedLegend} /></div>
           <div className="mt-5 grid gap-2 border-t border-border pt-4">
             <button type="button" disabled={savingExit || finishing} onClick={() => void saveAndExit()} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-black text-foreground transition hover:bg-muted disabled:opacity-60"><Save className="size-4" />{copy.saveExit}</button>
-            <button type="button" disabled={finishing || savingExit} onClick={() => void finishTest()} className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-destructive/30 text-sm font-black text-destructive transition hover:bg-destructive/10 disabled:opacity-60">{copy.finish}</button>
+            <button type="button" disabled={finishing || savingExit} onClick={openFinishReview} className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-destructive/30 text-sm font-black text-destructive transition hover:bg-destructive/10 disabled:opacity-60">{copy.finish}</button>
           </div>
         </aside>
       </div>
