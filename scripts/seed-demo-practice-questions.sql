@@ -1,5 +1,6 @@
 -- Demo-only practice question seed.
--- Safe to rerun: question IDs are deterministic per lesson + demo index.
+-- Safe to rerun: IDs are deterministic per lesson + demo index.
+-- Avoids DB-specific crypto/hash functions (MD5/SHA2).
 INSERT INTO `practice_questions` (
   `id`, `lessonId`, `authorId`, `versionGroupId`, `versionNumber`,
   `prompt`, `optionA`, `optionB`, `optionC`, `optionD`, `correctOption`,
@@ -7,10 +8,10 @@ INSERT INTO `practice_questions` (
   `difficulty`, `isActive`, `sortOrder`, `createdAt`, `updatedAt`
 )
 SELECT
-  CONCAT('demo_', SUBSTRING(SHA2(CONCAT(l.`id`, ':', nums.n), 256), 1, 40)) AS `id`,
+  CONCAT('demo_', l.`id`, '_', nums.n) AS `id`,
   l.`id` AS `lessonId`,
   NULL AS `authorId`,
-  CONCAT('demo_group_', SUBSTRING(SHA2(CONCAT(l.`id`, ':', nums.n), 256), 1, 36)) AS `versionGroupId`,
+  CONCAT('demo_group_', l.`id`, '_', nums.n) AS `versionGroupId`,
   1 AS `versionNumber`,
   CONCAT(
     'سؤال تجريبي ', nums.n, ' — ', l.`title`, ': احسب $',
@@ -42,7 +43,11 @@ SELECT
   END AS CHAR) AS `optionD`,
   MOD(nums.n, 4) AS `correctOption`,
   NULL, NULL, NULL, NULL,
-  CASE MOD(nums.n, 3) WHEN 0 THEN 'easy' WHEN 1 THEN 'medium' ELSE 'hard' END AS `difficulty`,
+  CASE MOD(nums.n, 3)
+    WHEN 0 THEN 'easy'
+    WHEN 1 THEN 'medium'
+    ELSE 'hard'
+  END AS `difficulty`,
   TRUE AS `isActive`,
   100000 + nums.n * 10 AS `sortOrder`,
   NOW(3), NOW(3)
@@ -55,9 +60,10 @@ CROSS JOIN (
   UNION ALL SELECT 9 UNION ALL SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12
 ) nums
 LEFT JOIN `practice_questions` existing
-  ON existing.`id` = CONCAT('demo_', SUBSTRING(SHA2(CONCAT(l.`id`, ':', nums.n), 256), 1, 40))
+  ON existing.`id` = CONCAT('demo_', l.`id`, '_', nums.n)
 WHERE c.`isVisible` = TRUE
   AND c.`hasLessons` = TRUE
   AND c.`hasOnlineTests` = TRUE
-  AND nums.n <= 4 + MOD(CONV(SUBSTRING(MD5(l.`id`), 1, 8), 16, 10), 9)
+  -- Deterministic 4..12 questions per lesson, without crypto/hash SQL functions.
+  AND nums.n <= 4 + MOD((l.`sortOrder` * 31) + (cs.`sortOrder` * 17), 9)
   AND existing.`id` IS NULL;

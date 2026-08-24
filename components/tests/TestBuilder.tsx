@@ -145,8 +145,6 @@ function LessonPicker({
 }) {
   const t = useTranslations("TestPrep");
   const selected = new Set(selectedLessonIds);
-  const allLessonIds = subjects.flatMap((subject) => subject.lessons.map((lesson) => lesson.id));
-  const allSelected = allLessonIds.length > 0 && allLessonIds.every((id) => selected.has(id));
 
   if (!subjects.length) {
     return (
@@ -158,18 +156,6 @@ function LessonPicker({
 
   return (
     <div className="grid gap-4">
-      {onSetLessonSelection && allLessonIds.length > 0 && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => onSetLessonSelection(allLessonIds, !allSelected)}
-            className="inline-flex h-9 items-center rounded-xl border border-brand/25 bg-brand/5 px-3 text-xs font-black text-brand transition hover:bg-brand/10"
-          >
-            {allSelected ? "إلغاء تحديد جميع الدروس" : "تحديد جميع الدروس"}
-          </button>
-        </div>
-      )}
-
       {subjects.map((subject) => {
         const visual = subjectVisuals[subject.key];
         const sectionGroups = Array.from(
@@ -193,16 +179,13 @@ function LessonPicker({
                 </h3>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-muted-foreground">
-                  {t("lessonsCount", { count: subject.lessons.length })}
-                </span>
                 {onSetLessonSelection && subjectLessonIds.length > 0 && (
                   <button
                     type="button"
                     onClick={() => onSetLessonSelection(subjectLessonIds, !subjectSelected)}
                     className="rounded-lg px-2.5 py-1.5 text-[11px] font-black text-brand transition hover:bg-brand/5"
                   >
-                    {subjectSelected ? "إلغاء المادة" : "تحديد المادة"}
+                    {subjectSelected ? "إلغاء تحديد كامل المادة" : "تحديد كامل المادة"}
                   </button>
                 )}
               </div>
@@ -223,7 +206,7 @@ function LessonPicker({
                             onClick={() => onSetLessonSelection(sectionIds, !sectionSelected)}
                             className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-black text-brand transition hover:bg-brand/5"
                           >
-                            {sectionSelected ? "إلغاء القسم" : "تحديد القسم"}
+                            {sectionSelected ? "إلغاء تحديد كامل القسم" : "تحديد كامل القسم"}
                           </button>
                         )}
                       </div>
@@ -427,10 +410,11 @@ function CourseTestBuilder({
     return isArabic ? `اختبار في ${subjectText} بتاريخ ${date}` : `Test in ${subjectText} — ${date}`;
   }, [locale, selectedSubjects, t]);
 
-  const presetQuestionCounts = useMemo(
-    () => [10, 20, 40].filter((count) => count < effectiveAvailableQuestionCount),
-    [effectiveAvailableQuestionCount],
-  );
+  const presetQuestionCounts = useMemo(() => {
+    if (effectiveAvailableQuestionCount > 20) return [20];
+    if (effectiveAvailableQuestionCount > 10) return [10];
+    return [];
+  }, [effectiveAvailableQuestionCount]);
 
   const filteredPreviousTests = useMemo(() => {
     const needle = excludeSearch.trim().toLocaleLowerCase(locale);
@@ -502,23 +486,6 @@ function CourseTestBuilder({
     );
   };
 
-  const availableSubjectKeys = ALL_SUBJECTS.filter((key) => contentSubjectsByKey.has(key));
-  const allContentSelected = availableSubjectKeys.length > 0
-    && availableSubjectKeys.every((key) => selectedSubjects.includes(key))
-    && availableSubjectKeys.flatMap((key) => contentSubjectsByKey.get(key)?.lessons ?? []).every((lesson) => selectedLessonIds.includes(lesson.id));
-
-  const toggleEverything = () => {
-    if (allContentSelected) {
-      setSelectedSubjects([]);
-      setSelectedLessonIds([]);
-      return;
-    }
-    setSelectedSubjects(availableSubjectKeys);
-    setSelectedLessonIds(
-      availableSubjectKeys.flatMap((key) => contentSubjectsByKey.get(key)?.lessons.map((lesson) => lesson.id) ?? []),
-    );
-  };
-
   const updateRevealMode = (value: "immediate" | "after_completion") => {
     setRevealMode(value);
     document.cookie = `training_reveal_mode=${value}; Max-Age=31536000; Path=/; SameSite=Lax`;
@@ -573,7 +540,7 @@ function CourseTestBuilder({
     >
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="grid gap-5">
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid gap-5">
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <StepHeader number={1} title={t("steps.delivery")} />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -645,18 +612,7 @@ function CourseTestBuilder({
           </div>
 
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <StepHeader number={3} title={t("steps.subjects")} />
-              {selectedContent && availableSubjectKeys.length > 0 && (
-                <button
-                  type="button"
-                  onClick={toggleEverything}
-                  className="mb-5 inline-flex h-9 items-center rounded-xl border border-brand/25 bg-brand/5 px-3 text-xs font-black text-brand transition hover:bg-brand/10"
-                >
-                  {allContentSelected ? "إلغاء تحديد الكل" : "تحديد كل المواد والدروس"}
-                </button>
-              )}
-            </div>
+            <StepHeader number={3} title={t("steps.subjects")} />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {ALL_SUBJECTS.map((subjectKey) => {
                 const available = contentSubjectsByKey.has(subjectKey);
@@ -720,7 +676,7 @@ function CourseTestBuilder({
               <div className="grid content-start gap-2">
                 <span className="flex items-center gap-2 text-sm font-black text-foreground"><Hash className="size-4 text-brand" />{t("settings.questionCount")}</span>
                 {questionCountChoice === "custom" ? (
-                  <div className="flex items-center gap-2">
+                  <div className="relative">
                     <input
                       autoFocus
                       type="number"
@@ -728,9 +684,9 @@ function CourseTestBuilder({
                       max={Math.max(effectiveAvailableQuestionCount, 1)}
                       value={customQuestionCount}
                       onChange={(event) => setCustomQuestionCount(Math.max(1, Number(event.target.value) || 1))}
-                      className="h-10 min-w-0 flex-1 rounded-xl border border-brand bg-background px-3 text-sm font-black outline-none [appearance:textfield] focus:ring-2 focus:ring-brand/10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="h-10 w-full rounded-xl border border-brand bg-background pe-20 ps-3 text-sm font-black outline-none [appearance:textfield] focus:ring-2 focus:ring-brand/10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
-                    <button type="button" onClick={() => setQuestionCountChoice("all")} className="h-10 shrink-0 rounded-xl border border-border px-3 text-xs font-black text-muted-foreground hover:bg-muted">الخيارات</button>
+                    <button type="button" onClick={() => setQuestionCountChoice("all")} className="absolute end-1.5 top-1/2 h-7 -translate-y-1/2 rounded-lg px-2 text-[11px] font-black text-muted-foreground transition hover:bg-muted">رجوع</button>
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
@@ -754,7 +710,7 @@ function CourseTestBuilder({
               <div className="grid content-start gap-2">
                 <span className="flex items-center gap-2 text-sm font-black text-foreground"><Clock3 className="size-4 text-brand" />مدة الاختبار</span>
                 {durationChoice === "custom" ? (
-                  <div className="flex items-center gap-2">
+                  <div className="relative">
                     <input
                       autoFocus
                       type="number"
@@ -762,14 +718,14 @@ function CourseTestBuilder({
                       max={600}
                       value={customDurationMinutes}
                       onChange={(event) => setCustomDurationMinutes(Math.max(1, Math.min(600, Number(event.target.value) || 1)))}
-                      className="h-10 min-w-0 flex-1 rounded-xl border border-brand bg-background px-3 text-sm font-black outline-none [appearance:textfield] focus:ring-2 focus:ring-brand/10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="h-10 w-full rounded-xl border border-brand bg-background pe-28 ps-3 text-sm font-black outline-none [appearance:textfield] focus:ring-2 focus:ring-brand/10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
-                    <span className="shrink-0 text-xs font-bold text-muted-foreground">دقيقة</span>
-                    <button type="button" onClick={() => setDurationChoice("none")} className="h-10 shrink-0 rounded-xl border border-border px-3 text-xs font-black text-muted-foreground hover:bg-muted">الخيارات</button>
+                    <span className="absolute end-14 top-1/2 -translate-y-1/2 text-[11px] font-bold text-muted-foreground">دقيقة</span>
+                    <button type="button" onClick={() => setDurationChoice("none")} className="absolute end-1.5 top-1/2 h-7 -translate-y-1/2 rounded-lg px-2 text-[11px] font-black text-muted-foreground transition hover:bg-muted">رجوع</button>
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    {(["none", 30, 60, "custom"] as const).map((value) => (
+                    {(["none", 60, "custom"] as const).map((value) => (
                       <button key={String(value)} type="button" onClick={() => setDurationChoice(value)} className={cn("h-9 rounded-xl border px-3 text-xs font-black transition", durationChoice === value ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:bg-muted")}>{value === "none" ? "بدون وقت" : value === "custom" ? "مخصص" : `${value} دقيقة`}</button>
                     ))}
                   </div>
@@ -787,22 +743,22 @@ function CourseTestBuilder({
                 </label>
               </div>
 
-              {previousTests.length > 0 && mode === "training" && (
-                <button
-                  type="button"
-                  onClick={() => setExcludeModalOpen(true)}
-                  className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-dashed border-brand/30 bg-brand/[0.03] px-4 text-start transition hover:border-brand/50 hover:bg-brand/[0.06] lg:col-span-2"
-                >
-                  <span className="flex items-center gap-2 text-sm font-black text-foreground"><History className="size-4 text-brand" />استبعاد أسئلة من اختبارات سابقة</span>
-                  <span className="rounded-lg bg-muted px-2.5 py-1 text-[11px] font-black text-muted-foreground">{excludedTestIds.length ? `${excludedTestIds.length} محدد` : "اختيار"}</span>
-                </button>
-              )}
-
               {selectedLessonIds.length > 0 && effectiveAvailableQuestionCount === 0 && !availabilityLoading && (
                 <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm font-bold text-amber-700 dark:text-amber-300 lg:col-span-2">{t("noQuestionsAvailable")}</p>
               )}
             </div>
           </section>
+
+          {previousTests.length > 0 && mode === "training" && (
+            <button
+              type="button"
+              onClick={() => setExcludeModalOpen(true)}
+              className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-brand/30 bg-card px-5 text-start shadow-sm transition hover:border-brand/50 hover:bg-brand/[0.04]"
+            >
+              <span className="flex items-center gap-2 text-sm font-black text-foreground"><History className="size-4 text-brand" />استبعاد أسئلة من اختبارات سابقة</span>
+              <span className="rounded-lg bg-muted px-2.5 py-1 text-[11px] font-black text-muted-foreground">{excludedTestIds.length ? `${excludedTestIds.length} محدد` : "اختيار"}</span>
+            </button>
+          )}
         </div>
 
         <aside className="h-max rounded-2xl border border-border bg-card p-5 shadow-sm xl:sticky xl:top-24">

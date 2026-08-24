@@ -495,12 +495,6 @@ export default function TrainingTestRunner({
   const flaggedCount = Object.values(flags).filter(Boolean).length;
   const unansweredCount = Math.max(0, initialSession.questionCount - answeredCount);
   const answeredPercent = initialSession.questionCount > 0 ? Math.round((answeredCount / initialSession.questionCount) * 100) : 0;
-  const feedbackStats = Object.values(answers).reduce((stats, answer) => {
-    if (!answer.feedback) return stats;
-    if (answer.feedback.isCorrect) stats.correct += 1;
-    else stats.wrong += 1;
-    return stats;
-  }, { correct: 0, wrong: 0 });
 
   if (finishResult) {
     return (
@@ -633,16 +627,14 @@ export default function TrainingTestRunner({
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <RunnerStat label="تمت الإجابة" value={`${answeredCount}/${initialSession.questionCount}`} />
-            <RunnerStat label="متبقي" value={String(unansweredCount)} />
-            <RunnerStat label="للمراجعة" value={String(flaggedCount)} />
-            {initialSession.revealMode === "immediate"
-              ? <RunnerStat label="صحيح / خطأ" value={`${feedbackStats.correct} / ${feedbackStats.wrong}`} />
-              : <RunnerStat label={remainingSeconds !== null ? "الوقت المتبقي" : "الوقت"} value={formatElapsed(remainingSeconds ?? elapsedSeconds)} />}
+            <RunnerStat label="عدد الأسئلة" value={String(initialSession.questionCount)} />
+            <RunnerStat label="الأسئلة المجابة" value={String(answeredCount)} />
+            <RunnerStat label="الأسئلة المتبقية" value={String(unansweredCount)} />
+            <RunnerStat label="المحددة للمراجعة" value={String(flaggedCount)} />
           </div>
 
           <div className="my-4 h-px bg-border" />
-          <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-black">الأسئلة</h3><span className="text-[11px] font-bold text-muted-foreground">اضغط للانتقال</span></div>
+          <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-black">الأسئلة</h3></div>
           <div className="mt-3 flex max-h-[360px] flex-wrap gap-2 overflow-y-auto pe-1">
             {initialSession.questionIds.map((id, index) => {
               const answer = answers[id];
@@ -650,12 +642,12 @@ export default function TrainingTestRunner({
               const flagged = Boolean(flags[id]);
               const active = index === currentPosition;
               const answerLetter = answer ? answerLabels[answer.selectedDisplayIndex] : null;
-              return <button key={id} type="button" onClick={() => moveTo(index)} title={answerLetter ? `السؤال ${index + 1} · إجابتك ${answerLetter}` : `السؤال ${index + 1} · بدون إجابة`} className={cn("relative grid size-8 shrink-0 place-items-center rounded-lg border text-[11px] font-black tabular-nums transition", active ? "border-brand bg-brand text-white ring-2 ring-brand/15" : answered ? "border-brand/25 bg-brand/10 text-brand hover:bg-brand/15" : "border-border bg-background text-muted-foreground hover:bg-muted", flagged && !active && "ring-1 ring-amber-500/50")}><span>{index + 1}</span>{answerLetter && <span className={cn("absolute bottom-0.5 start-1 text-[8px] font-black", active ? "text-white/80" : "text-brand/70")}>{answerLetter}</span>}{flagged && <span className={cn("absolute end-1 top-1 size-1.5 rounded-full", active ? "bg-white" : "bg-amber-500")} />}</button>;
+              return <button key={id} type="button" onClick={() => moveTo(index)} title={answerLetter ? `السؤال ${index + 1} · إجابتك ${answerLetter}` : `السؤال ${index + 1} · بدون إجابة`} className={cn("relative grid size-8 shrink-0 place-items-center rounded-lg border text-[11px] font-black tabular-nums transition", flagged ? "border-amber-500 bg-amber-500 text-white hover:bg-amber-600 ring-2 ring-amber-500/15" : active ? "border-brand bg-brand text-white ring-2 ring-brand/15" : answered ? "border-brand/25 bg-brand/10 text-brand hover:bg-brand/15" : "border-border bg-background text-muted-foreground hover:bg-muted")}><span>{index + 1}</span>{answerLetter && <span className={cn("absolute bottom-0.5 start-1 text-[8px] font-black", flagged || active ? "text-white/85" : "text-brand/70")}>{answerLetter}</span>}</button>;
             })}
           </div>
           <div className="mt-5 grid gap-2 text-xs font-bold text-muted-foreground"><Legend dot="bg-brand" label="تمت الإجابة" /><Legend dot="bg-muted-foreground/30" label="لم تتم الإجابة" /><Legend dot="bg-amber-500" label="محدد للمراجعة" /></div>
           <div className="mt-5 grid gap-2 border-t border-border pt-4">
-            <button type="button" disabled={savingExit || finishing} onClick={() => void saveAndExit()} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-black text-foreground transition hover:bg-muted disabled:opacity-60"><Save className="size-4" />حفظ والخروج</button>
+            <button type="button" disabled={savingExit || finishing} onClick={() => void saveAndExit()} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-black text-foreground transition hover:bg-muted disabled:opacity-60"><Save className="size-4" />الحفظ والإكمال لاحقًا</button>
             <button type="button" disabled={finishing || savingExit} onClick={() => void finishTest()} className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-destructive/30 text-sm font-black text-destructive transition hover:bg-destructive/10 disabled:opacity-60">إنهاء الاختبار</button>
           </div>
         </aside>
