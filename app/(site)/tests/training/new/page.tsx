@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
 import { getTestPrepContentGroups } from "@/lib/test-prep";
-import { finalizeExpiredTrainingTests } from "@/lib/training-tests";
+import { finalizeExpiredTrainingTests, normalizeSubjectKeys } from "@/lib/training-tests";
 
 export default async function NewTrainingTestPage() {
   const user = await getCurrentUser();
@@ -30,6 +30,7 @@ export default async function NewTrainingTestPage() {
             title: true,
             questionCount: true,
             status: true,
+            selectedSubjects: true,
             completedAt: true,
             createdAt: true,
           },
@@ -46,6 +47,7 @@ export default async function NewTrainingTestPage() {
         title: test.title,
         questionCount: test.questionCount,
         status: test.status as "completed" | "abandoned",
+        subjects: normalizeSubjectKeys(test.selectedSubjects),
         date: (test.completedAt ?? test.createdAt).toISOString(),
       }))}
     />

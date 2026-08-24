@@ -492,22 +492,47 @@ export default function TrainingTestRunner({
   }, [initialSession.expiresAt, initialSession.status, remainingSeconds]);
 
   const answeredCount = Object.keys(answers).length;
+  const flaggedCount = Object.values(flags).filter(Boolean).length;
+  const unansweredCount = Math.max(0, initialSession.questionCount - answeredCount);
+  const answeredPercent = initialSession.questionCount > 0 ? Math.round((answeredCount / initialSession.questionCount) * 100) : 0;
+  const feedbackStats = Object.values(answers).reduce((stats, answer) => {
+    if (!answer.feedback) return stats;
+    if (answer.feedback.isCorrect) stats.correct += 1;
+    else stats.wrong += 1;
+    return stats;
+  }, { correct: 0, wrong: 0 });
 
   if (finishResult) {
     return (
-      <main className="min-h-dvh bg-background px-5 py-10 text-foreground lg:px-8">
-        <div className="mx-auto max-w-3xl rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
-          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-success/10 text-success"><Check className="size-8" /></div>
-          <h1 className="mt-5 text-center text-2xl font-black">تم إنهاء الاختبار</h1>
-          <p className="mt-2 text-center text-sm font-bold text-muted-foreground">{title}</p>
-          <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <ResultStat label="الدرجة" value={`${Math.round(finishResult.scorePercent ?? 0)}%`} />
+      <main className="min-h-dvh bg-muted/20 px-5 py-8 text-foreground lg:px-8">
+        <div className="mx-auto max-w-4xl overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+          <div className="grid gap-6 border-b border-border p-6 sm:p-8 md:grid-cols-[220px_minmax(0,1fr)] md:items-center">
+            <div className="mx-auto grid size-44 place-items-center rounded-full border-[14px] border-brand/15 bg-brand/[0.03] text-center">
+              <div>
+                <p className="text-4xl font-black text-brand tabular-nums">{Math.round(finishResult.scorePercent ?? 0)}%</p>
+                <p className="mt-1 text-xs font-black text-muted-foreground">الدرجة النهائية</p>
+              </div>
+            </div>
+            <div className="text-center md:text-start">
+              <div className="mx-auto grid size-12 place-items-center rounded-xl bg-success/10 text-success md:mx-0"><Check className="size-6" /></div>
+              <h1 className="mt-4 text-2xl font-black">تم إنهاء الاختبار</h1>
+              <p className="mt-2 text-sm font-bold text-muted-foreground">{title}</p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2 text-xs font-black text-muted-foreground md:justify-start">
+                <span className="rounded-lg bg-muted px-2.5 py-1.5">{finishResult.questionCount} سؤال</span>
+                <span className="rounded-lg bg-muted px-2.5 py-1.5">الوقت {formatElapsed(finishResult.elapsedSeconds)}</span>
+                {finishResult.flaggedCount > 0 && <span className="rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-amber-700 dark:text-amber-300">{finishResult.flaggedCount} للمراجعة</span>}
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4 sm:p-6">
             <ResultStat label="صحيح" value={String(finishResult.correctCount)} />
             <ResultStat label="خطأ" value={String(finishResult.wrongCount)} />
             <ResultStat label="بدون إجابة" value={String(finishResult.unansweredCount)} />
+            <ResultStat label="نسبة الإجابة" value={`${Math.round(((finishResult.questionCount - finishResult.unansweredCount) / Math.max(finishResult.questionCount, 1)) * 100)}%`} />
           </div>
-          <div className="mt-5 rounded-2xl bg-muted/30 p-4 text-center text-sm font-bold text-muted-foreground">الوقت: {formatElapsed(finishResult.elapsedSeconds)}</div>
-          <div className="mt-6 flex justify-center"><Link href="/tests/training" className="inline-flex h-11 items-center justify-center rounded-xl bg-brand px-5 text-sm font-black text-white hover:bg-brand-hover">العودة للاختبارات التدريبية</Link></div>
+          <div className="flex flex-wrap justify-center gap-2 border-t border-border p-5 sm:justify-end">
+            <Link href="/tests/training" className="inline-flex h-11 items-center justify-center rounded-xl bg-brand px-5 text-sm font-black text-white hover:bg-brand-hover">العودة للاختبارات التدريبية</Link>
+          </div>
         </div>
       </main>
     );
@@ -540,8 +565,8 @@ export default function TrainingTestRunner({
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1500px] gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="min-w-0 rounded-3xl border border-border bg-card shadow-sm">
+      <div className="mx-auto grid max-w-[1500px] gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section className="min-w-0 overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
             <div><p className="text-xs font-bold text-muted-foreground">السؤال {currentPosition + 1} من {initialSession.questionCount}</p></div>
             <div className="flex items-center gap-2">
@@ -599,8 +624,26 @@ export default function TrainingTestRunner({
         </section>
 
         <aside className="h-max rounded-3xl border border-border bg-card p-5 shadow-sm lg:sticky lg:top-[84px]">
-          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-black">التقدم</h2><span className="text-xs font-bold text-muted-foreground">{answeredCount} مجاب · {initialSession.questionCount - answeredCount} متبقي</span></div>
-          <div className="mt-4 flex max-h-[420px] flex-wrap gap-2 overflow-y-auto pe-1">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-black">لوحة الاختبار</h2>
+              <p className="mt-1 text-[11px] font-bold text-muted-foreground">السؤال {currentPosition + 1} من {initialSession.questionCount}</p>
+            </div>
+            <span className="rounded-xl bg-brand/10 px-2.5 py-1.5 text-xs font-black text-brand">{answeredPercent}%</span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <RunnerStat label="تمت الإجابة" value={`${answeredCount}/${initialSession.questionCount}`} />
+            <RunnerStat label="متبقي" value={String(unansweredCount)} />
+            <RunnerStat label="للمراجعة" value={String(flaggedCount)} />
+            {initialSession.revealMode === "immediate"
+              ? <RunnerStat label="صحيح / خطأ" value={`${feedbackStats.correct} / ${feedbackStats.wrong}`} />
+              : <RunnerStat label={remainingSeconds !== null ? "الوقت المتبقي" : "الوقت"} value={formatElapsed(remainingSeconds ?? elapsedSeconds)} />}
+          </div>
+
+          <div className="my-4 h-px bg-border" />
+          <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-black">الأسئلة</h3><span className="text-[11px] font-bold text-muted-foreground">اضغط للانتقال</span></div>
+          <div className="mt-3 flex max-h-[360px] flex-wrap gap-2 overflow-y-auto pe-1">
             {initialSession.questionIds.map((id, index) => {
               const answer = answers[id];
               const answered = Boolean(answer);
@@ -632,6 +675,15 @@ function Legend({ dot, label }: { dot: string; label: string }) {
   return <span className="flex items-center gap-2"><span className={cn("size-2 rounded-full", dot)} />{label}</span>;
 }
 
+function RunnerStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-background p-3">
+      <p className="text-[10px] font-black text-muted-foreground">{label}</p>
+      <p className="mt-1 text-sm font-black text-foreground tabular-nums">{value}</p>
+    </div>
+  );
+}
+
 function ResultStat({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-2xl bg-muted/30 p-4 text-center"><p className="text-xs font-bold text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>;
+  return <div className="rounded-2xl border border-border bg-background p-4 text-center"><p className="text-xs font-bold text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>;
 }
