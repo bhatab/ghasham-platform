@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
           id: { in: requestedExcludedTestIds },
           userId: user.id,
           courseId: selectedCourse.id,
-          status: { in: ["completed", "abandoned"] },
+          status: "completed",
         },
         select: { id: true },
       })

@@ -34,89 +34,149 @@ export async function POST(request: NextRequest) {
     return jsonError("INVALID_JSON", 400);
   }
 
-  const deliveryMode = body.deliveryMode === "paper" ? "paper" : "electronic";
-  if (deliveryMode !== "electronic") return jsonError("PAPER_TESTS_NOT_AVAILABLE", 422);
-
-  const contentGroupId = typeof body.contentGroupId === "string" ? body.contentGroupId.trim().slice(0, 64) : "";
-  const subjectKeys = normalizeSubjectKeys(body.subjectKeys);
-  const lessonIds = normalizeIdArray(body.lessonIds);
-  const requestedExcludedTestIds = normalizeIdArray(body.excludeTestIds, 50);
-  if (!contentGroupId || subjectKeys.length === 0 || lessonIds.length === 0) {
-    return jsonError("INCOMPLETE_SELECTION", 422);
-  }
-
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) return jsonError("NO_ACTIVE_COURSE", 403);
 
-  const curricula = await prisma.curriculum.findMany({
-    where: {
-      courseId: selectedCourse.id,
-      isVisible: true,
-      hasLessons: true,
-      hasOnlineTests: true,
-      subject: { in: subjectKeys },
-      OR: [
-        { isUnified: true, groupId: contentGroupId },
-        { isUnified: false, id: contentGroupId },
-      ],
-    },
-    select: {
-      id: true,
-      subject: true,
-      sections: {
-        select: {
-          lessons: { select: { id: true } },
+  const generationMode = body.generationMode === "review_boxes" ? "review_boxes" : "custom";
+  const deliveryMode = body.deliveryMode === "paper" && generationMode !== "review_boxes" ? "paper" : "electronic";
+
+  let contentGroupId: string | null = null;
+  let subjectKeys: ReturnType<typeof normalizeSubjectKeys> = [];
+  let lessonIds: string[] = [];
+  let pool: Array<{ id: string; sortOrder: number; createdAt: Date; lessonId: string }> = [];
+  let excludeTestIds: string[] = [];
+
+  if (generationMode === "review_boxes") {
+    const reviewBoxIds = normalizeIdArray(body.reviewBoxIds, 100);
+    if (!reviewBoxIds.length) return jsonError("INCOMPLETE_SELECTION", 422);
+
+    const boxes = await prisma.reviewBox.findMany({
+      where: { id: { in: reviewBoxIds }, userId: user.id },
+      select: {
+        id: true,
+        items: {
+          where: {
+            question: {
+              isActive: true,
+              lesson: { section: { curriculum: { courseId: selectedCourse.id } } },
+            },
+          },
+          select: {
+            question: {
+              select: {
+                id: true,
+                sortOrder: true,
+                createdAt: true,
+                lessonId: true,
+                lesson: { select: { section: { select: { curriculum: { select: { subject: true } } } } } },
+              },
+            },
+          },
         },
       },
-    },
-  });
+    });
 
-  const availableSubjects = new Set(curricula.map((curriculum) => curriculum.subject));
-  if (subjectKeys.some((subject) => !availableSubjects.has(subject))) {
-    return jsonError("INVALID_SUBJECT_SELECTION", 422);
-  }
+    if (boxes.length !== reviewBoxIds.length) return jsonError("INVALID_REVIEW_BOX_SELECTION", 422);
+    const byId = new Map(boxes.map((box) => [box.id, box] as const));
+    const uniqueQuestions = new Map<string, { id: string; sortOrder: number; createdAt: Date; lessonId: string; subject: unknown }>();
+    for (const boxId of reviewBoxIds) {
+      const box = byId.get(boxId);
+      if (!box) continue;
+      for (const item of box.items) {
+        const question = item.question;
+        if (!uniqueQuestions.has(question.id)) {
+          uniqueQuestions.set(question.id, {
+            id: question.id,
+            sortOrder: question.sortOrder,
+            createdAt: question.createdAt,
+            lessonId: question.lessonId,
+            subject: question.lesson.section.curriculum.subject,
+          });
+        }
+      }
+    }
 
-  const allowedLessonIds = new Set(
-    curricula.flatMap((curriculum) => curriculum.sections.flatMap((section) => section.lessons.map((lesson) => lesson.id))),
-  );
-  if (lessonIds.some((lessonId) => !allowedLessonIds.has(lessonId))) {
-    return jsonError("INVALID_LESSON_SELECTION", 422);
-  }
+    const uniqueValues = Array.from(uniqueQuestions.values());
+    pool = uniqueValues.map(({ id, sortOrder, createdAt, lessonId }) => ({ id, sortOrder, createdAt, lessonId }));
+    if (!pool.length) return jsonError("NO_QUESTIONS_AVAILABLE", 422);
+    lessonIds = Array.from(new Set(uniqueValues.map((question) => question.lessonId)));
+    subjectKeys = normalizeSubjectKeys(Array.from(new Set(uniqueValues.map((question) => question.subject))));
+  } else {
+    contentGroupId = typeof body.contentGroupId === "string" ? body.contentGroupId.trim().slice(0, 64) : "";
+    subjectKeys = normalizeSubjectKeys(body.subjectKeys);
+    lessonIds = normalizeIdArray(body.lessonIds);
+    const requestedExcludedTestIds = normalizeIdArray(body.excludeTestIds, 50);
+    if (!contentGroupId || subjectKeys.length === 0 || lessonIds.length === 0) {
+      return jsonError("INCOMPLETE_SELECTION", 422);
+    }
 
-  const ownedExcludedTests = requestedExcludedTestIds.length
-    ? await prisma.trainingTest.findMany({
-        where: {
-          id: { in: requestedExcludedTestIds },
-          userId: user.id,
-          courseId: selectedCourse.id,
-          status: { in: ["completed", "abandoned"] },
+    const curricula = await prisma.curriculum.findMany({
+      where: {
+        courseId: selectedCourse.id,
+        isVisible: true,
+        hasLessons: true,
+        hasOnlineTests: true,
+        subject: { in: subjectKeys },
+        OR: [
+          { isUnified: true, groupId: contentGroupId },
+          { isUnified: false, id: contentGroupId },
+        ],
+      },
+      select: {
+        id: true,
+        subject: true,
+        sections: {
+          select: {
+            lessons: { select: { id: true } },
+          },
         },
-        select: { id: true },
-      })
-    : [];
-  const excludeTestIds = ownedExcludedTests.map((test) => test.id);
+      },
+    });
 
-  const pool = await prisma.practiceQuestion.findMany({
-    where: {
-      lessonId: { in: lessonIds },
-      isActive: true,
-      ...(excludeTestIds.length ? { testItems: { none: { testId: { in: excludeTestIds } } } } : {}),
-    },
-    select: {
-      id: true,
-      sortOrder: true,
-      createdAt: true,
-      lessonId: true,
-    },
-  });
-  if (pool.length === 0) return jsonError("NO_QUESTIONS_AVAILABLE", 422);
+    const availableSubjects = new Set(curricula.map((curriculum) => curriculum.subject));
+    if (subjectKeys.some((subject) => !availableSubjects.has(subject))) {
+      return jsonError("INVALID_SUBJECT_SELECTION", 422);
+    }
+
+    const allowedLessonIds = new Set(
+      curricula.flatMap((curriculum) => curriculum.sections.flatMap((section) => section.lessons.map((lesson) => lesson.id))),
+    );
+    if (lessonIds.some((lessonId) => !allowedLessonIds.has(lessonId))) {
+      return jsonError("INVALID_LESSON_SELECTION", 422);
+    }
+
+    const ownedExcludedTests = requestedExcludedTestIds.length
+      ? await prisma.trainingTest.findMany({
+          where: {
+            id: { in: requestedExcludedTestIds },
+            userId: user.id,
+            courseId: selectedCourse.id,
+            status: "completed",
+          },
+          select: { id: true },
+        })
+      : [];
+    excludeTestIds = ownedExcludedTests.map((test) => test.id);
+
+    pool = await prisma.practiceQuestion.findMany({
+      where: {
+        lessonId: { in: lessonIds },
+        isActive: true,
+        ...(excludeTestIds.length ? { testItems: { none: { testId: { in: excludeTestIds } } } } : {}),
+      },
+      select: {
+        id: true,
+        sortOrder: true,
+        createdAt: true,
+        lessonId: true,
+      },
+    });
+    if (pool.length === 0) return jsonError("NO_QUESTIONS_AVAILABLE", 422);
+  }
 
   const requestedCountRaw = typeof body.questionCount === "number" ? body.questionCount : Number(body.questionCount);
   const requestedCount = Number.isFinite(requestedCountRaw) ? Math.floor(requestedCountRaw) : pool.length;
   const questionCount = Math.min(Math.max(requestedCount, 1), pool.length, TRAINING_TEST_MAX_QUESTIONS);
-  // A partial/custom draw must be randomized server-side so clients cannot request
-  // a deterministic subset by tampering with the browser payload. Full-pool tests
-  // may keep the stored lesson/question order when the student leaves shuffling off.
   const shuffleQuestions = questionCount < pool.length ? true : body.shuffleQuestions === true;
   const shuffleChoices = body.shuffleChoices === true;
   const revealMode = body.revealMode === "immediate" ? "immediate" : "after_completion";
@@ -126,7 +186,7 @@ export async function POST(request: NextRequest) {
     ? Math.min(36_000, Math.max(60, Math.round(durationRaw * 60)))
     : null;
   const startedAt = new Date();
-  const expiresAt = durationSeconds ? new Date(startedAt.getTime() + durationSeconds * 1000) : null;
+  const expiresAt = deliveryMode === "electronic" && durationSeconds ? new Date(startedAt.getTime() + durationSeconds * 1000) : null;
 
   const lessonPosition = new Map(lessonIds.map((lessonId, index) => [lessonId, index] as const));
   const orderedPool = shuffleQuestions
@@ -151,6 +211,7 @@ export async function POST(request: NextRequest) {
         deliveryMode,
         revealMode,
         contentGroupId,
+        generationMode,
         selectedSubjects: subjectKeys,
         selectedLessonIds: lessonIds,
         selectedSubjectCount: subjectKeys.length,
@@ -179,7 +240,7 @@ export async function POST(request: NextRequest) {
   });
 
   return NextResponse.json(
-    { id: test.id, title: test.title, href: `/tests/run/${test.id}` },
+    { id: test.id, title: test.title, href: deliveryMode === "paper" ? `/tests/print/${test.id}` : `/tests/run/${test.id}` },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
 }

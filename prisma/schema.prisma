@@ -577,5 +577,4 @@ enum TrainingTestRevealMode {
 enum TrainingTestStatus {
   active
   completed
-  abandoned
 }

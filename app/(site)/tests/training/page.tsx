@@ -18,6 +18,7 @@ export default async function TrainingTestsPage() {
       where: {
         userId: user.id,
         ...(selectedCourse ? { courseId: selectedCourse.id } : {}),
+        status: { in: ["active", "completed"] },
       },
       orderBy: [{ lastActivityAt: "desc" }, { createdAt: "desc" }],
       take: 100,
@@ -26,6 +27,7 @@ export default async function TrainingTestsPage() {
         title: true,
         status: true,
         generationMode: true,
+        deliveryMode: true,
         selectedSubjects: true,
         questionCount: true,
         currentPosition: true,
@@ -53,7 +55,7 @@ export default async function TrainingTestsPage() {
       initialReviewBoxes={reviewBoxes.map((box) => ({ id: box.id, name: box.name, questionCount: box._count.items }))}
       initialTests={tests.map((test) => ({
         ...test,
-        status: test.status as "active" | "completed" | "abandoned",
+        status: test.status as "active" | "completed",
         subjects: normalizeSubjectKeys(test.selectedSubjects),
         lastActivityAt: test.lastActivityAt.toISOString(),
         completedAt: test.completedAt?.toISOString() ?? null,

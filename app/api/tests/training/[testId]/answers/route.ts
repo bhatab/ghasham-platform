@@ -91,7 +91,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ results }, { headers: { "Cache-Control": "no-store" } });
   }
   if (test.status !== "active") {
-    // A stale queue can survive on another device after a test is completed/abandoned.
+    // A stale queue can survive on another device after a test is completed.
     // ACK owned stale requests without applying them so the client can safely clear its durability queue.
     const results = incoming.flatMap((item) => {
       const requestId = cleanRequestId(item.req_id);

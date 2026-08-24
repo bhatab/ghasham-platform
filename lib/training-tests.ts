@@ -15,7 +15,7 @@ export type TrainingTestSubject = TestPrepSubjectKey;
 export type TrainingSessionSnapshot = {
   id: string;
   title: string;
-  status: "active" | "completed" | "abandoned";
+  status: "active" | "completed";
   revealMode: RevealMode;
   deliveryMode: "electronic" | "paper";
   questionCount: number;

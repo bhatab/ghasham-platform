@@ -14,7 +14,6 @@ export async function POST(_request: Request, { params }: { params: Promise<{ te
     select: { id: true, status: true },
   });
   if (!owned) return NextResponse.json({ error: "TEST_NOT_FOUND" }, { status: 404 });
-  if (owned.status === "abandoned") return NextResponse.json({ error: "TEST_NOT_ACTIVE" }, { status: 409 });
 
   const completed = await finalizeTrainingTest({ testId, userId: user.id, force: true });
   if (!completed) return NextResponse.json({ error: "TEST_NOT_ACTIVE" }, { status: 409 });

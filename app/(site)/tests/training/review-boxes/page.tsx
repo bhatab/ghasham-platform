@@ -1,0 +1,19 @@
+import { redirect } from "next/navigation";
+
+import TrainingReviewBoxes from "@/components/tests/TrainingReviewBoxes";
+import { getCurrentUser } from "@/lib/auth";
+import prisma from "@/lib/prisma";
+
+export default async function TrainingReviewBoxesPage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const boxes = await prisma.reviewBox.findMany({
+    where: { userId: user.id },
+    orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+    take: 200,
+    select: { id: true, name: true, updatedAt: true, _count: { select: { items: true } } },
+  });
+
+  return <TrainingReviewBoxes initialBoxes={boxes.map((box) => ({ id: box.id, name: box.name, questionCount: box._count.items, updatedAt: box.updatedAt.toISOString() }))} />;
+}

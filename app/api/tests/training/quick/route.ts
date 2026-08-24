@@ -28,7 +28,8 @@ function riyadhDayStart(offsetDays = 0) {
 
 function errorRange(value: unknown) {
   if (value === "today") return { gte: riyadhDayStart(0) };
-  if (value === "yesterday") return { gte: riyadhDayStart(-1) };
+  // Product rule: «أخطاء أمس» includes yesterday + today through the current moment.
+  if (value === "yesterday") return { gte: riyadhDayStart(-1), lte: new Date() };
   if (value === "3days") return { gte: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) };
   if (value === "7days") return { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };
   return { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };

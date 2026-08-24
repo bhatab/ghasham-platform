@@ -57,3 +57,27 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const questionCount = await prisma.reviewBoxQuestion.count({ where: { reviewBoxId: box.id } });
   return NextResponse.json({ added: true, questionCount }, { headers: { "Cache-Control": "no-store" } });
 }
+
+
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ boxId: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) return jsonError("UNAUTHORIZED", 401);
+  const { boxId } = await params;
+  const questionId = request.nextUrl.searchParams.get("questionId")?.trim() ?? "";
+  if (!questionId || questionId.length > 191 || !/^[A-Za-z0-9_-]+$/.test(questionId)) return jsonError("INVALID_QUESTION_ID", 422);
+
+  const box = await prisma.reviewBox.findFirst({ where: { id: boxId, userId: user.id }, select: { id: true } });
+  if (!box) return jsonError("REVIEW_BOX_NOT_FOUND", 404);
+
+  const item = await prisma.reviewBoxQuestion.findUnique({
+    where: { reviewBoxId_questionId: { reviewBoxId: box.id, questionId } },
+    select: { id: true },
+  });
+  if (!item) return jsonError("QUESTION_NOT_IN_BOX", 404);
+
+  await prisma.$transaction([
+    prisma.reviewBoxQuestion.delete({ where: { id: item.id } }),
+    prisma.reviewBox.update({ where: { id: box.id }, data: { updatedAt: new Date() } }),
+  ]);
+  return NextResponse.json({ removed: true }, { headers: { "Cache-Control": "no-store" } });
+}

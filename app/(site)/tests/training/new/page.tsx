@@ -7,12 +7,51 @@ import prisma from "@/lib/prisma";
 import { getTestPrepContentGroups } from "@/lib/test-prep";
 import { finalizeExpiredTrainingTests, normalizeSubjectKeys } from "@/lib/training-tests";
 
-export default async function NewTrainingTestPage() {
+export default async function NewTrainingTestPage({ searchParams }: { searchParams: Promise<{ source?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
   const { selectedCourse } = await getSelectedCourse(user);
   await finalizeExpiredTrainingTests(user.id, selectedCourse?.id ?? null);
+  const { source } = await searchParams;
+
+  if (source === "review-boxes") {
+    const boxes = selectedCourse
+      ? await prisma.reviewBox.findMany({
+          where: { userId: user.id },
+          orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+          take: 100,
+          select: {
+            id: true,
+            name: true,
+            items: {
+              where: {
+                question: {
+                  isActive: true,
+                  lesson: { section: { curriculum: { courseId: selectedCourse.id } } },
+                },
+              },
+              select: { questionId: true },
+            },
+          },
+        })
+      : [];
+
+    return (
+      <TestBuilder
+        mode="review_boxes"
+        reviewBoxesSource={{
+          backHref: "/tests/training/review-boxes",
+          boxes: boxes.map((box) => ({
+            id: box.id,
+            name: box.name,
+            questionCount: box.items.length,
+            questionIds: box.items.map((item) => item.questionId),
+          })),
+        }}
+      />
+    );
+  }
 
   const [contents, previousTests] = await Promise.all([
     getTestPrepContentGroups(selectedCourse?.id ?? null),
@@ -21,7 +60,7 @@ export default async function NewTrainingTestPage() {
           where: {
             userId: user.id,
             courseId: selectedCourse.id,
-            status: { in: ["completed", "abandoned"] },
+            status: "completed",
           },
           orderBy: [{ completedAt: "desc" }, { createdAt: "desc" }],
           take: 30,
@@ -46,7 +85,7 @@ export default async function NewTrainingTestPage() {
         id: test.id,
         title: test.title,
         questionCount: test.questionCount,
-        status: test.status as "completed" | "abandoned",
+        status: test.status as "completed",
         subjects: normalizeSubjectKeys(test.selectedSubjects),
         date: (test.completedAt ?? test.createdAt).toISOString(),
       }))}

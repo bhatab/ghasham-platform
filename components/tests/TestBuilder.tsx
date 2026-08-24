@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -20,8 +21,6 @@ import {
   Hash,
   History,
   PencilLine,
-  Search,
-  X,
 } from "lucide-react";
 
 import type {
@@ -31,11 +30,9 @@ import type {
 } from "@/lib/test-prep";
 import { cn } from "@/lib/utils";
 import StableButtonContent from "@/components/ui/StableButtonContent";
-import ModalPortal from "@/components/ui/ModalPortal";
-import SelectMenu from "@/components/ui/SelectMenu";
 import { useToast } from "@/components/ui/Toast";
 
-export type TestBuilderMode = "training" | "mock" | "external";
+export type TestBuilderMode = "training" | "mock" | "external" | "review_boxes";
 type DeliveryMode = "electronic" | "paper";
 
 export type ExternalTestSource = {
@@ -50,11 +47,23 @@ export type ExternalTestSource = {
   subjects: TestPrepContentSubject[];
 };
 
+
+export type ReviewBoxTestSource = {
+  title?: string;
+  backHref?: string;
+  boxes: Array<{
+    id: string;
+    name: string;
+    questionCount: number;
+    questionIds: string[];
+  }>;
+};
+
 export type PreviousTrainingTest = {
   id: string;
   title: string;
   questionCount: number;
-  status: "completed" | "abandoned" | "active";
+  status: "completed" | "active";
   date: string;
   subjects: TestPrepSubjectKey[];
 };
@@ -65,21 +74,37 @@ export type TestBuilderProps =
       contents: TestPrepContentGroup[];
       previousTests?: PreviousTrainingTest[];
       externalSource?: never;
+      reviewBoxesSource?: never;
     }
   | {
       mode: "mock";
       contents: TestPrepContentGroup[];
       previousTests?: never;
       externalSource?: never;
+      reviewBoxesSource?: never;
     }
   | {
       mode: "external";
       contents?: never;
       previousTests?: never;
       externalSource: ExternalTestSource;
+      reviewBoxesSource?: never;
+    }
+  | {
+      mode: "review_boxes";
+      contents?: never;
+      previousTests?: never;
+      externalSource?: never;
+      reviewBoxesSource: ReviewBoxTestSource;
     };
 
 const ALL_SUBJECTS: TestPrepSubjectKey[] = ["math", "physics", "chemistry", "biology"];
+
+const ExcludePreviousTestsModal = dynamic(() => import("@/components/tests/ExcludePreviousTestsModal"), {
+  ssr: false,
+  loading: () => null,
+});
+
 
 type SubjectVisual = {
   icon: LucideIcon;
@@ -145,6 +170,8 @@ function LessonPicker({
   emptyLabel: string;
 }) {
   const t = useTranslations("TestPrep");
+  const locale = useLocale();
+  const isArabic = locale.toLowerCase().startsWith("ar");
   const selected = new Set(selectedLessonIds);
 
   if (!subjects.length) {
@@ -186,7 +213,7 @@ function LessonPicker({
                     onClick={() => onSetLessonSelection(subjectLessonIds, !subjectSelected)}
                     className="rounded-lg px-2.5 py-1.5 text-[11px] font-black text-brand transition hover:bg-brand/5"
                   >
-                    {subjectSelected ? "إلغاء تحديد كامل المادة" : "تحديد كامل المادة"}
+                    {subjectSelected ? (isArabic ? "إلغاء تحديد كامل المادة" : "Deselect entire subject") : (isArabic ? "تحديد كامل المادة" : "Select entire subject")}
                   </button>
                 )}
               </div>
@@ -207,7 +234,7 @@ function LessonPicker({
                             onClick={() => onSetLessonSelection(sectionIds, !sectionSelected)}
                             className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-black text-brand transition hover:bg-brand/5"
                           >
-                            {sectionSelected ? "إلغاء تحديد كامل القسم" : "تحديد كامل القسم"}
+                            {sectionSelected ? (isArabic ? "إلغاء تحديد كامل القسم" : "Deselect entire section") : (isArabic ? "تحديد كامل القسم" : "Select entire section")}
                           </button>
                         )}
                       </div>
@@ -282,13 +309,27 @@ function CourseTestBuilder({
   mode,
   contents,
   previousTests = [],
+  reviewBoxesSource,
 }: {
-  mode: "training" | "mock";
+  mode: "training" | "mock" | "review_boxes";
   contents: TestPrepContentGroup[];
   previousTests?: PreviousTrainingTest[];
+  reviewBoxesSource?: ReviewBoxTestSource;
 }) {
   const t = useTranslations("TestPrep");
   const locale = useLocale();
+  const isArabic = locale.toLowerCase().startsWith("ar");
+  const copy = isArabic ? {
+    reviewBuilderTitle: "إنشاء اختبار من صناديق المراجعة", reviewBack: "العودة لصناديق المراجعة", reviewBox: "صندوق مراجعة", questions: "سؤال", noReviewBoxes: "لا توجد صناديق مراجعة تحتوي على أسئلة.",
+    back: "رجوع", allQuestions: "كل الأسئلة", custom: "مخصص", duration: "مدة الاختبار", minute: "دقيقة", noTime: "بدون وقت", perQuestion: "دقيقة ونصف لكل سؤال", shuffle: "خيارات الخلط",
+    exclude: "استبعاد أسئلة من اختبارات سابقة", selected: "محدد", choose: "اختيار", exclusionEmptyOne: "الاختبار المحدد", exclusionEmptyMany: "الاختبارات المحددة", exclusionHelp: "ألغِ بعض الاستبعادات أو اختر دروسًا إضافية.",
+    source: "المصدر", reviewBoxes: "صناديق المراجعة", selectedBoxes: "الصناديق المحددة", boxes: "الصناديق", lessons: "الدروس", time: "الوقت", startReview: "بدء اختبار المراجعة", createPaper: "إنشاء الاختبار الورقي",
+  } : {
+    reviewBuilderTitle: "Create a test from review boxes", reviewBack: "Back to review boxes", reviewBox: "Review box", questions: "questions", noReviewBoxes: "No review boxes with questions are available.",
+    back: "Back", allQuestions: "All questions", custom: "Custom", duration: "Test duration", minute: "minutes", noTime: "No time limit", perQuestion: "1.5 min/question", shuffle: "Shuffle options",
+    exclude: "Exclude questions from previous tests", selected: "selected", choose: "Choose", exclusionEmptyOne: "the selected test", exclusionEmptyMany: "the selected tests", exclusionHelp: "Remove some exclusions or select additional lessons.",
+    source: "Source", reviewBoxes: "Review boxes", selectedBoxes: "Selected boxes", boxes: "Boxes", lessons: "Lessons", time: "Time", startReview: "Start review test", createPaper: "Create paper test",
+  };
   const router = useRouter();
   const toast = useToast();
   const [delivery, setDelivery] = useState<DeliveryMode>("electronic");
@@ -304,8 +345,6 @@ function CourseTestBuilder({
   const [revealMode, setRevealMode] = useState<"immediate" | "after_completion">("after_completion");
   const [excludedTestIds, setExcludedTestIds] = useState<string[]>([]);
   const [excludeModalOpen, setExcludeModalOpen] = useState(false);
-  const [excludeSearch, setExcludeSearch] = useState("");
-  const [excludeSubject, setExcludeSubject] = useState<"all" | TestPrepSubjectKey>("all");
   const [durationChoice, setDurationChoice] = useState<"none" | "per_question" | "custom" | number>("none");
   const [customDurationMinutes, setCustomDurationMinutes] = useState(60);
   const [effectiveAvailableQuestionCount, setEffectiveAvailableQuestionCount] = useState(0);
@@ -340,6 +379,14 @@ function CourseTestBuilder({
 
   const baseAvailableQuestionCount = useMemo(() => {
     const selected = new Set(selectedLessonIds);
+    if (reviewBoxesSource) {
+      const questionIds = new Set<string>();
+      for (const box of reviewBoxesSource.boxes) {
+        if (!selected.has(box.id)) continue;
+        for (const questionId of box.questionIds) questionIds.add(questionId);
+      }
+      return questionIds.size;
+    }
     return selectedSubjectData.reduce(
       (total, subject) => total + subject.lessons.reduce(
         (subjectTotal, lesson) => subjectTotal + (selected.has(lesson.id) ? lesson.questionCount : 0),
@@ -347,7 +394,7 @@ function CourseTestBuilder({
       ),
       0,
     );
-  }, [selectedLessonIds, selectedSubjectData]);
+  }, [reviewBoxesSource, selectedLessonIds, selectedSubjectData]);
 
   useEffect(() => {
     if (!selectedLessonIds.length) {
@@ -400,38 +447,38 @@ function CourseTestBuilder({
   }, [questionCountChoice]);
 
   const automaticTitle = useMemo(() => {
-    const names = selectedSubjects.map((subject) => t(`subjects.${subject}`));
     const isArabic = locale.toLowerCase().startsWith("ar");
-    const subjectText = names.length <= 1
-      ? names[0] ?? (isArabic ? "المحتوى المحدد" : "selected content")
-      : isArabic
-        ? `${names.slice(0, -1).join("، ")} و${names.at(-1)}`
-        : new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(names);
     const date = new Intl.DateTimeFormat(isArabic ? "ar-SA-u-ca-gregory" : "en-GB", {
       day: "numeric",
       month: "long",
       year: "numeric",
     }).format(new Date());
+    if (reviewBoxesSource) {
+      const selected = new Set(selectedLessonIds);
+      const boxNames = reviewBoxesSource.boxes.filter((box) => selected.has(box.id)).map((box) => box.name);
+      const boxText = boxNames.length <= 1
+        ? boxNames[0] ?? (isArabic ? "صناديق المراجعة" : "review boxes")
+        : isArabic
+          ? `${boxNames.slice(0, 2).join("، ")}${boxNames.length > 2 ? ` و${boxNames.length - 2} أخرى` : ""}`
+          : `${boxNames.slice(0, 2).join(", ")}${boxNames.length > 2 ? ` +${boxNames.length - 2}` : ""}`;
+      return isArabic ? `اختبار صناديق المراجعة: ${boxText}` : `Review boxes test: ${boxText}`;
+    }
+    const names = selectedSubjects.map((subject) => t(`subjects.${subject}`));
+    const subjectText = names.length <= 1
+      ? names[0] ?? (isArabic ? "المحتوى المحدد" : "selected content")
+      : isArabic
+        ? `${names.slice(0, -1).join("، ")} و${names.at(-1)}`
+        : new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(names);
     return isArabic ? `اختبار في ${subjectText} بتاريخ ${date}` : `Test in ${subjectText} — ${date}`;
-  }, [locale, selectedSubjects, t]);
+  }, [locale, reviewBoxesSource, selectedLessonIds, selectedSubjects, t]);
 
-  const presetQuestionCounts = useMemo(() => {
-    const presets: number[] = [];
-    if (effectiveAvailableQuestionCount >= 20) presets.push(20);
-    if (effectiveAvailableQuestionCount >= 50) presets.push(50);
-    if (!presets.length && effectiveAvailableQuestionCount >= 10) presets.push(10);
-    return presets;
+  const adaptiveQuestionPreset = useMemo(() => {
+    if (effectiveAvailableQuestionCount <= 1) return null;
+    if (effectiveAvailableQuestionCount >= 20) return 20;
+    if (effectiveAvailableQuestionCount >= 10) return 10;
+    return Math.max(1, Math.floor(effectiveAvailableQuestionCount / 2));
   }, [effectiveAvailableQuestionCount]);
 
-  const filteredPreviousTests = useMemo(() => {
-    const needle = excludeSearch.trim().toLocaleLowerCase(locale);
-    return previousTests.filter((test) => {
-      if (excludeSubject !== "all" && !test.subjects.includes(excludeSubject)) return false;
-      if (!needle) return true;
-      const subjectText = test.subjects.map((subject) => t(`subjects.${subject}`)).join(" ");
-      return `${test.title} ${subjectText}`.toLocaleLowerCase(locale).includes(needle);
-    });
-  }, [excludeSearch, excludeSubject, locale, previousTests, t]);
 
   const resolvedQuestionCount = effectiveAvailableQuestionCount <= 0
     ? 0
@@ -451,13 +498,14 @@ function CourseTestBuilder({
         ? Math.max(1, Math.min(customDurationMinutes, 600))
         : durationChoice;
 
-  const canCreate = mode === "training"
-    && delivery === "electronic"
-    && Boolean(selectedContent)
-    && selectedSubjects.length > 0
-    && selectedLessonIds.length > 0
-    && effectiveAvailableQuestionCount > 0
-    && resolvedQuestionCount > 0;
+  const canCreate = mode === "review_boxes"
+    ? selectedLessonIds.length > 0 && effectiveAvailableQuestionCount > 0 && resolvedQuestionCount > 0
+    : mode === "training"
+      && Boolean(selectedContent)
+      && selectedSubjects.length > 0
+      && selectedLessonIds.length > 0
+      && effectiveAvailableQuestionCount > 0
+      && resolvedQuestionCount > 0;
 
   const selectContent = (contentId: string) => {
     setSelectedContentId(contentId);
@@ -504,22 +552,27 @@ function CourseTestBuilder({
     document.cookie = `training_reveal_mode=${value}; Max-Age=31536000; Path=/; SameSite=Lax`;
   };
 
-  const toggleExcludedTest = (testId: string) => {
-    setExcludedTestIds((current) => current.includes(testId)
-      ? current.filter((id) => id !== testId)
-      : [...current, testId]);
-  };
 
   const createTest = async () => {
-    if (!canCreate || !selectedContent || creating) return;
+    if (!canCreate || creating || (mode !== "review_boxes" && !selectedContent)) return;
     setCreating(true);
     try {
       const response = await fetch("/api/tests/training", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: JSON.stringify(mode === "review_boxes" ? {
+          generationMode: "review_boxes",
+          reviewBoxIds: selectedLessonIds,
+          deliveryMode: "electronic",
+          title: testTitle || automaticTitle,
+          questionCount: resolvedQuestionCount,
+          shuffleQuestions,
+          shuffleChoices,
+          revealMode,
+          durationMinutes: resolvedDurationMinutes,
+        } : {
           deliveryMode: delivery,
-          contentGroupId: selectedContent.id,
+          contentGroupId: selectedContent!.id,
           subjectKeys: selectedSubjects,
           lessonIds: selectedLessonIds,
           title: testTitle,
@@ -547,12 +600,43 @@ function CourseTestBuilder({
 
   return (
     <BuilderShell
-      title={mode === "mock" ? t("builder.mockTitle") : t("builder.title")}
-      backHref="/tests/training"
-      backLabel={t("builder.back")}
+      title={mode === "review_boxes" ? copy.reviewBuilderTitle : mode === "mock" ? t("builder.mockTitle") : t("builder.title")}
+      backHref={mode === "review_boxes" ? (reviewBoxesSource?.backHref ?? "/tests/training/review-boxes") : "/tests/training"}
+      backLabel={mode === "review_boxes" ? copy.reviewBack : t("builder.back")}
     >
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="grid gap-5">
+          {reviewBoxesSource ? (
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <StepHeader number={4} title={t("steps.lessons")} />
+              {reviewBoxesSource.boxes.length ? (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {reviewBoxesSource.boxes.map((box) => {
+                    const active = selectedLessonIds.includes(box.id);
+                    return (
+                      <button
+                        key={box.id}
+                        type="button"
+                        disabled={box.questionCount === 0}
+                        onClick={() => toggleLesson(box.id)}
+                        className={cn(
+                          "min-h-16 w-full rounded-xl border px-4 py-3 text-start transition",
+                          active ? "border-brand bg-brand/5 text-brand ring-1 ring-brand/15" : "border-border bg-background text-foreground hover:border-brand/25 hover:bg-muted/30",
+                          box.questionCount === 0 && "cursor-not-allowed opacity-45",
+                        )}
+                      >
+                        <span className="block text-sm font-black">{`${copy.reviewBox}: ${box.name}`}</span>
+                        <span className="mt-1 block text-[11px] font-bold text-muted-foreground">{box.questionCount} {copy.questions}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-border p-5 text-sm font-bold text-muted-foreground">{copy.noReviewBoxes}</div>
+              )}
+            </section>
+          ) : (
+            <>
           <div className="grid gap-5">
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <StepHeader number={1} title={t("steps.delivery")} />
@@ -569,15 +653,12 @@ function CourseTestBuilder({
                   <button
                     key={value}
                     type="button"
-                    disabled={value === "paper"}
-                    onClick={() => value === "electronic" && setDelivery(value)}
+                    onClick={() => setDelivery(value)}
                     className={cn(
                       "flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-start text-sm font-black transition",
-                      value === "paper"
-                        ? "cursor-not-allowed border-border bg-muted/25 text-muted-foreground opacity-55"
-                        : active
-                          ? "border-brand bg-brand/5 text-brand ring-1 ring-brand/15"
-                          : "border-border bg-background text-foreground hover:border-brand/25 hover:bg-muted/30",
+                      active
+                        ? "border-brand bg-brand/5 text-brand ring-1 ring-brand/15"
+                        : "border-border bg-background text-foreground hover:border-brand/25 hover:bg-muted/30",
                     )}
                   >
                     <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", active ? "bg-brand text-white" : "bg-muted text-muted-foreground")}>
@@ -670,6 +751,9 @@ function CourseTestBuilder({
             />
           </section>
 
+            </>
+          )}
+
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <StepHeader number={5} title={t("steps.settings")} />
             <div className="grid gap-4 lg:grid-cols-2">
@@ -699,27 +783,27 @@ function CourseTestBuilder({
                       onChange={(event) => setCustomQuestionCount(Math.max(1, Math.min(effectiveAvailableQuestionCount || 1, Number(event.target.value) || 1)))}
                       className="h-10 w-full rounded-xl border border-brand bg-background pe-20 ps-3 text-sm font-black outline-none [appearance:textfield] focus:ring-2 focus:ring-brand/10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
-                    <button type="button" onClick={() => setQuestionCountChoice("all")} className="absolute end-1.5 top-1/2 h-7 -translate-y-1/2 rounded-lg px-2 text-[11px] font-black text-muted-foreground transition hover:bg-muted">رجوع</button>
+                    <button type="button" onClick={() => setQuestionCountChoice("all")} className="absolute end-1.5 top-1/2 h-7 -translate-y-1/2 rounded-lg px-2 text-[11px] font-black text-muted-foreground transition hover:bg-muted">{copy.back}</button>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={!effectiveAvailableQuestionCount} onClick={() => setQuestionCountChoice("all")} className={cn("h-9 rounded-xl border px-3 text-xs font-black transition", questionCountChoice === "all" ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:bg-muted", !effectiveAvailableQuestionCount && "opacity-50")}>كل الأسئلة ({effectiveAvailableQuestionCount})</button>
-                    {presetQuestionCounts.map((count) => (
-                      <button key={count} type="button" onClick={() => setQuestionCountChoice(count)} className={cn("h-9 rounded-xl border px-3 text-xs font-black transition", questionCountChoice === count ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:bg-muted")}>{count} سؤال</button>
-                    ))}
-                    <button type="button" disabled={!effectiveAvailableQuestionCount} onClick={() => setQuestionCountChoice("custom")} className="h-9 rounded-xl border border-border bg-background px-3 text-xs font-black transition hover:border-brand/30 hover:bg-muted disabled:opacity-50">مخصص</button>
+                  <div className="grid min-w-0 grid-cols-3 gap-2">
+                    <button type="button" disabled={!effectiveAvailableQuestionCount} onClick={() => setQuestionCountChoice("all")} className={cn("h-9 w-full rounded-xl border px-3 text-xs font-black transition", questionCountChoice === "all" ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:bg-muted", !effectiveAvailableQuestionCount && "opacity-50")}>{copy.allQuestions} ({effectiveAvailableQuestionCount})</button>
+                    {adaptiveQuestionPreset && (
+                      <button type="button" onClick={() => setQuestionCountChoice(adaptiveQuestionPreset)} className={cn("h-9 w-full rounded-xl border px-3 text-xs font-black transition", questionCountChoice === adaptiveQuestionPreset ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:bg-muted")}>{adaptiveQuestionPreset} {copy.questions}</button>
+                    )}
+                    <button type="button" disabled={!effectiveAvailableQuestionCount} onClick={() => setQuestionCountChoice("custom")} className="h-9 w-full rounded-xl border border-border bg-background px-3 text-xs font-black transition hover:border-brand/30 hover:bg-muted disabled:opacity-50">{copy.custom}</button>
                   </div>
                 )}
               </div>
 
               <div className="grid gap-2">
                 <span className="flex items-center gap-2 text-sm font-black text-foreground"><Eye className="size-4 text-brand" />{t("settings.revealTitle")}</span>
-                <div className="flex flex-wrap gap-2">
-                  <label className={cn("flex h-9 cursor-pointer items-center rounded-xl border px-3 text-xs font-bold transition", revealMode === "after_completion" ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:border-brand/25 hover:bg-muted/30")}>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className={cn("flex h-9 w-full cursor-pointer items-center justify-center rounded-xl border px-3 text-xs font-bold transition", revealMode === "after_completion" ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:border-brand/25 hover:bg-muted/30")}>
                     <input type="radio" name="revealMode" checked={revealMode === "after_completion"} onChange={() => updateRevealMode("after_completion")} className="sr-only" />
                     {t("settings.revealEnd")}
                   </label>
-                  <label className={cn("flex h-9 cursor-pointer items-center rounded-xl border px-3 text-xs font-bold transition", revealMode === "immediate" ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:border-brand/25 hover:bg-muted/30")}>
+                  <label className={cn("flex h-9 w-full cursor-pointer items-center justify-center rounded-xl border px-3 text-xs font-bold transition", revealMode === "immediate" ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:border-brand/25 hover:bg-muted/30")}>
                     <input type="radio" name="revealMode" checked={revealMode === "immediate"} onChange={() => updateRevealMode("immediate")} className="sr-only" />
                     {t("settings.revealImmediate")}
                   </label>
@@ -727,7 +811,7 @@ function CourseTestBuilder({
               </div>
 
               <div className="grid content-start gap-2">
-                <span className="flex items-center gap-2 text-sm font-black text-foreground"><Clock3 className="size-4 text-brand" />مدة الاختبار</span>
+                <span className="flex items-center gap-2 text-sm font-black text-foreground"><Clock3 className="size-4 text-brand" />{copy.duration}</span>
                 {durationChoice === "custom" ? (
                   <div className="relative">
                     <input
@@ -739,24 +823,24 @@ function CourseTestBuilder({
                       onChange={(event) => setCustomDurationMinutes(Math.max(1, Math.min(600, Number(event.target.value) || 1)))}
                       className="h-10 w-full rounded-xl border border-brand bg-background pe-28 ps-3 text-sm font-black outline-none [appearance:textfield] focus:ring-2 focus:ring-brand/10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
-                    <span className="absolute end-14 top-1/2 -translate-y-1/2 text-[11px] font-bold text-muted-foreground">دقيقة</span>
-                    <button type="button" onClick={() => setDurationChoice("none")} className="absolute end-1.5 top-1/2 h-7 -translate-y-1/2 rounded-lg px-2 text-[11px] font-black text-muted-foreground transition hover:bg-muted">رجوع</button>
+                    <span className="absolute end-14 top-1/2 -translate-y-1/2 text-[11px] font-bold text-muted-foreground">{copy.minute}</span>
+                    <button type="button" onClick={() => setDurationChoice("none")} className="absolute end-1.5 top-1/2 h-7 -translate-y-1/2 rounded-lg px-2 text-[11px] font-black text-muted-foreground transition hover:bg-muted">{copy.back}</button>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {(["none", 60, "per_question", "custom"] as const).map((value) => (
-                      <button key={String(value)} type="button" onClick={() => setDurationChoice(value)} className={cn("h-9 rounded-xl border px-3 text-xs font-black transition", durationChoice === value ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:bg-muted")}>{value === "none" ? "بدون وقت" : value === "per_question" ? "دقيقة ونصف لكل سؤال" : value === "custom" ? "مخصص" : `${value} دقيقة`}</button>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2">
+                    {(["none", "per_question", "custom"] as const).map((value) => (
+                      <button key={String(value)} type="button" onClick={() => setDurationChoice(value)} className={cn("h-9 min-w-0 w-full whitespace-nowrap rounded-xl border px-1.5 text-[10px] font-black leading-none transition sm:px-2 sm:text-[11px]", durationChoice === value ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:bg-muted")}>{value === "none" ? copy.noTime : value === "per_question" ? copy.perQuestion : copy.custom}</button>
                     ))}
                   </div>
                 )}
               </div>
 
               <div className="grid content-start gap-2">
-                <span className="flex items-center gap-2 text-sm font-black text-foreground"><Shuffle className="size-4 text-brand" />خيارات الخلط</span>
-                <div className="flex flex-wrap gap-2">
+                <span className="flex items-center gap-2 text-sm font-black text-foreground"><Shuffle className="size-4 text-brand" />{copy.shuffle}</span>
+                <div className="grid grid-cols-2 gap-2">
                   <label
                     className={cn(
-                      "flex h-9 items-center rounded-xl border px-3 text-xs font-bold transition",
+                      "flex h-9 w-full items-center justify-center rounded-xl border px-3 text-xs font-bold transition",
                       shuffleQuestions ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:border-brand/25 hover:bg-muted/30",
                       questionShuffleRequired ? "cursor-not-allowed" : "cursor-pointer",
                     )}
@@ -770,7 +854,7 @@ function CourseTestBuilder({
                     />
                     {t("settings.shuffleQuestions")}
                   </label>
-                  <label className={cn("flex h-9 cursor-pointer items-center rounded-xl border px-3 text-xs font-bold transition", shuffleChoices ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:border-brand/25 hover:bg-muted/30")}>
+                  <label className={cn("flex h-9 w-full cursor-pointer items-center justify-center rounded-xl border px-3 text-xs font-bold transition", shuffleChoices ? "border-brand bg-brand/5 text-brand" : "border-border bg-background hover:border-brand/25 hover:bg-muted/30")}>
                     <input type="checkbox" checked={shuffleChoices} onChange={(event) => setShuffleChoices(event.target.checked)} className="sr-only" />
                     {t("settings.shuffleChoices")}
                   </label>
@@ -783,15 +867,17 @@ function CourseTestBuilder({
                   onClick={() => setExcludeModalOpen(true)}
                   className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-brand/30 bg-background px-4 text-start transition hover:border-brand/50 hover:bg-brand/[0.04] lg:col-span-2"
                 >
-                  <span className="flex items-center gap-2 text-sm font-black text-foreground"><History className="size-4 text-brand" />استبعاد أسئلة من اختبارات سابقة</span>
-                  <span className={cn("rounded-lg px-2.5 py-1 text-[11px] font-black", excludedTestIds.length ? "bg-brand/10 text-brand" : "bg-muted text-muted-foreground")}>{excludedTestIds.length ? `${excludedTestIds.length} محدد` : "اختيار"}</span>
+                  <span className="flex items-center gap-2 text-sm font-black text-foreground"><History className="size-4 text-brand" />{copy.exclude}</span>
+                  <span className={cn("rounded-lg px-2.5 py-1 text-[11px] font-black", excludedTestIds.length ? "bg-brand/10 text-brand" : "bg-muted text-muted-foreground")}>{excludedTestIds.length ? `${excludedTestIds.length} ${copy.selected}` : copy.choose}</span>
                 </button>
               )}
 
               {selectedLessonIds.length > 0 && effectiveAvailableQuestionCount === 0 && !availabilityLoading && (
                 <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm font-bold text-amber-700 dark:text-amber-300 lg:col-span-2">
                   {excludedTestIds.length > 0 && baseAvailableQuestionCount > 0
-                    ? `لا توجد أسئلة متاحة بعد استبعاد أسئلة ${excludedTestIds.length === 1 ? "الاختبار المحدد" : "الاختبارات المحددة"}. ألغِ بعض الاستبعادات أو اختر دروسًا إضافية.`
+                    ? (isArabic
+                      ? `لا توجد أسئلة متاحة بعد استبعاد أسئلة ${excludedTestIds.length === 1 ? copy.exclusionEmptyOne : copy.exclusionEmptyMany}. ${copy.exclusionHelp}`
+                      : `No questions remain after excluding questions from ${excludedTestIds.length === 1 ? copy.exclusionEmptyOne : copy.exclusionEmptyMany}. ${copy.exclusionHelp}`)
                     : t("noQuestionsAvailable")}
                 </p>
               )}
@@ -809,36 +895,51 @@ function CourseTestBuilder({
           </div>
 
           <div className="mt-4 grid gap-3">
-            <div className="rounded-xl bg-muted/30 p-4">
-              <p className="text-xs font-bold text-muted-foreground">{t("summary.delivery")}</p>
-              <p className="mt-1 text-sm font-black text-foreground">{t(delivery)}</p>
-            </div>
-            <div className="rounded-xl bg-muted/30 p-4">
-              <p className="text-xs font-bold text-muted-foreground">{t("summary.content")}</p>
-              <p className="mt-1 text-sm font-black text-foreground">{selectedContent?.name ?? t("noneSelected")}</p>
-            </div>
-            <div className="rounded-xl bg-muted/30 p-4">
-              <p className="text-xs font-bold text-muted-foreground">{t("summary.subjects")}</p>
-              <p className="mt-1 text-sm font-black text-foreground">
-                {selectedSubjects.length
-                  ? selectedSubjects.map((item) => t(`subjects.${item}`)).join(" • ")
-                  : t("noneSelected")}
-              </p>
-            </div>
+            {reviewBoxesSource ? (
+              <>
+                <div className="rounded-xl bg-muted/30 p-4">
+                  <p className="text-xs font-bold text-muted-foreground">{copy.source}</p>
+                  <p className="mt-1 text-sm font-black text-foreground">{copy.reviewBoxes}</p>
+                </div>
+                <div className="rounded-xl bg-muted/30 p-4">
+                  <p className="text-xs font-bold text-muted-foreground">{copy.selectedBoxes}</p>
+                  <p className="mt-1 text-sm font-black text-foreground">{selectedLessonIds.length}</p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="rounded-xl bg-muted/30 p-4">
+                  <p className="text-xs font-bold text-muted-foreground">{t("summary.delivery")}</p>
+                  <p className="mt-1 text-sm font-black text-foreground">{t(delivery)}</p>
+                </div>
+                <div className="rounded-xl bg-muted/30 p-4">
+                  <p className="text-xs font-bold text-muted-foreground">{t("summary.content")}</p>
+                  <p className="mt-1 text-sm font-black text-foreground">{selectedContent?.name ?? t("noneSelected")}</p>
+                </div>
+                <div className="rounded-xl bg-muted/30 p-4">
+                  <p className="text-xs font-bold text-muted-foreground">{t("summary.subjects")}</p>
+                  <p className="mt-1 text-sm font-black text-foreground">
+                    {selectedSubjects.length
+                      ? selectedSubjects.map((item) => t(`subjects.${item}`)).join(" • ")
+                      : t("noneSelected")}
+                  </p>
+                </div>
+              </>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl bg-muted/30 p-3">
-                <p className="text-[10px] font-bold text-muted-foreground">الدروس</p>
+                <p className="text-[10px] font-bold text-muted-foreground">{reviewBoxesSource ? copy.boxes : copy.lessons}</p>
                 <p className="mt-1 text-sm font-black text-foreground">{selectedLessonIds.length}</p>
               </div>
               <div className="rounded-xl bg-muted/30 p-3">
-                <p className="text-[10px] font-bold text-muted-foreground">الأسئلة</p>
+                <p className="text-[10px] font-bold text-muted-foreground">{copy.questions}</p>
                 <p className="mt-1 text-sm font-black text-foreground">{resolvedQuestionCount}</p>
               </div>
             </div>
             {resolvedDurationMinutes && (
               <div className="rounded-xl bg-muted/30 p-4">
-                <p className="text-xs font-bold text-muted-foreground">الوقت</p>
-                <p className="mt-1 text-sm font-black text-foreground">{resolvedDurationMinutes} دقيقة</p>
+                <p className="text-xs font-bold text-muted-foreground">{copy.time}</p>
+                <p className="mt-1 text-sm font-black text-foreground">{resolvedDurationMinutes} {copy.minute}</p>
               </div>
             )}
           </div>
@@ -849,74 +950,18 @@ function CourseTestBuilder({
             onClick={() => void createTest()}
             className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-black text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <StableButtonContent loading={creating}>{t("startTestButton")}</StableButtonContent>
+            <StableButtonContent loading={creating}>{mode === "review_boxes" ? copy.startReview : delivery === "paper" ? copy.createPaper : t("startTestButton")}</StableButtonContent>
           </button>
         </aside>
       </div>
 
-      {excludeModalOpen && (
-        <ModalPortal>
-          <div className="fixed inset-0 z-[100] grid place-items-center bg-black/45 p-4" onMouseDown={() => setExcludeModalOpen(false)}>
-            <div className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
-              <div className="flex items-center justify-between gap-4 border-b border-border p-4 sm:p-5">
-                <div>
-                  <h2 className="text-base font-black text-foreground">استبعاد اختبارات سابقة</h2>
-                  <p className="mt-1 text-xs font-semibold text-muted-foreground">لن تظهر أسئلة الاختبارات المحددة في الاختبار الجديد.</p>
-                </div>
-                <button type="button" onClick={() => setExcludeModalOpen(false)} className="grid size-9 shrink-0 place-items-center rounded-xl border border-border hover:bg-muted" aria-label="إغلاق"><X className="size-4" /></button>
-              </div>
-
-              <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-[minmax(0,1fr)_190px]">
-                <label className="relative block">
-                  <Search className="absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <input value={excludeSearch} onChange={(event) => setExcludeSearch(event.target.value)} placeholder="ابحث باسم الاختبار أو المادة" className="h-10 w-full rounded-xl border border-border bg-background pe-10 ps-3 text-sm font-bold outline-none focus:border-brand" />
-                </label>
-                <SelectMenu<"all" | TestPrepSubjectKey>
-                  value={excludeSubject}
-                  onValueChange={setExcludeSubject}
-                  options={[
-                    { value: "all" as const, label: "كل المواد" },
-                    ...ALL_SUBJECTS.map((subject) => ({ value: subject, label: t(`subjects.${subject}`) })),
-                  ]}
-                  ariaLabel="فلترة الاختبارات حسب المادة"
-                />
-              </div>
-
-              <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-                {filteredPreviousTests.length ? (
-                  <div className="grid gap-2">
-                    {filteredPreviousTests.map((test) => {
-                      const checked = excludedTestIds.includes(test.id);
-                      return (
-                        <label key={test.id} className={cn("flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 transition", checked ? "border-brand/35 bg-brand/5" : "border-border hover:bg-muted/35")}>
-                          <input type="checkbox" checked={checked} onChange={() => toggleExcludedTest(test.id)} className="size-4 shrink-0 accent-brand" />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-black text-foreground">{test.title}</span>
-                            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-bold text-muted-foreground">
-                              <span>{test.questionCount} سؤال</span>
-                              <span>•</span>
-                              <span>{test.subjects.length ? test.subjects.map((subject) => t(`subjects.${subject}`)).join("، ") : "مواد متعددة"}</span>
-                              <span>•</span>
-                              <span>{new Intl.DateTimeFormat(locale.startsWith("ar") ? "ar-SA-u-ca-gregory" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(test.date))}</span>
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="grid min-h-40 place-items-center text-sm font-bold text-muted-foreground">لا توجد اختبارات تطابق البحث.</div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-t border-border p-4">
-                <button type="button" onClick={() => setExcludedTestIds([])} className="text-xs font-black text-muted-foreground hover:text-foreground">مسح التحديد</button>
-                <button type="button" onClick={() => setExcludeModalOpen(false)} className="h-10 rounded-xl bg-brand px-5 text-sm font-black text-white hover:bg-brand-hover">تم</button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+      <ExcludePreviousTestsModal
+        open={excludeModalOpen}
+        tests={previousTests}
+        selectedIds={excludedTestIds}
+        onChange={setExcludedTestIds}
+        onClose={() => setExcludeModalOpen(false)}
+      />
     </BuilderShell>
   );
 }
@@ -973,6 +1018,9 @@ function ExternalTestBuilder({ source }: { source: ExternalTestSource }) {
 export default function TestBuilder(props: TestBuilderProps) {
   if (props.mode === "external") {
     return <ExternalTestBuilder source={props.externalSource} />;
+  }
+  if (props.mode === "review_boxes") {
+    return <CourseTestBuilder mode="review_boxes" contents={[]} reviewBoxesSource={props.reviewBoxesSource} />;
   }
 
   return <CourseTestBuilder mode={props.mode} contents={props.contents} previousTests={props.mode === "training" ? props.previousTests ?? [] : []} />;

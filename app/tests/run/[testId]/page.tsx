@@ -10,6 +10,7 @@ export default async function TrainingTestRunPage({ params }: { params: Promise<
   const { testId } = await params;
   const session = await getTrainingSessionSnapshot(testId, user);
   if (!session) notFound();
+  if (session.deliveryMode === "paper" && session.status !== "completed") redirect(`/tests/print/${testId}`);
   const start = Math.max(0, session.currentPosition - 5);
   const end = Math.min(session.questionCount - 1, session.currentPosition + 5);
   const initialQuestions = await getTrainingQuestionWindow({ testId, userId: user.id, start, end });
