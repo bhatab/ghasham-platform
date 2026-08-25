@@ -5,6 +5,7 @@ allowBuilds:
   bcrypt: true
   esbuild: true
   prisma: true
+  puppeteer: false
   sharp: true
   unrs-resolver: true
 minimumReleaseAgeExclude:

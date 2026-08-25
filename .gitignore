@@ -40,3 +40,5 @@ next-env.d.ts
 !/storage/books/.gitkeep
 /public/uploads/*
 !/public/uploads/.gitkeep
+
+certificates

@@ -11,12 +11,13 @@ export default async function PaperTestPrintPage({
   searchParams,
 }: {
   params: Promise<{ testId: string }>;
-  searchParams: Promise<{ download?: string }>;
+  searchParams: Promise<{ download?: string; render?: string }>;
 }) {
   const user = await getCurrentUser();
   const locale = await getLocale();
   const t = await getTranslations("TestPrep");
   if (!user) redirect("/login");
+
   const [{ testId }, query] = await Promise.all([params, searchParams]);
 
   const test = await prisma.trainingTest.findFirst({
@@ -68,6 +69,7 @@ export default async function PaperTestPrintPage({
   return (
     <PaperTestPrint
       locale={locale}
+      renderOnly={query.render === "1"}
       autoDownload={query.download === "1"}
       test={{
         id: test.id,
