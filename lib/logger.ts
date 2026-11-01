@@ -1,6 +1,12 @@
 import prisma from "@/lib/prisma";
 import type { Prisma } from "@/app/generated/prisma/client";
 
+export function maskPhoneForLog(phone: string | null | undefined): string | null {
+  const value = String(phone ?? "").trim();
+  if (!value) return null;
+  return `***${value.slice(-4)}`;
+}
+
 /**
  * Internal logger to track system events.
  * Logs are saved to the AuditLog table in the database for monitoring and security.

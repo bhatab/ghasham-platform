@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { BookSubject, type BookSubject as BookSubjectValue } from "@/app/generated/prisma/enums";
 import { getAdminCourseActor } from "@/lib/admin";
 import prisma from "@/lib/prisma";
+import { parseYoutubeVideoId } from "@/lib/youtube";
+import { telegramApi, telegramTokenFromEncrypted } from "@/lib/telegram";
 
 function cleanName(value: FormDataEntryValue | null) {
   return String(value ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
@@ -15,29 +17,15 @@ function parseSubject(value: FormDataEntryValue | null): BookSubjectValue | null
   return Object.values(BookSubject).includes(subject as BookSubjectValue) ? (subject as BookSubjectValue) : null;
 }
 
-function parseYoutubeVideoId(value: string) {
-  const input = value.trim();
-  if (/^[A-Za-z0-9_-]{6,32}$/.test(input)) return input;
-  try {
-    const url = new URL(input);
-    if (url.hostname === "youtu.be") return url.pathname.split("/").filter(Boolean)[0] ?? "";
-    if (url.hostname.includes("youtube.com")) {
-      if (url.searchParams.get("v")) return url.searchParams.get("v") ?? "";
-      const parts = url.pathname.split("/").filter(Boolean);
-      const marker = parts.findIndex((part) => ["embed", "shorts", "live"].includes(part));
-      if (marker >= 0) return parts[marker + 1] ?? "";
-    }
-  } catch {
-    return "";
-  }
-  return "";
-}
-
 function refreshCourseLessonAdmin(courseId: string, curriculumId?: string) {
   revalidatePath(`/admin/courses/${courseId}/instructors`);
   revalidatePath(`/admin/courses/${courseId}/questions`);
   revalidatePath(`/admin/courses/${courseId}/curricula`);
-  if (curriculumId) revalidatePath(`/admin/courses/${courseId}/curricula/${curriculumId}`);
+  revalidatePath(`/admin/courses/${courseId}/explanations`);
+  if (curriculumId) {
+    revalidatePath(`/admin/courses/${courseId}/curricula/${curriculumId}`);
+    revalidatePath(`/admin/courses/${courseId}/explanations/${curriculumId}`);
+  }
   revalidatePath("/lessons");
 }
 
@@ -69,9 +57,8 @@ export async function createInstructor(formData: FormData): Promise<void> {
 export async function renameInstructor(formData: FormData): Promise<void> {
   const instructorId = String(formData.get("instructorId") ?? "");
   const name = cleanName(formData.get("name"));
-  const subject = parseSubject(formData.get("subject"));
   const instructor = await prisma.instructor.findUnique({ where: { id: instructorId }, select: { courseId: true } });
-  if (!instructor || !name || !subject) return;
+  if (!instructor || !name) return;
   const guard = await getAdminCourseActor(instructor.courseId, { permission: "COURSES_EDIT" });
   if (!guard) return;
 
@@ -81,7 +68,20 @@ export async function renameInstructor(formData: FormData): Promise<void> {
   });
   if (duplicate) return;
 
-  await prisma.instructor.update({ where: { id: instructorId }, data: { name, subject } });
+  await prisma.instructor.update({
+    where: { id: instructorId },
+    data: { name, isActive: String(formData.get("isActive") ?? "") === "true" },
+  });
+  refreshCourseLessonAdmin(instructor.courseId);
+}
+
+export async function deleteInstructor(formData: FormData): Promise<void> {
+  const instructorId = String(formData.get("instructorId") ?? "");
+  const instructor = await prisma.instructor.findUnique({ where: { id: instructorId }, select: { courseId: true } });
+  if (!instructor) return;
+  const guard = await getAdminCourseActor(instructor.courseId, { permission: "COURSES_EDIT" });
+  if (!guard) return;
+  await prisma.instructor.delete({ where: { id: instructorId } });
   refreshCourseLessonAdmin(instructor.courseId);
 }
 
@@ -112,73 +112,72 @@ async function getLessonAdminContext(lessonId: string) {
 export async function saveLessonVideo(formData: FormData): Promise<void> {
   const lessonId = String(formData.get("lessonId") ?? "");
   const instructorId = String(formData.get("instructorId") ?? "");
-  const youtubeVideoId = parseYoutubeVideoId(String(formData.get("youtube") ?? ""));
+  const youtubeVideoId = parseYoutubeVideoId(String(formData.get("youtube") ?? "")) ?? "";
   const context = await getLessonAdminContext(lessonId);
   if (!context || !instructorId || !youtubeVideoId) return;
 
   const instructor = await prisma.instructor.findFirst({
-    where: {
-      id: instructorId,
-      courseId: context.lesson.section.curriculum.courseId,
-      subject: context.lesson.section.curriculum.subject,
-      isActive: true,
-    },
+    where: { id: instructorId, courseId: context.lesson.section.curriculum.courseId, subject: context.lesson.section.curriculum.subject, isActive: true },
     select: { id: true },
   });
   if (!instructor) return;
-
   const existingCount = await prisma.lessonVideo.count({ where: { lessonId } });
-  const shouldDefault = existingCount === 0;
-  await prisma.$transaction(async (tx) => {
-    if (shouldDefault) await tx.lessonVideo.updateMany({ where: { lessonId }, data: { isDefault: false } });
-    await tx.lessonVideo.upsert({
-      where: { lessonId_instructorId: { lessonId, instructorId } },
-      create: {
-        lessonId,
-        instructorId,
-        youtubeVideoId,
-        isDefault: shouldDefault,
-        sortOrder: (existingCount + 1) * 10,
-      },
-      update: { youtubeVideoId, ...(shouldDefault ? { isDefault: true } : {}) },
-    });
+  await prisma.lessonVideo.upsert({
+    where: { lessonId_instructorId: { lessonId, instructorId } },
+    create: { lessonId, instructorId, youtubeVideoId, isDefault: false, sortOrder: (existingCount + 1) * 10 },
+    update: { youtubeVideoId, isDefault: false },
   });
   refreshCourseLessonAdmin(context.lesson.section.curriculum.courseId, context.lesson.section.curriculumId);
 }
 
-export async function setDefaultLessonVideo(formData: FormData): Promise<void> {
-  const videoId = String(formData.get("videoId") ?? "");
-  const video = await prisma.lessonVideo.findUnique({
-    where: { id: videoId },
-    select: { lessonId: true, lesson: { select: { section: { select: { curriculumId: true, curriculum: { select: { courseId: true } } } } } } },
+export async function approveTeacherExplanation(formData: FormData): Promise<void> {
+  const lessonId = String(formData.get("lessonId") ?? "");
+  const instructorId = String(formData.get("instructorId") ?? "");
+  const submissionId = String(formData.get("submissionId") ?? "");
+  const youtubeVideoId = parseYoutubeVideoId(String(formData.get("youtube") ?? "")) ?? "";
+  const context = await getLessonAdminContext(lessonId);
+  if (!context || !instructorId || !youtubeVideoId) return;
+  const instructor = await prisma.instructor.findFirst({ where: { id: instructorId, courseId: context.lesson.section.curriculum.courseId, subject: context.lesson.section.curriculum.subject, isActive: true }, select: { id: true } });
+  if (!instructor) return;
+  const existingCount = await prisma.lessonVideo.count({ where: { lessonId } });
+  await prisma.$transaction(async (tx) => {
+    await tx.lessonVideo.upsert({
+      where: { lessonId_instructorId: { lessonId, instructorId } },
+      create: { lessonId, instructorId, youtubeVideoId, isDefault: false, sortOrder: (existingCount + 1) * 10 },
+      update: { youtubeVideoId, isDefault: false },
+    });
+    if (submissionId) await tx.telegramTeacherSubmission.updateMany({ where: { id: submissionId, lessonId, status: "pending" }, data: { status: "approved", rejectionReason: null } });
   });
-  if (!video) return;
-  const courseId = video.lesson.section.curriculum.courseId;
-  const guard = await getAdminCourseActor(courseId, { permission: "COURSES_EDIT" });
+  refreshCourseLessonAdmin(context.lesson.section.curriculum.courseId, context.lesson.section.curriculumId);
+}
+
+export async function rejectTeacherExplanation(formData: FormData): Promise<void> {
+  const submissionId = String(formData.get("submissionId") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 500);
+  if (!submissionId || !reason) return;
+  const submission = await prisma.telegramTeacherSubmission.findUnique({
+    where: { id: submissionId },
+    select: { id: true, status: true, botId: true, lesson: { select: { title: true, section: { select: { curriculumId: true, curriculum: { select: { courseId: true } } } } } }, identity: { select: { telegramUserId: true } }, bot: { select: { tokenEncrypted: true } } },
+  });
+  if (!submission || submission.status !== "pending") return;
+  const guard = await getAdminCourseActor(submission.lesson.section.curriculum.courseId, { permission: "COURSES_EDIT" });
   if (!guard) return;
-  await prisma.$transaction([
-    prisma.lessonVideo.updateMany({ where: { lessonId: video.lessonId }, data: { isDefault: false } }),
-    prisma.lessonVideo.update({ where: { id: videoId }, data: { isDefault: true } }),
-  ]);
-  refreshCourseLessonAdmin(courseId, video.lesson.section.curriculumId);
+  await prisma.telegramTeacherSubmission.update({ where: { id: submission.id }, data: { status: "rejected", rejectionReason: reason } });
+  const token = telegramTokenFromEncrypted(submission.bot.tokenEncrypted);
+  if (token && submission.identity.telegramUserId) {
+    await telegramApi(token, "sendMessage", { chat_id: submission.identity.telegramUserId, text: `تم رفض شرح درس «${submission.lesson.title}».\nالسبب: ${reason}` }).catch(() => undefined);
+  }
+  refreshCourseLessonAdmin(submission.lesson.section.curriculum.courseId, submission.lesson.section.curriculumId);
 }
 
 export async function deleteLessonVideo(formData: FormData): Promise<void> {
   const videoId = String(formData.get("videoId") ?? "");
-  const video = await prisma.lessonVideo.findUnique({
-    where: { id: videoId },
-    select: { lessonId: true, isDefault: true, lesson: { select: { section: { select: { curriculumId: true, curriculum: { select: { courseId: true } } } } } } },
-  });
+  const video = await prisma.lessonVideo.findUnique({ where: { id: videoId }, select: { lesson: { select: { section: { select: { curriculumId: true, curriculum: { select: { courseId: true } } } } } } } });
   if (!video) return;
   const courseId = video.lesson.section.curriculum.courseId;
   const guard = await getAdminCourseActor(courseId, { permission: "COURSES_EDIT" });
   if (!guard) return;
-
   await prisma.lessonVideo.delete({ where: { id: videoId } });
-  if (video.isDefault) {
-    const next = await prisma.lessonVideo.findFirst({ where: { lessonId: video.lessonId }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true } });
-    if (next) await prisma.lessonVideo.update({ where: { id: next.id }, data: { isDefault: true } });
-  }
   refreshCourseLessonAdmin(courseId, video.lesson.section.curriculumId);
 }
 

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getAdminActor } from "@/lib/admin";
-import { logEvent } from "@/lib/logger";
+import { logEvent, maskPhoneForLog } from "@/lib/logger";
 import prisma from "@/lib/prisma";
 import { normalizePhoneFromFormData } from "@/lib/phone";
 
@@ -32,16 +32,18 @@ async function canManagePendingStudent(user: { id: string; isAdmin: boolean }, i
   return hasScope ? pending : null;
 }
 
-export async function upsertPendingStudent(formData: FormData): Promise<void> {
+export type PendingStudentActionResult = { ok: boolean; error?: "INVALID" | "PHONE_IN_USE" | "BANNED" | "OUT_OF_SCOPE" | "NOT_FOUND" | "FAILED" };
+
+export async function upsertPendingStudent(formData: FormData): Promise<PendingStudentActionResult> {
   const guard = await getAdminActor({ anyOf: ["USERS_CREATE", "USERS_EDIT", "ALLOWLIST_EDIT"] });
-  if (!guard) return;
+  if (!guard) return { ok: false, error: "OUT_OF_SCOPE" };
 
   const originalPhone = String(formData.get("originalPhone") ?? "");
   const phone = normalizePhoneFromFormData(formData);
   const firstName = String(formData.get("firstName") ?? "").trim().slice(0, 80);
   const lastName = String(formData.get("lastName") ?? "").trim().slice(0, 80);
   const courseIds = [...new Set(formData.getAll("courseIds").map(String).filter(Boolean))].slice(0, 30);
-  if (!phone || !firstName || courseIds.length === 0) return;
+  if (!phone || !firstName || courseIds.length === 0) return { ok: false, error: "INVALID" };
 
   const [registered, banned, courses, existingPending] = await Promise.all([
     prisma.user.findUnique({ where: { phone }, select: { id: true } }),
@@ -62,11 +64,13 @@ export async function upsertPendingStudent(formData: FormData): Promise<void> {
         })
       : null,
   ]);
-  if (registered || banned || courses.length !== courseIds.length) return;
-  if (originalPhone && !existingPending) return;
+  if (registered) return { ok: false, error: "PHONE_IN_USE" };
+  if (banned) return { ok: false, error: "BANNED" };
+  if (courses.length !== courseIds.length) return { ok: false, error: "OUT_OF_SCOPE" };
+  if (originalPhone && !existingPending) return { ok: false, error: "NOT_FOUND" };
   if (originalPhone && originalPhone !== phone) {
     const conflict = await prisma.knownAllowed.findUnique({ where: { phone }, select: { id: true } });
-    if (conflict) return;
+    if (conflict) return { ok: false, error: "PHONE_IN_USE" };
   }
 
   let courseCodes = courses.map((course) => course.shortCode);
@@ -97,10 +101,11 @@ export async function upsertPendingStudent(formData: FormData): Promise<void> {
     } else {
       await prisma.knownAllowed.upsert({ where: { phone }, create: data, update: data });
     }
-  } catch { return; }
+  } catch { return { ok: false, error: "FAILED" }; }
 
-  await logEvent(originalPhone ? "ADMIN_UPDATE_PENDING_STUDENT" : "ADMIN_CREATE_PENDING_STUDENT", { actorId: guard.user.id, phone, courseIds });
+  await logEvent(originalPhone ? "ADMIN_UPDATE_PENDING_STUDENT" : "ADMIN_CREATE_PENDING_STUDENT", { actorId: guard.user.id, phone: maskPhoneForLog(phone), courseIds });
   refreshAccessPages();
+  return { ok: true };
 }
 
 export async function removePendingStudent(formData: FormData): Promise<void> {
@@ -140,7 +145,7 @@ export async function upsertBan(formData: FormData): Promise<void> {
   if (!phone) return;
   await prisma.bannedUsers.upsert({ where: { phone }, create: { phone, type, reason: reason || null }, update: { type, reason: reason || null } });
   await prisma.knownAllowed.deleteMany({ where: { phone } });
-  await logEvent("ADMIN_UPSERT_BAN", { actorId: guard.user.id, phone, type });
+  await logEvent("ADMIN_UPSERT_BAN", { actorId: guard.user.id, phone: maskPhoneForLog(phone), type });
   refreshAccessPages();
 }
 

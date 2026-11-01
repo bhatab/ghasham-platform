@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { getDateLocale } from "@/i18n/format";
 import DeviceList from "@/components/devices/DeviceList";
 import { getCurrentUser } from "@/lib/auth";
 import { getPageMetadata } from "@/lib/seo";
@@ -28,7 +29,7 @@ export default async function DevicesPage() {
     deviceType: device.deviceType,
     isCurrent: device.isCurrent,
     revokedBy: device.revokedBy,
-    createdAt: new Intl.DateTimeFormat(locale, {
+    createdAt: new Intl.DateTimeFormat(getDateLocale(locale), {
       dateStyle: "medium",
       timeStyle: "short",
     }).format(device.createdAt),

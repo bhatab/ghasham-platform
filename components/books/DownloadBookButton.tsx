@@ -85,11 +85,11 @@ export function DownloadBookButton({ href, title, color }: Props) {
     >
       <span className="flex min-w-0 items-center gap-3">
         <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${subjectSoft[color]}`}>
-          {loading ? <BrandLoader className="h-4 w-auto" /> : <BookOpen className="size-4" aria-hidden="true" />}
+          <BookOpen className="size-4" aria-hidden="true" />
         </span>
         <span className="truncate text-sm font-black">{title}</span>
       </span>
-      <Download className="size-4 shrink-0 text-muted-foreground transition group-hover:text-brand" aria-hidden="true" />
+      {loading ? <BrandLoader className="h-4 w-auto shrink-0" /> : <Download className="size-4 shrink-0 text-muted-foreground transition group-hover:text-brand" aria-hidden="true" />}
     </button>
   );
 }

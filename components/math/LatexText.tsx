@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useMemo, useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -59,24 +59,23 @@ function parseLatex(input: string): Segment[] {
 
 export default function LatexText({ text, className }: { text: string; className?: string }) {
   const segments = useMemo(() => parseLatex(text), [text]);
-  const [katexReady, setKatexReady] = useState(false);
-
-  useEffect(() => {
-    if (window.katex) {
-      setKatexReady(true);
-      return;
-    }
-    const timer = window.setInterval(() => {
-      if (!window.katex) return;
-      window.clearInterval(timer);
-      setKatexReady(true);
-    }, 50);
-    const stop = window.setTimeout(() => window.clearInterval(timer), 10_000);
-    return () => {
-      window.clearInterval(timer);
-      window.clearTimeout(stop);
-    };
-  }, []);
+  const katexReady = useSyncExternalStore(
+    (onStoreChange) => {
+      if (window.katex) return () => undefined;
+      const timer = window.setInterval(() => {
+        if (!window.katex) return;
+        window.clearInterval(timer);
+        onStoreChange();
+      }, 50);
+      const stop = window.setTimeout(() => window.clearInterval(timer), 10_000);
+      return () => {
+        window.clearInterval(timer);
+        window.clearTimeout(stop);
+      };
+    },
+    () => Boolean(window.katex),
+    () => false,
+  );
 
   return (
     <span className={cn("whitespace-pre-wrap", className)}>

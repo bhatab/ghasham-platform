@@ -3,6 +3,8 @@
 import { CheckCircle2, XCircle } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { passwordRuleState } from "@/lib/password";
+
 export type PasswordRequirementLabels = {
   length: string;
   uppercase: string;
@@ -13,13 +15,6 @@ export type PasswordRequirementLabels = {
   match: string;
   mismatch: string;
 };
-
-export const passwordRuleState = (value: string) => [
-  value.length >= 8,
-  /[A-Z]/.test(value),
-  /[a-z]/.test(value),
-  /\d/.test(value),
-] as const;
 
 function StatusLine({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
@@ -58,12 +53,10 @@ export function PasswordRequirements({
 export function PasswordMatchStatus({
   password,
   confirmation,
-  focused,
   labels,
 }: {
   password: string;
   confirmation: string;
-  focused: boolean;
   labels: Pick<PasswordRequirementLabels, "match" | "mismatch">;
 }) {
   if (!confirmation) return null;

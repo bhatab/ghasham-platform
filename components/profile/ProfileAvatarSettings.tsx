@@ -1,12 +1,21 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { Pencil, Trash2, X } from "lucide-react";
+import { useState, useTransition } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { updateAvatar } from "@/actions/auth";
-import AvatarCustomizer, { type AvatarCustomizerLabels } from "@/components/avatar/AvatarCustomizer";
-import ModalPortal from "@/components/ui/ModalPortal";
+import AvatarCustomizer, {
+  type AvatarCustomizerLabels,
+} from "@/components/avatar/AvatarCustomizer";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/Dialog";
 import { useToast } from "@/components/ui/Toast";
 import StableButtonContent from "@/components/ui/StableButtonContent";
 
@@ -24,22 +33,41 @@ export default function ProfileAvatarSettings({
   };
 }) {
   const [open, setOpen] = useState(false);
-  const [currentAvatar, setCurrentAvatar] = useState(avatar || null);
+
+  const sourceAvatar = avatar || null;
+  const [avatarOverride, setAvatarOverride] = useState(() => ({
+    source: sourceAvatar,
+    value: sourceAvatar,
+  }));
+
+  const currentAvatar =
+    avatarOverride.source === sourceAvatar
+      ? avatarOverride.value
+      : sourceAvatar;
+
+  const setCurrentAvatar = (value: string | null) =>
+    setAvatarOverride({
+      source: sourceAvatar,
+      value,
+    });
+
+  const [draftAvatar, setDraftAvatar] = useState(
+    currentAvatar || "",
+  );
+
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const toast = useToast();
 
-  useEffect(() => {
-    setCurrentAvatar(avatar || null);
-  }, [avatar]);
-
   const save = (nextAvatar: string) => {
     startTransition(async () => {
       const result = await updateAvatar(nextAvatar);
+
       if (!result?.success) {
         toast.error(labels.failed, result?.error);
         return;
       }
+
       setCurrentAvatar(nextAvatar);
       setOpen(false);
       toast.success(labels.saved);
@@ -50,14 +78,30 @@ export default function ProfileAvatarSettings({
   const remove = () => {
     startTransition(async () => {
       const result = await updateAvatar(null);
+
       if (!result?.success) {
         toast.error(labels.failed, result?.error);
         return;
       }
+
       setCurrentAvatar(null);
+      setDraftAvatar("");
       toast.success(labels.removed);
       router.refresh();
     });
+  };
+
+  const openEditor = () => {
+    setDraftAvatar(currentAvatar || "");
+    setOpen(true);
+  };
+
+  const closeEditor = () => {
+    if (isPending) {
+      return;
+    }
+
+    setOpen(false);
   };
 
   return (
@@ -65,7 +109,7 @@ export default function ProfileAvatarSettings({
       <div className="flex shrink-0 flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={openEditor}
           className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-hover"
         >
           <Pencil className="size-4" />
@@ -87,44 +131,62 @@ export default function ProfileAvatarSettings({
         )}
       </div>
 
-      {open && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-[260] flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="avatar-editor-title"
-          >
-            <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
-              <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border/70 px-5 py-4 sm:px-7">
-                <h2 id="avatar-editor-title" className="text-xl font-black text-foreground">
-                  {labels.title}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  disabled={isPending}
-                  className="grid size-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
-                  aria-label={labels.cancel}
-                >
-                  <X className="size-4" />
-                </button>
-              </header>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!isPending) {
+            setOpen(nextOpen);
+          }
+        }}
+      >
+        <DialogContent
+          className="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col"
+          overlayClassName="backdrop-blur-sm"
+          showClose
+          closeLabel={labels.cancel}
+        >
+          <DialogHeader>
+            <DialogTitle className="text-xl">
+              {labels.title}
+            </DialogTitle>
+          </DialogHeader>
 
-              <div className="min-h-0 overflow-y-auto p-5 sm:p-7">
-                <AvatarCustomizer
-                  key={currentAvatar || "empty"}
-                  initialAvatar={currentAvatar}
-                  labels={labels}
-                  saving={isPending}
-                  onSave={save}
-                  onCancel={() => setOpen(false)}
-                />
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+          <DialogBody className="min-h-0 flex-1 p-5 sm:p-7">
+            <AvatarCustomizer
+              key={currentAvatar || "empty"}
+              initialAvatar={currentAvatar}
+              labels={labels}
+              saving={isPending}
+              onSave={save}
+              onCancel={closeEditor}
+              onDraftChange={setDraftAvatar}
+              showActions={false}
+            />
+          </DialogBody>
+
+          <DialogFooter className="shrink-0 bg-card">
+            <button
+              type="button"
+              onClick={closeEditor}
+              disabled={isPending}
+              className="rounded-xl border border-border px-5 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+            >
+              {labels.cancel}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => save(draftAvatar)}
+              disabled={isPending || !draftAvatar}
+              className="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-hover disabled:pointer-events-none disabled:opacity-50"
+            >
+              <StableButtonContent loading={isPending}>
+                {labels.save}
+              </StableButtonContent>
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

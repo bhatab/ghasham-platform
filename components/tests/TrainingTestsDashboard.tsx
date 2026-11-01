@@ -24,7 +24,9 @@ import {
 
 import ReviewBoxCreateModal from "@/components/tests/ReviewBoxCreateModal";
 import { useToast } from "@/components/ui/Toast";
-import type { TestPrepSubjectKey } from "@/lib/test-prep";
+import { getPaperTestIdFromHref, usePaperPdfDownload } from "@/components/tests/usePaperPdfDownload";
+import { getNumberLocale } from "@/i18n/format";
+import type { TestPrepSubjectKey } from "@/features/test-prep/model/content-contract";
 import { cn } from "@/lib/utils";
 
 type QuickMode = "root" | "quick" | "subject" | "errors";
@@ -58,7 +60,7 @@ type TrainingDashboardTest = {
 };
 
 type DashboardCard = {
-  key: "history" | "reviewBoxes" | "analytics";
+  key: "history" | "reviewBoxes";
   icon: LucideIcon;
   entries: DashboardEntry[];
 };
@@ -67,6 +69,15 @@ type ReviewBoxDashboardItem = {
   id: string;
   name: string;
   questionCount: number;
+};
+
+type AnalyticsSummary = {
+  completedTests: number;
+  accuracy: number;
+  scoreTrend: number | null;
+  repeatedMistakeCount: number;
+  topRepeatedSubject: SubjectKey | null;
+  topRepeatedLesson: string | null;
 };
 
 const SUBJECTS: Array<{
@@ -90,39 +101,34 @@ function revealModeFromCookie() {
   return value === "immediate" ? "immediate" as const : "after_completion" as const;
 }
 
-export default function TrainingTestsDashboard({ initialTests, initialReviewBoxes = [] }: { initialTests: TrainingDashboardTest[]; initialReviewBoxes?: ReviewBoxDashboardItem[] }) {
+export default function TrainingTestsDashboard({ initialTests, initialReviewBoxes = [], analyticsSummary }: { initialTests: TrainingDashboardTest[]; initialReviewBoxes?: ReviewBoxDashboardItem[]; analyticsSummary: AnalyticsSummary }) {
   const t = useTranslations("TestPrep");
   const locale = useLocale();
-  const isArabic = locale.toLowerCase().startsWith("ar");
-  const copy = isArabic ? {
-    incomplete: "غير مكتمل", answered: "مجاب", correct: "صحيح", printTest: "تحميل PDF",
-    noBoxes: "لا توجد صناديق مراجعة بعد", createBox: "إنشاء صندوق", boxQuestions: "سؤال",
-    noErrorsTitle: "ما عندك أخطاء في الفترة المحددة", noErrorsBody: "جرّب فترة أطول أو أنشئ اختبارًا سريعًا عاديًا.",
-    noQuestions: "لا توجد أسئلة متاحة لهذا الاختيار حاليًا", quickCreateError: "تعذر إنشاء الاختبار السريع", creating: "جاري الإنشاء...",
-    quickDesc: "اختبار في كل المواد", subjectDesc: "اختبار في مادة محددة", errorsDesc: "اختبار في أخطائك السابقة",
-    readyPrint: "جاهز للتنزيل", question: "سؤال", of: "من", questions: "سؤال", quickSourceMissing: "لم يحدد المشرف منهج الاختبارات السريعة بعد",
-  } : {
-    incomplete: "Incomplete", answered: "answered", correct: "correct", printTest: "Download PDF",
-    noBoxes: "No review boxes yet", createBox: "Create box", boxQuestions: "questions",
-    noErrorsTitle: "No mistakes found for this period", noErrorsBody: "Try a longer period or create a regular quick test.",
-    noQuestions: "No questions are available for this option right now", quickCreateError: "Could not create the quick test", creating: "Creating...",
-    quickDesc: "Test across all subjects", subjectDesc: "Test in one subject", errorsDesc: "Test your previous mistakes",
-    readyPrint: "Ready to download", question: "Question", of: "of", questions: "questions", quickSourceMissing: "An admin has not selected the quick-test curriculum yet",
-  };
+  const copyT = useTranslations("TestPrep.ui.dashboard");
   const router = useRouter();
   const toast = useToast();
+  const downloadPaperPdf = usePaperPdfDownload();
   const [quickMode, setQuickMode] = useState<QuickMode>("root");
   const [quickSelection, setQuickSelection] = useState<string | null>(null);
   const [quickLoading, setQuickLoading] = useState<string | null>(null);
-  const [tests, setTests] = useState(initialTests);
+  const tests = initialTests;
   const [reviewBoxes, setReviewBoxes] = useState(initialReviewBoxes);
   const [reviewBoxCreateOpen, setReviewBoxCreateOpen] = useState(false);
 
+  const openTestHref = (href: string) => {
+    const paperTestId =
+      getPaperTestIdFromHref(href);
+
+    if (paperTestId) {
+      downloadPaperPdf(paperTestId);
+      return;
+    }
+
+    router.push(href);
+  };
+
   const activeTest = tests.find((test) => test.status === "active" && test.deliveryMode === "electronic");
 
-  useEffect(() => {
-    setTests(initialTests);
-  }, [initialTests]);
 
   useEffect(() => {
     if (!activeTest?.expiresAt) return;
@@ -135,51 +141,34 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
     return () => window.clearTimeout(timer);
   }, [activeTest?.expiresAt, activeTest?.id, router]);
 
-  const numberFormatter = new Intl.NumberFormat(isArabic ? "ar-SA" : "en-US");
+  const numberFormatter = new Intl.NumberFormat(getNumberLocale(locale));
   const n = (value: number) => numberFormatter.format(value);
 
   const testMeta = (test: TrainingDashboardTest) => {
-    const count = `${n(test.questionCount)} ${copy.questions}`;
+    const count = `${n(test.questionCount)} ${copyT("questions")}`;
     if (test.status === "completed") return `${count} • ${n(Math.round(test.scorePercent ?? 0))}%`;
-    if (test.deliveryMode === "paper") return `${count} • ${copy.readyPrint}`;
+    if (test.deliveryMode === "paper") return `${count} • ${copyT("readyPrint")}`;
     const position = Math.min(test.questionCount, Math.max(1, test.currentPosition + 1));
-    return `${count} • ${copy.question} ${n(position)} ${copy.of} ${n(test.questionCount)}`;
+    return `${count} • ${copyT("question")} ${n(position)} ${copyT("of")} ${n(test.questionCount)}`;
   };
 
   const dashboardCards: DashboardCard[] = [
     {
       key: "history",
       icon: History,
-      entries: tests.length
-        ? tests.slice(0, 3).map((test) => ({
-            title: test.title,
-            meta: testMeta(test),
-            href: test.deliveryMode === "paper" && test.status !== "completed" ? `/tests/print/${test.id}?download=1` : `/tests/run/${test.id}`,
-          }))
-        : [{ title: t("dashboard.noHistory"), meta: t("dashboard.noHistoryMeta") }],
+      entries: tests.slice(0, 3).map((test) => ({
+        title: test.title,
+        meta: testMeta(test),
+        href: test.deliveryMode === "paper" && test.status !== "completed" ? `/api/tests/paper/${test.id}/pdf` : `/tests/run/${test.id}`,
+      })),
     },
     {
       key: "reviewBoxes",
       icon: BookMarked,
-      entries: reviewBoxes.length
-        ? reviewBoxes.slice(0, 3).map((box) => ({ title: box.name, meta: `${box.questionCount} ${copy.boxQuestions}`, href: `/tests/training/review-boxes/${box.id}` }))
-        : [{ title: copy.noBoxes, meta: "" }],
-    },
-    {
-      key: "analytics",
-      icon: BarChart3,
-      entries: [
-        { title: t("demo.analytics1Title"), meta: t("demo.analytics1Meta") },
-        { title: t("demo.analytics2Title"), meta: t("demo.analytics2Meta") },
-        { title: t("demo.analytics3Title"), meta: t("demo.analytics3Meta") },
-      ],
+      entries: reviewBoxes.slice(0, 3).map((box) => ({ title: box.name, meta: `${box.questionCount} ${copyT("boxQuestions")}`, href: `/tests/training/review-boxes/${box.id}` })),
     },
   ];
 
-
-  const showDemoToast = () => {
-    toast.info(t("dashboard.demoOnly"));
-  };
 
   const createQuickTest = async (key: string, body: Record<string, unknown>) => {
     if (quickLoading) return;
@@ -193,15 +182,15 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
       });
       const payload = (await response.json().catch(() => ({}))) as { href?: string; error?: string };
       if (!response.ok || !payload.href) {
-        if (payload.error === "NO_ERROR_QUESTIONS") toast.warning(copy.noErrorsTitle, copy.noErrorsBody);
-        else if (payload.error === "NO_QUESTIONS_AVAILABLE") toast.warning(copy.noQuestions);
-        else if (payload.error === "QUICK_TEST_SOURCE_NOT_CONFIGURED") toast.warning(copy.quickSourceMissing);
-        else toast.error(copy.quickCreateError);
+        if (payload.error === "NO_ERROR_QUESTIONS") toast.warning(copyT("noErrorsTitle"), copyT("noErrorsBody"));
+        else if (payload.error === "NO_QUESTIONS_AVAILABLE") toast.warning(copyT("noQuestions"));
+        else if (payload.error === "QUICK_TEST_SOURCE_NOT_CONFIGURED") toast.warning(copyT("quickSourceMissing"));
+        else toast.error(copyT("quickCreateError"));
         return;
       }
       router.push(payload.href);
     } catch {
-      toast.error(copy.quickCreateError);
+      toast.error(copyT("quickCreateError"));
     } finally {
       setQuickLoading(null);
     }
@@ -226,15 +215,15 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
                   <div className="min-w-0">
                     <h2 className="text-base font-black text-foreground sm:text-lg">{activeTest.title}</h2>
                     <p className="mt-1 text-xs font-semibold text-muted-foreground">
-                      {copy.incomplete} · {activeTest.answeredCount} {isArabic ? "من" : "of"} {activeTest.questionCount} {copy.answered}
+                      {copyT("incomplete")} · {copyT("activeProgress", { answered: activeTest.answeredCount, total: activeTest.questionCount, label: copyT("answered") })}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 sm:shrink-0">
-                  <button type="button" onClick={() => router.push(activeTest.deliveryMode === "paper" ? `/tests/print/${activeTest.id}?download=1` : `/tests/run/${activeTest.id}`)} className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-black text-white transition hover:bg-brand-hover">
+                  <button type="button" onClick={() => activeTest.deliveryMode === "paper" ? downloadPaperPdf(activeTest.id) : router.push(`/tests/run/${activeTest.id}`)} className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-black text-white transition hover:bg-brand-hover">
                     <RotateCcw className="size-4" />
-                    {activeTest.deliveryMode === "paper" ? copy.printTest : t("dashboard.continueButton")}
+                    {activeTest.deliveryMode === "paper" ? copyT("printTest") : t("dashboard.continueButton")}
                   </button>
                 </div>
               </div>
@@ -267,9 +256,9 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
 
             {quickMode === "root" && (
               <div className="grid gap-3 md:grid-cols-3">
-                <QuickRootButton icon={ListChecks} label={t("dashboard.quickTest")} description={copy.quickDesc} onClick={() => setQuickMode("quick")} />
-                <QuickRootButton icon={Calculator} label={t("dashboard.trainSubject")} description={copy.subjectDesc} onClick={() => setQuickMode("subject")} />
-                <QuickRootButton icon={TrendingUp} label={t("dashboard.reviewErrors")} description={copy.errorsDesc} onClick={() => setQuickMode("errors")} />
+                <QuickRootButton icon={ListChecks} label={t("dashboard.quickTest")} description={copyT("quickDesc")} onClick={() => setQuickMode("quick")} />
+                <QuickRootButton icon={Calculator} label={t("dashboard.trainSubject")} description={copyT("subjectDesc")} onClick={() => setQuickMode("subject")} />
+                <QuickRootButton icon={TrendingUp} label={t("dashboard.reviewErrors")} description={copyT("errorsDesc")} onClick={() => setQuickMode("errors")} />
               </div>
             )}
 
@@ -277,7 +266,7 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {[10, 20, 30, 40].map((count) => {
                   const key = `questions-${count}`;
-                  return <SubOptionButton key={count} active={quickSelection === key} loading={quickLoading === key} loadingLabel={copy.creating} label={isArabic ? `${n(count)} سؤالًا` : t("dashboard.questionCount", { count })} onClick={() => void createQuickTest(key, { mode: "count", count })} />;
+                  return <SubOptionButton key={count} active={quickSelection === key} loading={quickLoading === key} loadingLabel={copyT("creating")} label={copyT("questionCount", { count })} onClick={() => void createQuickTest(key, { mode: "count", count })} />;
                 })}
               </div>
             )}
@@ -289,7 +278,7 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
                   return (
                     <button key={key} type="button" disabled={Boolean(quickLoading)} onClick={() => void createQuickTest(selectionKey, { mode: "subject", subject: key, count: 20 })} className={cn("flex min-h-20 items-center justify-center gap-2.5 rounded-xl border px-3 text-sm font-black transition disabled:opacity-60", quickSelection === selectionKey ? "border-brand bg-brand/5 text-foreground ring-1 ring-brand/10" : "border-border bg-background text-foreground hover:border-brand/25 hover:bg-muted/30")}>
                       <span className={`grid size-9 place-items-center rounded-lg ${soft}`}><Icon className="size-4" /></span>
-                      {quickLoading === selectionKey ? copy.creating : t(`subjects.${key}`)}
+                      {quickLoading === selectionKey ? copyT("creating") : t(`subjects.${key}`)}
                     </button>
                   );
                 })}
@@ -305,7 +294,7 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
                   ["7days", t("dashboard.errorsSevenDays")],
                 ].map(([range, label]) => {
                   const key = `errors-${range}`;
-                  return <SubOptionButton key={range} active={quickSelection === key} loading={quickLoading === key} loadingLabel={copy.creating} label={label} onClick={() => void createQuickTest(key, { mode: "errors", range, count: 40 })} />;
+                  return <SubOptionButton key={range} active={quickSelection === key} loading={quickLoading === key} loadingLabel={copyT("creating")} label={label} onClick={() => void createQuickTest(key, { mode: "errors", range, count: 40 })} />;
                 })}
               </div>
             )}
@@ -319,20 +308,20 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
                     <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Icon className="size-4" /></span>
                     <h2 className="truncate text-sm font-black text-foreground sm:text-base">{t(`dashboard.${key}`)}</h2>
                   </div>
-                  <button type="button" onClick={() => key === "history" ? router.push("/tests/training/history") : key === "reviewBoxes" ? router.push("/tests/training/review-boxes") : showDemoToast()} className="shrink-0 text-xs font-black text-brand transition hover:text-brand-hover">{t("dashboard.viewMore")}</button>
+                  <button type="button" onClick={() => key === "history" ? router.push("/tests/training/history") : router.push("/tests/training/review-boxes")} className="shrink-0 text-xs font-black text-brand transition hover:text-brand-hover">{t("dashboard.viewMore")}</button>
                 </div>
 
-                {key === "reviewBoxes" && reviewBoxes.length === 0 ? (
-                  <div className="grid min-h-[188px] place-items-center p-5 text-center">
-                    <div>
-                      <p className="text-sm font-black text-muted-foreground">{copy.noBoxes}</p>
-                      <button type="button" onClick={() => setReviewBoxCreateOpen(true)} className="mt-4 inline-flex h-9 items-center justify-center rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copy.createBox}</button>
-                    </div>
-                  </div>
+                {entries.length === 0 ? (
+                  <DashboardEmptyState
+                    title={key === "history" ? t("dashboard.noHistory") : copyT("noBoxes")}
+                    body={key === "history" ? t("dashboard.noHistoryMeta") : copyT("noBoxesMeta")}
+                    actionLabel={key === "reviewBoxes" ? copyT("createBox") : copyT("createFirstTest")}
+                    onAction={() => key === "reviewBoxes" ? setReviewBoxCreateOpen(true) : router.push("/tests/training/new")}
+                  />
                 ) : (
                   <div className="divide-y divide-border">
                     {entries.slice(0, 3).map((entry, index) => (
-                      <button key={`${key}-${index}`} type="button" onClick={() => entry.href ? router.push(entry.href) : key === "history" ? router.push("/tests/training/history") : key === "reviewBoxes" ? router.push("/tests/training/review-boxes") : showDemoToast()} className="flex w-full items-center justify-between gap-3 p-4 text-start transition hover:bg-muted/30">
+                      <button key={`${key}-${index}`} type="button" onClick={() => entry.href ? openTestHref(entry.href) : key === "history" ? router.push("/tests/training/history") : router.push("/tests/training/review-boxes")} className="flex w-full items-center justify-between gap-3 p-4 text-start transition hover:bg-muted/30">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-black text-foreground">{entry.title}</p>
                           <p className="mt-1 truncate text-xs font-semibold text-muted-foreground">{entry.meta}</p>
@@ -344,6 +333,28 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
                 )}
               </section>
             ))}
+
+            <section className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+              <div className="flex items-center justify-between gap-3 border-b border-border p-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><BarChart3 className="size-4" /></span>
+                  <h2 className="truncate text-sm font-black text-foreground sm:text-base">{t("dashboard.analytics")}</h2>
+                </div>
+                <button type="button" onClick={() => router.push("/analytics?range=14&tab=overview")} className="shrink-0 text-xs font-black text-brand transition hover:text-brand-hover">{t("dashboard.viewMore")}</button>
+              </div>
+              {analyticsSummary.completedTests ? (
+                <button type="button" onClick={() => router.push("/analytics?range=14&tab=overview")} className="flex min-h-[188px] w-full flex-1 items-center justify-center p-6 text-center transition hover:bg-muted/20">
+                  <AccuracyGauge value={Math.round(analyticsSummary.accuracy)} label={copyT("analyticsAccuracyGauge")} />
+                </button>
+              ) : (
+                <DashboardEmptyState
+                  title={copyT("analyticsEmptyTitle")}
+                  body={copyT("analyticsEmptyMeta")}
+                  actionLabel={copyT("createFirstTest")}
+                  onAction={() => router.push("/tests/training/new")}
+                />
+              )}
+            </section>
           </div>
         </div>
       </section>
@@ -355,6 +366,30 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
       />
 
     </main>
+  );
+}
+
+function AccuracyGauge({ value, label }: { value: number; label: string }) {
+  const safeValue = Math.max(0, Math.min(100, value));
+  return (
+    <div className="w-full max-w-sm text-center">
+      <p className="text-xs font-black text-muted-foreground">{label}</p>
+      <p className="mt-2 text-5xl font-black tracking-tight tabular-nums text-foreground sm:text-6xl">{safeValue}%</p>
+      <div className="mx-auto mt-5 h-2.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: safeValue + "%" }} />
+      </div>
+    </div>
+  );
+}
+function DashboardEmptyState({ title, body, actionLabel, onAction }: { title: string; body: string; actionLabel: string; onAction: () => void }) {
+  return (
+    <div className="grid min-h-[188px] flex-1 place-items-center p-5 text-center">
+      <div>
+        <p className="text-sm font-black text-foreground">{title}</p>
+        <p className="mx-auto mt-1 max-w-xs text-xs font-semibold leading-5 text-muted-foreground">{body}</p>
+        <button type="button" onClick={onAction} className="mt-4 inline-flex h-9 items-center justify-center rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{actionLabel}</button>
+      </div>
+    </div>
   );
 }
 

@@ -14,3 +14,6 @@ Use `components/tests/TestBuilder.tsx` as the reusable test creation UI. Modes: 
 
 <!-- ghasham-training-dashboard-v6 -->
 Training dashboard order: title, conditional unfinished-test/resume card, create-new-test, Quick Options, then 3 cards (history/review boxes/analytics), max 3 rows each. Quick Options: 10/20/30/40 questions, four subjects, and mistake windows today / yesterday / 3 days / 7 days. Future rule: "أخطاء أمس" includes today + yesterday. Current V6 entries/interactions are presentation-only until attempts/analytics persistence is implemented.
+
+<!-- ghasham-training-experience-v7 -->
+Training V7: keep the electronic runner full-width; Notes Board is a top-sheet stylus/pointer canvas with vector-stroke autosave, not text. The active-test tutor is Sami and must remain a real server-side AI integration with no correct-answer query, no fake fallback, bounded untrusted input, ownership/origin checks, and fail-closed user/daily/IP rate limits. Competition XP is a site-wide idempotent StudentXpEvent ledger (currently lessons/tests/books), never course/test-only. Test analytics stays separate and recency-weighted. Competition/analytics/empty states must use the same simple rounded-2xl Books/Lessons/Test design language.

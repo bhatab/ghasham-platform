@@ -1,10 +1,12 @@
+import { buildAutomaticTrainingTestTitle } from "@/features/test-prep/server/test-title";
+
 import { NextRequest, NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
+import { allocatePaperTestCode } from "@/lib/paper-test-code";
 import {
-  buildAutomaticTestTitle,
   normalizeIdArray,
   normalizeSubjectKeys,
   safeChoiceOrder,
@@ -12,30 +14,25 @@ import {
   TRAINING_TEST_MAX_QUESTIONS,
 } from "@/lib/training-tests";
 import { testCreateRateLimit } from "@/lib/ratelimit";
-
-function jsonError(error: string, status: number) {
-  return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
-}
+import { apiError, parseJsonBody } from "@/lib/http/api";
+import { createTrainingTestSchema } from "@/features/test-prep/schemas/api";
 
 export async function POST(request: NextRequest) {
   const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (Number.isFinite(contentLength) && contentLength > 256_000) return jsonError("PAYLOAD_TOO_LARGE", 413);
+  if (Number.isFinite(contentLength) && contentLength > 256_000) return apiError("PAYLOAD_TOO_LARGE", 413);
 
   const user = await getCurrentUser();
-  if (!user) return jsonError("UNAUTHORIZED", 401);
+  if (!user) return apiError("UNAUTHORIZED", 401);
 
   const rate = await testCreateRateLimit.limit(user.id);
-  if (!rate.success) return jsonError("RATE_LIMITED", 429);
+  if (!rate.success) return apiError("RATE_LIMITED", 429);
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
-    return jsonError("INVALID_JSON", 400);
-  }
+  const parsedBody = await parseJsonBody(request, createTrainingTestSchema);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.data;
 
   const { selectedCourse } = await getSelectedCourse(user);
-  if (!selectedCourse) return jsonError("NO_ACTIVE_COURSE", 403);
+  if (!selectedCourse) return apiError("NO_ACTIVE_COURSE", 403);
 
   const generationMode = body.generationMode === "review_boxes" ? "review_boxes" : "custom";
   const deliveryMode = body.deliveryMode === "paper" && generationMode !== "review_boxes" ? "paper" : "electronic";
@@ -48,7 +45,7 @@ export async function POST(request: NextRequest) {
 
   if (generationMode === "review_boxes") {
     const reviewBoxIds = normalizeIdArray(body.reviewBoxIds, 100);
-    if (!reviewBoxIds.length) return jsonError("INCOMPLETE_SELECTION", 422);
+    if (!reviewBoxIds.length) return apiError("INCOMPLETE_SELECTION", 422);
 
     const boxes = await prisma.reviewBox.findMany({
       where: { id: { in: reviewBoxIds }, userId: user.id },
@@ -76,7 +73,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    if (boxes.length !== reviewBoxIds.length) return jsonError("INVALID_REVIEW_BOX_SELECTION", 422);
+    if (boxes.length !== reviewBoxIds.length) return apiError("INVALID_REVIEW_BOX_SELECTION", 422);
     const byId = new Map(boxes.map((box) => [box.id, box] as const));
     const uniqueQuestions = new Map<string, { id: string; sortOrder: number; createdAt: Date; lessonId: string; subject: unknown }>();
     for (const boxId of reviewBoxIds) {
@@ -98,7 +95,7 @@ export async function POST(request: NextRequest) {
 
     const uniqueValues = Array.from(uniqueQuestions.values());
     pool = uniqueValues.map(({ id, sortOrder, createdAt, lessonId }) => ({ id, sortOrder, createdAt, lessonId }));
-    if (!pool.length) return jsonError("NO_QUESTIONS_AVAILABLE", 422);
+    if (!pool.length) return apiError("NO_QUESTIONS_AVAILABLE", 422);
     lessonIds = Array.from(new Set(uniqueValues.map((question) => question.lessonId)));
     subjectKeys = normalizeSubjectKeys(Array.from(new Set(uniqueValues.map((question) => question.subject))));
   } else {
@@ -107,7 +104,7 @@ export async function POST(request: NextRequest) {
     lessonIds = normalizeIdArray(body.lessonIds);
     const requestedExcludedTestIds = normalizeIdArray(body.excludeTestIds, 50);
     if (!contentGroupId || subjectKeys.length === 0 || lessonIds.length === 0) {
-      return jsonError("INCOMPLETE_SELECTION", 422);
+      return apiError("INCOMPLETE_SELECTION", 422);
     }
 
     const curricula = await prisma.curriculum.findMany({
@@ -135,14 +132,14 @@ export async function POST(request: NextRequest) {
 
     const availableSubjects = new Set(curricula.map((curriculum) => curriculum.subject));
     if (subjectKeys.some((subject) => !availableSubjects.has(subject))) {
-      return jsonError("INVALID_SUBJECT_SELECTION", 422);
+      return apiError("INVALID_SUBJECT_SELECTION", 422);
     }
 
     const allowedLessonIds = new Set(
       curricula.flatMap((curriculum) => curriculum.sections.flatMap((section) => section.lessons.map((lesson) => lesson.id))),
     );
     if (lessonIds.some((lessonId) => !allowedLessonIds.has(lessonId))) {
-      return jsonError("INVALID_LESSON_SELECTION", 422);
+      return apiError("INVALID_LESSON_SELECTION", 422);
     }
 
     const ownedExcludedTests = requestedExcludedTestIds.length
@@ -151,6 +148,7 @@ export async function POST(request: NextRequest) {
             id: { in: requestedExcludedTestIds },
             userId: user.id,
             courseId: selectedCourse.id,
+            generationMode: { not: "mock" },
             status: "completed",
           },
           select: { id: true },
@@ -171,14 +169,15 @@ export async function POST(request: NextRequest) {
         lessonId: true,
       },
     });
-    if (pool.length === 0) return jsonError("NO_QUESTIONS_AVAILABLE", 422);
+    if (pool.length === 0) return apiError("NO_QUESTIONS_AVAILABLE", 422);
   }
 
-  const requestedCountRaw = typeof body.questionCount === "number" ? body.questionCount : Number(body.questionCount);
+  const explicitQuestionCount = body.questionCount !== undefined;
+  const requestedCountRaw = explicitQuestionCount ? Number(body.questionCount) : pool.length;
   const requestedCount = Number.isFinite(requestedCountRaw) ? Math.floor(requestedCountRaw) : pool.length;
   const questionCount = Math.min(Math.max(requestedCount, 1), pool.length, TRAINING_TEST_MAX_QUESTIONS);
-  const shuffleQuestions = questionCount < pool.length ? true : body.shuffleQuestions === true;
-  const shuffleChoices = body.shuffleChoices === true;
+  const shuffleQuestions = explicitQuestionCount || body.shuffleQuestions === true;
+  const shuffleChoices = explicitQuestionCount || body.shuffleChoices === true;
   const revealMode = body.revealMode === "immediate" ? "immediate" : "after_completion";
 
   const durationRaw = Number(body.durationMinutes);
@@ -202,15 +201,20 @@ export async function POST(request: NextRequest) {
   const selectedQuestions = orderedPool.slice(0, questionCount);
 
   const customTitle = typeof body.title === "string" ? body.title.trim().replace(/\s+/g, " ").slice(0, 180) : "";
-  const title = customTitle || buildAutomaticTestTitle(subjectKeys, user.preferredLocale);
+  const title = customTitle || await buildAutomaticTrainingTestTitle(subjectKeys, user.preferredLocale);
 
   const test = await prisma.$transaction(async (tx) => {
+    const paperCode = deliveryMode === "paper"
+      ? await allocatePaperTestCode(tx, user.id)
+      : null;
+
     const created = await tx.trainingTest.create({
       data: {
         userId: user.id,
         courseId: selectedCourse.id,
         title,
         deliveryMode,
+        paperCode,
         revealMode,
         contentGroupId,
         generationMode,
@@ -242,7 +246,7 @@ export async function POST(request: NextRequest) {
   });
 
   return NextResponse.json(
-    { id: test.id, title: test.title, href: deliveryMode === "paper" ? `/tests/print/${test.id}?download=1` : `/tests/run/${test.id}` },
+    { id: test.id, title: test.title, href: deliveryMode === "paper" ? `/api/tests/paper/${test.id}/pdf` : `/tests/run/${test.id}` },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
 }

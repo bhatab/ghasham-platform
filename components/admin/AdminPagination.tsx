@@ -9,6 +9,7 @@ type Props = {
   nextLabel: string;
   ariaLabel: string;
   baseQuery?: URLSearchParams;
+  pageParam?: string;
 };
 
 export function AdminPagination({
@@ -18,12 +19,13 @@ export function AdminPagination({
   nextLabel,
   ariaLabel,
   baseQuery = new URLSearchParams(),
+  pageParam = "page",
 }: Props) {
   if (totalPages <= 1) return null;
 
   const hrefFor = (nextPage: number) => {
     const params = new URLSearchParams(baseQuery);
-    params.set("page", String(nextPage));
+    params.set(pageParam, String(nextPage));
     return `?${params.toString()}`;
   };
 

@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { getMockSectionBounds, getMockSectionIndex } from "@/features/test-prep/model/mock-test-contract";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { testAnswerRateLimit } from "@/lib/ratelimit";
 import { finalizeTrainingTest, safeChoiceOrder } from "@/lib/training-tests";
+import { parseJsonBody } from "@/lib/http/api";
+import { answerBatchSchema } from "@/features/test-prep/schemas/api";
 
 type IncomingAnswer = {
   req_id?: unknown;
@@ -46,15 +49,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!rate.success) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
 
   const { testId } = await params;
-  let body: { requests?: IncomingAnswer[]; current_position?: unknown };
-  try {
-    body = (await request.json()) as typeof body;
-  } catch {
-    return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
-  }
-
-  const incoming = Array.isArray(body.requests) ? body.requests.slice(0, 100) : [];
-  if (incoming.length === 0) return NextResponse.json({ error: "NO_REQUESTS" }, { status: 422 });
+  const parsedBody = await parseJsonBody(request, answerBatchSchema);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.data;
+  const incoming: IncomingAnswer[] = body.requests;
 
   const test = await prisma.trainingTest.findFirst({
     where: { id: testId, userId: user.id },
@@ -65,6 +63,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       startedAt: true,
       expiresAt: true,
       questionCount: true,
+      generationMode: true,
+      deliveryMode: true,
+      currentPosition: true,
       items: {
         where: {
           questionId: {
@@ -75,6 +76,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         },
         select: {
           questionId: true,
+          position: true,
           choiceOrder: true,
           question: { select: { correctOption: true } },
         },
@@ -82,7 +84,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     },
   });
   if (!test) return NextResponse.json({ error: "TEST_NOT_FOUND" }, { status: 404 });
-  if (test.status === "active" && test.expiresAt && test.expiresAt.getTime() <= Date.now()) {
+  const isElectronicMock = test.generationMode === "mock" && test.deliveryMode === "electronic";
+  const mockSectionBounds = isElectronicMock ? getMockSectionBounds(getMockSectionIndex(test.currentPosition)) : null;
+  const sectionExpiredBeyondGrace = Boolean(
+    isElectronicMock && test.expiresAt && Date.now() > test.expiresAt.getTime() + 15_000,
+  );
+
+  if (test.status === "active" && test.expiresAt && test.expiresAt.getTime() <= Date.now() && !isElectronicMock) {
     await finalizeTrainingTest({ testId: test.id, userId: user.id });
     const results = incoming.flatMap((item) => {
       const requestId = cleanRequestId(item.req_id);
@@ -100,13 +108,42 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ results }, { headers: { "Cache-Control": "no-store" } });
   }
 
+  if (isElectronicMock && !test.expiresAt) {
+    const results = incoming.flatMap((item) => {
+      const requestId = cleanRequestId(item.req_id);
+      return requestId ? [{ req_id: requestId, ack: true, ignored: "SECTION_NOT_STARTED" }] : [];
+    });
+    return NextResponse.json({ results }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (sectionExpiredBeyondGrace) {
+    const results = incoming.flatMap((item) => {
+      const requestId = cleanRequestId(item.req_id);
+      return requestId ? [{ req_id: requestId, ack: true, ignored: "SECTION_EXPIRED" }] : [];
+    });
+    return NextResponse.json({ results }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   const itemByQuestion = new Map(test.items.map((item) => [item.questionId, item] as const));
+  const lockedSectionRequests = new Map<string, string>();
+  if (mockSectionBounds) {
+    for (const item of incoming) {
+      const requestId = cleanRequestId(item.req_id);
+      const questionId = cleanEntityId(item.question_id);
+      const testItem = itemByQuestion.get(questionId);
+      if (requestId && testItem && (testItem.position < mockSectionBounds.startPosition || testItem.position > mockSectionBounds.endPosition)) {
+        lockedSectionRequests.set(requestId, questionId);
+      }
+    }
+  }
+
   const normalized = incoming.flatMap((item) => {
     const requestId = cleanRequestId(item.req_id);
     const questionId = cleanEntityId(item.question_id);
     const selectedDisplayIndex = Number(item.selected_display_index);
     const testItem = itemByQuestion.get(questionId);
     if (!requestId || !testItem || !Number.isInteger(selectedDisplayIndex) || selectedDisplayIndex < 0 || selectedDisplayIndex > 3) return [];
+    if (mockSectionBounds && (testItem.position < mockSectionBounds.startPosition || testItem.position > mockSectionBounds.endPosition)) return [];
     const order = safeChoiceOrder(testItem.choiceOrder);
     const selectedOption = order[selectedDisplayIndex];
     if (selectedOption === undefined) return [];
@@ -123,7 +160,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       correctOption: testItem.question.correctOption,
     }];
   });
-  if (normalized.length === 0) return NextResponse.json({ error: "NO_VALID_REQUESTS" }, { status: 422 });
+  if (normalized.length === 0) {
+    if (lockedSectionRequests.size) {
+      return NextResponse.json({
+        results: Array.from(lockedSectionRequests, ([req_id, question_id]) => ({ req_id, question_id, ack: true, ignored: "SECTION_LOCKED" })),
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+    return NextResponse.json({ error: "NO_VALID_REQUESTS" }, { status: 422 });
+  }
 
   const uniqueByRequest = Array.from(new Map(normalized.map((item) => [item.requestId, item] as const)).values());
   const existingLockedAnswers = test.revealMode === "immediate"
@@ -225,9 +269,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const currentPositionRaw = Number(body.current_position);
-    const currentPosition = Number.isInteger(currentPositionRaw)
+    let currentPosition = Number.isInteger(currentPositionRaw)
       ? Math.max(0, Math.min(currentPositionRaw, Math.max(test.questionCount - 1, 0)))
       : undefined;
+    if (currentPosition !== undefined && mockSectionBounds) {
+      currentPosition = Math.max(mockSectionBounds.startPosition, Math.min(currentPosition, mockSectionBounds.endPosition));
+    }
     const answeredCount = await tx.trainingTestAnswer.count({ where: { testId: test.id } });
     await tx.trainingTest.update({
       where: { id: test.id },
@@ -263,6 +310,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (conflictingIds.has(entry.requestId)) response.error = "REQUEST_ID_CONFLICT";
     return response;
   });
+
+  for (const [req_id, question_id] of lockedSectionRequests) {
+    result.push({ req_id, question_id, ack: true, ignored: "SECTION_LOCKED" });
+  }
 
   return NextResponse.json({ results: result }, { headers: { "Cache-Control": "no-store" } });
 }

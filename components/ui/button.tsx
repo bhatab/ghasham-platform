@@ -8,7 +8,6 @@ const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg cursor-pointer border bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
-      /* 1. نمط الشكل */
       variant: {
         solid: "border-transparent text-white",
         secondary: "border-transparent",
@@ -17,7 +16,6 @@ const buttonVariants = cva(
         ghost: "border-transparent hover:bg-muted dark:hover:bg-muted/50",
         link: "border-transparent underline-offset-4 hover:underline bg-transparent",
       },
-      /* 2. اللون المحدد */
       color: {
         default: "",
         brand: "",
@@ -28,7 +26,6 @@ const buttonVariants = cva(
         biology: "",
         destructive: "",
       },
-      /* 3. الحجم */
       size: {
         default:
           "h-9 gap-1.5 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
@@ -41,9 +38,7 @@ const buttonVariants = cva(
         "icon-lg": "size-10",
       },
     },
-    /* 4. دمج الشكل مع اللون عبر compoundVariants */
     compoundVariants: [
-      // === SOLID (ممتلئ) ===
       {
         variant: "solid",
         color: "default",
@@ -85,8 +80,6 @@ const buttonVariants = cva(
         color: "destructive",
         className: "bg-destructive text-white hover:bg-destructive/90",
       },
-
-      // === SECONDARY (خلفية فاتحة من لون المادة) ===
       {
         variant: "secondary",
         color: "default",
@@ -134,8 +127,6 @@ const buttonVariants = cva(
         color: "destructive",
         className: "bg-destructive/10 text-destructive hover:bg-destructive/20",
       },
-
-      // === OUTLINE (مفرغ / حدود) ===
       {
         variant: "outline",
         color: "default",
@@ -183,8 +174,6 @@ const buttonVariants = cva(
         className:
           "border-destructive text-destructive hover:bg-destructive/10",
       },
-
-      // === GHOST (شفاف) ===
       { variant: "ghost", color: "default", className: "text-foreground" },
       {
         variant: "ghost",
@@ -225,8 +214,6 @@ const buttonVariants = cva(
         color: "destructive",
         className: "text-destructive hover:bg-destructive/10",
       },
-
-      // === LINK (رابط) ===
       { variant: "link", color: "default", className: "text-primary" },
       { variant: "link", color: "brand", className: "text-brand" },
       {

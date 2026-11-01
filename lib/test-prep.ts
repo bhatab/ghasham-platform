@@ -1,28 +1,16 @@
+import "server-only";
+
 import { cache } from "react";
 
+import type {
+  TestPrepContentGroup,
+  TestPrepContentSubject,
+  TestPrepLessonItem,
+  TestPrepSubjectKey,
+} from "@/features/test-prep/model/content-contract";
 import prisma from "@/lib/prisma";
 
-export type TestPrepSubjectKey = "math" | "physics" | "chemistry" | "biology";
-
-export interface TestPrepLessonItem {
-  id: string;
-  title: string;
-  sectionTitle: string;
-  questionCount: number;
-}
-
-export interface TestPrepContentSubject {
-  key: TestPrepSubjectKey;
-  curriculumId: string;
-  lessons: TestPrepLessonItem[];
-}
-
-export interface TestPrepContentGroup {
-  id: string;
-  name: string;
-  subjects: TestPrepContentSubject[];
-  lessonCount: number;
-}
+export type { TestPrepContentGroup, TestPrepContentSubject, TestPrepLessonItem, TestPrepSubjectKey };
 
 /**
  * Returns the actual online-test curriculum groups configured for the active

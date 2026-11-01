@@ -14,6 +14,7 @@ export default async function SiteLayout({
   const user = await getCurrentUser();
   const isStudent = Boolean(user && !user.isAdmin && user.permissions === "0");
 
+  if (user?.mustChangePassword) redirect("/change-password");
   if (isStudent && user && !user.onboardingCompletedAt) redirect("/onboarding");
 
   return (

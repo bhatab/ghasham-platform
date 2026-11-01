@@ -9,6 +9,7 @@ import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
 import { getTokenExpiry } from "@/lib/jwt";
 import { getSiteUrl } from "@/lib/seo";
+import { siteConfig } from "@/lib/site-config";
 import { ThemeProvider } from "@/components/themeProvider";
 import SessionRefresh from "@/components/auth/SessionRefresh";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -27,6 +28,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl();
   const siteName = t("site.name");
   const description = t("site.description");
+  const keywords = t("site.keywords")
+    .split(",")
+    .map((keyword) => keyword.trim())
+    .filter(Boolean);
+  const ogImage = new URL("/brand/og-home.png", siteUrl).toString();
 
   return {
     metadataBase: siteUrl,
@@ -36,25 +42,54 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${siteName}`,
     },
     description,
-    alternates: {
-      canonical: siteUrl.toString(),
+    keywords,
+    authors: [{ name: siteName, url: siteUrl.toString() }],
+    creator: siteName,
+    publisher: siteName,
+    category: "education",
+    manifest: "/manifest.webmanifest",
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "any" },
+        { url: "/icon.png", type: "image/png", sizes: "512x512" },
+      ],
+      apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
+      shortcut: ["/favicon.ico"],
     },
     openGraph: {
       type: "website",
       locale: locale === "ar" ? "ar_SA" : "en_US",
-      url: siteUrl.toString(),
       siteName,
       title: siteName,
       description,
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: t("site.ogAlt"),
+        },
+      ],
     },
     twitter: {
-      card: "summary",
+      card: "summary_large_image",
       title: siteName,
       description,
+      images: [ogImage],
     },
-    robots: {
-      index: true,
-      follow: true,
+    verification:
+      siteConfig.searchVerification.google || siteConfig.searchVerification.bing
+        ? {
+            google: siteConfig.searchVerification.google,
+            other: siteConfig.searchVerification.bing
+              ? { "msvalidate.01": siteConfig.searchVerification.bing }
+              : undefined,
+          }
+        : undefined,
+    formatDetection: {
+      telephone: false,
+      address: false,
+      email: false,
     },
   };
 }
@@ -75,18 +110,6 @@ export default async function RootLayout({
   const accessToken = cookieStore.get("access_token")?.value;
   const hasRefreshToken = Boolean(cookieStore.get("refresh_token")?.value);
   const accessExpiresAt = accessToken ? getTokenExpiry(accessToken) : null;
-  const refreshLeadTimeMs = 2 * 60 * 1000;
-  const maxRefreshDelayMs = 10 * 60 * 1000;
-  const initialRefreshDelayMs = !hasRefreshToken
-    ? null
-    : !user
-      ? 0
-      : accessExpiresAt
-        ? Math.min(
-            Math.max(accessExpiresAt - Date.now() - refreshLeadTimeMs, 0),
-            maxRefreshDelayMs,
-          )
-        : maxRefreshDelayMs;
 
   return (
     <html
@@ -118,7 +141,11 @@ export default async function RootLayout({
             disableTransitionOnChange
           >
             <ToastProvider>
-              <SessionRefresh initialDelayMs={initialRefreshDelayMs} />
+              <SessionRefresh
+                enabled={hasRefreshToken}
+                accessExpiresAt={accessExpiresAt}
+                refreshImmediately={!accessToken || !user}
+              />
               {children}
             </ToastProvider>
           </ThemeProvider>

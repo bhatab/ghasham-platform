@@ -5,34 +5,25 @@ import { logEvent } from "@/lib/logger";
 import crypto from "crypto";
 import { encrypt } from "@/lib/crypto";
 import { redisClient } from "@/lib/redis";
+import { webhookRateLimit } from "@/lib/ratelimit";
+import { readClientIp } from "@/lib/security/client-ip";
+import { sallaWebhookSchema } from "@/features/integrations/salla/webhook-schema";
 
-interface SallaWebhookPayload {
-  event?: string;
-  merchant?: unknown;
-  data?: {
-    access_token?: string;
-    refresh_token?: string;
-    expires?: number;
-    customer?: {
-      mobile_code?: string;
-      mobile?: string;
-      first_name?: string;
-      last_name?: string;
-    };
-    items?: Array<{ name?: string }>;
-  };
-}
-
-/**
- * Handles incoming Salla webhook requests.
- *
- * @param {Request} request The incoming request object.
- * @returns {Promise<Response>} A Promise that resolves to the response object.
- */
 export async function POST(request: Request) {
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > 1_048_576) {
+    return NextResponse.json({ success: false, error: "Payload too large" }, { status: 413 });
+  }
+
+  const ip = readClientIp(request.headers, "unknown") ?? "unknown";
+  const rateLimit = await webhookRateLimit.limit(ip);
+  if (!rateLimit.success) {
+    return NextResponse.json({ success: false, error: "Rate limited" }, { status: 429 });
+  }
+
   try {
     const sallaSignature = request.headers.get("x-salla-signature");
-    const webhookSecret = process.env.WEBHOOK_SECRET;
+    const webhookSecret = process.env.WEBHOOK_SECRET_SALLA;
 
     const rawBody = await request.text();
 
@@ -62,15 +53,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = JSON.parse(rawBody) as SallaWebhookPayload;
-    const { event, merchant, data } = body;
-
-    if (!event || !merchant || !data) {
-      return NextResponse.json(
-        { success: false, error: "Bad Request: Missing required fields" },
-        { status: 400 },
-      );
+    let rawPayload: unknown;
+    try {
+      rawPayload = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ success: false, error: "Bad Request: Invalid JSON" }, { status: 400 });
     }
+    const parsedPayload = sallaWebhookSchema.safeParse(rawPayload);
+    if (!parsedPayload.success) {
+      return NextResponse.json({ success: false, error: "Bad Request: Invalid payload" }, { status: 400 });
+    }
+    const { event, data } = parsedPayload.data;
 
     if (event === "app.store.authorize") {
       const { access_token, refresh_token, expires } = data;
@@ -83,7 +76,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: "Encryption failed" }, { status: 500 });
       }
       const expiresAt = new Date(expires * 1000);
-      const serviceKey = "salla";
+      const currentConnection = await prisma.apiTokens.findUnique({ where: { service: "salla" }, select: { id: true } });
+      const serviceKey = currentConnection ? "salla_pending" : "salla";
 
       await prisma.apiTokens.upsert({
         where: { service: serviceKey },
@@ -100,7 +94,8 @@ export async function POST(request: Request) {
         },
       });
 
-      await redisClient.del("salla:access_token").catch(() => undefined);
+      if (serviceKey === "salla") await redisClient.del("salla:access_token").catch(() => undefined);
+      await logEvent(currentConnection ? "SALLA_CONNECTION_PENDING" : "SALLA_CONNECTION_CREATED", { service: serviceKey });
     } else if (event === "order.created") {
       const customerPhone = normalizePhoneE164(
         `${data.customer?.mobile_code || ""}${data.customer?.mobile || ""}`,

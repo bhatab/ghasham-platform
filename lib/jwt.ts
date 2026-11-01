@@ -1,43 +1,53 @@
-import { decodeJwt, SignJWT, jwtVerify } from "jose";
+import { decodeJwt, SignJWT, jwtVerify, type JWTPayload } from "jose";
+
 import { logEvent } from "@/lib/logger";
 
-const jwtSecretString = process.env.JWT_SECRET;
-if (!jwtSecretString && process.env.NODE_ENV === "production") {
-  throw new Error("JWT_SECRET is required in production");
+const ACCESS_TOKEN_ISSUER = "ghasham-platform";
+const ACCESS_TOKEN_AUDIENCE = "ghasham-web";
+
+function getJwtSecret() {
+  const value = process.env.JWT_SECRET;
+  if (!value) throw new Error("JWT_SECRET is required");
+  return new TextEncoder().encode(value);
 }
 
-const SECRET = new TextEncoder().encode(
-  jwtSecretString || "default_secret_key",
-);
-
-/**
- * Payload structure for the JWT tokens.
- */
-export interface TokenPayload {
+export interface AccessTokenPayload {
   userId: string;
-  firstName: string | null;
-  lastName: string | null;
-  phone: string;
-  avatar: string | null;
-  isAdmin: boolean;
-  permissions: string;
+  tokenType: "access";
 }
 
-/**
- * Generates a short-lived Access Token for API authentication.
- *
- * @param {TokenPayload} payload - The user data to embed in the token.
- * @returns {Promise<string>} The signed JWT access token.
- */
-export async function generateAccessToken(
-  payload: TokenPayload,
-): Promise<string> {
+function isAccessPayload(payload: JWTPayload): payload is JWTPayload & AccessTokenPayload {
+  return typeof payload.userId === "string" && payload.tokenType === "access";
+}
+
+function isLegacyAccessPayload(payload: JWTPayload): payload is JWTPayload & { userId: string } {
+  if (
+    typeof payload.userId !== "string" ||
+    payload.tokenType !== undefined ||
+    typeof payload.phone !== "string" ||
+    typeof payload.isAdmin !== "boolean" ||
+    typeof payload.permissions !== "string" ||
+    typeof payload.iat !== "number" ||
+    typeof payload.exp !== "number"
+  ) {
+    return false;
+  }
+
+  // Pre-refactor access JWTs lived for 15 minutes. The old refresh JWT only
+  // carried userId and lived for seven days, so it must never pass this path.
+  return payload.exp - payload.iat <= 20 * 60;
+}
+
+export async function generateAccessToken(payload: { userId: string }): Promise<string> {
   try {
-    return await new SignJWT({ ...payload })
-      .setProtectedHeader({ alg: "HS256" })
+    return await new SignJWT({ userId: payload.userId, tokenType: "access" })
+      .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+      .setSubject(payload.userId)
+      .setIssuer(ACCESS_TOKEN_ISSUER)
+      .setAudience(ACCESS_TOKEN_AUDIENCE)
       .setIssuedAt()
       .setExpirationTime("15m")
-      .sign(SECRET);
+      .sign(getJwtSecret());
   } catch (error: unknown) {
     await logEvent("JWT_ACCESS_TOKEN_ERROR", {
       error: error instanceof Error ? error.message : String(error),
@@ -47,67 +57,64 @@ export async function generateAccessToken(
   }
 }
 
-/**
- * Generates a long-lived Refresh Token used to obtain new Access Tokens.
- *
- * @param {Pick<TokenPayload, "userId">} payload - The user ID to embed in the token.
- * @returns {Promise<string>} The signed JWT refresh token.
- */
-export async function generateRefreshToken(
-  payload: Pick<TokenPayload, "userId">,
-): Promise<string> {
-  try {
-    return await new SignJWT({ ...payload })
-      .setProtectedHeader({ alg: "HS256" })
-      .setIssuedAt()
-      .setExpirationTime("7d")
-      .sign(SECRET);
-  } catch (error: unknown) {
-    await logEvent("JWT_REFRESH_TOKEN_ERROR", {
-      error: error instanceof Error ? error.message : String(error),
-      userId: payload.userId,
-    });
-    throw new Error("Failed to generate refresh token");
-  }
+async function verifyStrictAccessToken(token: string): Promise<AccessTokenPayload | null> {
+  const { payload } = await jwtVerify(token, getJwtSecret(), {
+    algorithms: ["HS256"],
+    issuer: ACCESS_TOKEN_ISSUER,
+    audience: ACCESS_TOKEN_AUDIENCE,
+  });
+
+  return isAccessPayload(payload)
+    ? { userId: payload.userId, tokenType: "access" }
+    : null;
 }
 
 /**
- * Verifies and decodes a JWT token.
- * Logs security events if the token is tampered with or expired.
- *
- * @param {string} token - The JWT token to verify.
- * @returns {Promise<TokenPayload | null>} The decoded payload if valid, or null if invalid/expired.
+ * Verifies access tokens. A short compatibility path accepts access tokens
+ * issued by the pre-refactor build; because those tokens expire after 15
+ * minutes, the path naturally disappears after a deployment window.
  */
-export async function verifyToken(token: string): Promise<TokenPayload | null> {
+export async function verifyToken(token: string): Promise<AccessTokenPayload | null> {
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, SECRET);
-    return payload as unknown as TokenPayload;
-  } catch (error: unknown) {
-    const reason =
-      typeof error === "object" && error && "code" in error
-        ? String(error.code)
-        : error instanceof Error
-          ? error.name
-          : "Unknown verification error";
-
-    if (reason !== "ERR_JWT_EXPIRED") {
-      await logEvent("JWT_VERIFICATION_FAILED", {
-        reason,
-        message: error instanceof Error ? error.message : String(error),
+    return await verifyStrictAccessToken(token);
+  } catch (strictError: unknown) {
+    try {
+      const { payload } = await jwtVerify(token, getJwtSecret(), {
+        algorithms: ["HS256"],
       });
+      if (isLegacyAccessPayload(payload)) {
+        return { userId: payload.userId, tokenType: "access" };
+      }
+    } catch (legacyError: unknown) {
+      const reason =
+        typeof legacyError === "object" && legacyError && "code" in legacyError
+          ? String(legacyError.code)
+          : legacyError instanceof Error
+            ? legacyError.name
+            : "Unknown verification error";
+
+      if (reason !== "ERR_JWT_EXPIRED") {
+        await logEvent("JWT_VERIFICATION_FAILED", {
+          reason,
+          message: legacyError instanceof Error ? legacyError.message : String(legacyError),
+        });
+      }
+      return null;
     }
 
+    const reason =
+      typeof strictError === "object" && strictError && "code" in strictError
+        ? String(strictError.code)
+        : strictError instanceof Error
+          ? strictError.name
+          : "Invalid access token";
+    await logEvent("JWT_VERIFICATION_FAILED", { reason });
     return null;
   }
 }
 
-
-/**
- * Reads the expiry timestamp without treating the decoded claims as trusted.
- * This is only used to schedule a refresh; authorization still uses verifyToken.
- */
 export function getTokenExpiry(token: string): number | null {
   try {
     const { exp } = decodeJwt(token);

@@ -4,32 +4,13 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import { logEvent } from "@/lib/logger";
-
-const buckets = new Map<string, { count: number; resetAt: number }>();
-const WINDOW_MS = 60_000;
-const MAX_REPORTS = 12;
-
-function requestIp(request: NextRequest) {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    || request.headers.get("x-real-ip")?.trim()
-    || "unknown";
-}
-
-function allowed(ip: string) {
-  const now = Date.now();
-  const current = buckets.get(ip);
-  if (!current || current.resetAt <= now) {
-    buckets.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return true;
-  }
-  if (current.count >= MAX_REPORTS) return false;
-  current.count += 1;
-  return true;
-}
+import { errorReportRateLimit } from "@/lib/ratelimit";
+import { readClientIp } from "@/lib/security/client-ip";
 
 export async function POST(request: NextRequest) {
-  const ip = requestIp(request);
-  if (!allowed(ip)) {
+  const ip = readClientIp(request.headers, "unknown") ?? "unknown";
+  const rateLimit = await errorReportRateLimit.limit(ip);
+  if (!rateLimit.success) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
@@ -52,9 +33,6 @@ export async function POST(request: NextRequest) {
     digest: digest || null,
     path: path || null,
     userId: user?.id ?? null,
-    phone: user?.phone ?? null,
-    ip: ip === "unknown" ? null : ip,
-    userAgent: request.headers.get("user-agent")?.slice(0, 500) ?? null,
   });
 
   return NextResponse.json(

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { RotateCcw, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import StableButtonContent from "@/components/ui/StableButtonContent";
+import SelectMenu from "@/components/ui/SelectMenu";
 
 export type AdminFilter = {
   name: string;
@@ -27,13 +27,11 @@ export function AdminListFilters({
   const pathname = usePathname();
   const router = useRouter();
   const currentParams = useSearchParams();
-  const [value, setValue] = useState(query);
+  const [draft, setDraft] = useState(() => ({ source: query, value: query }));
+  const value = draft.source === query ? draft.value : query;
   const [pending, startTransition] = useTransition();
   const paramsKey = currentParams.toString();
   const baseParams = useMemo(() => new URLSearchParams(paramsKey), [paramsKey]);
-  const hasActiveFilters = Boolean(query.trim()) || filters.some((filter) => filter.value && filter.value !== "all");
-
-  useEffect(() => setValue(query), [query]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -58,38 +56,30 @@ export function AdminListFilters({
     startTransition(() => router.replace(params.size ? `${pathname}?${params.toString()}` : pathname, { scroll: false }));
   };
 
-  const clear = () => {
-    setValue("");
-    startTransition(() => router.replace(pathname, { scroll: false }));
-  };
-
   return (
     <div className="admin-filter-bar" aria-busy={pending}>
       <label className="admin-search-control">
         <span className="admin-filter-label">{t("search")}</span>
         <span className="admin-control-shell">
           <Search className="admin-search-icon size-4" />
-          <input value={value} onChange={(event) => setValue(event.target.value)} placeholder={placeholder} autoComplete="off" className="ps-10" />
+          <input value={value} onChange={(event) => setDraft({ source: query, value: event.target.value })} placeholder={placeholder} autoComplete="off" className="ps-10" />
         </span>
       </label>
 
       <div className="admin-filter-options">
         {filters.map((filter) => (
-          <label key={filter.name} className="admin-filter-control">
+          <div key={filter.name} className="admin-filter-control">
             <span className="admin-filter-label">{filter.label}</span>
-            <select aria-label={filter.label} value={filter.value} onChange={(event) => updateFilter(filter.name, event.target.value)}>
-              {filter.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
+            <SelectMenu
+              ariaLabel={filter.label}
+              value={filter.value}
+              options={filter.options}
+              onValueChange={(nextValue) => updateFilter(filter.name, nextValue)}
+              triggerClassName="h-[42px] w-full rounded-xl"
+              contentClassName="w-52 min-w-52"
+            />
+          </div>
         ))}
-        {hasActiveFilters && (
-          <button type="button" onClick={clear} className="admin-filter-reset" disabled={pending}>
-            <StableButtonContent loading={pending}>
-              <RotateCcw className="size-4" />
-              <span>{t("clearFilters")}</span>
-            </StableButtonContent>
-          </button>
-        )}
       </div>
     </div>
   );

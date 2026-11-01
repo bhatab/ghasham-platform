@@ -13,9 +13,11 @@ model User {
   lastName              String?
   phone                 String    @unique
   password              String
+  mustChangePassword    Boolean   @default(false)
   avatar                String?
   isActive              Boolean   @default(true)
   isAdmin               Boolean   @default(false)
+  competitionBanned     Boolean   @default(false)
   permissions           String    @default("0") @db.VarChar(128)
   deletionRequestedAt   DateTime?
   deletionScheduledFor  DateTime?
@@ -24,22 +26,25 @@ model User {
   onboardingStep        Int       @default(0)
   onboardingCompletedAt DateTime?
   tourCompletedAt       DateTime?
+  paperCodeCursor       BigInt    @default(0)
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  refreshTokens    RefreshToken[]
-  activatedCourses ActivatedCourses[]
-  bookDownloads    BookDownload[]
-  lessonProgress   LessonProgress[]
-  lessonQuestions  LessonQuestion[]       @relation("LessonQuestionAuthor")
-  lessonAnswers    LessonQuestionAnswer[] @relation("LessonAnswerAuthor")
-  authoredPracticeQuestions PracticeQuestion[] @relation("PracticeQuestionAuthor")
-  trainingTests     TrainingTest[]
-  trainingAnswers   TrainingTestAnswer[]
-  trainingMutations TrainingTestAnswerMutation[]
-  reviewBoxes       ReviewBox[]
+  refreshTokens             RefreshToken[]
+  activatedCourses          ActivatedCourses[]
+  bookDownloads             BookDownload[]
+  lessonProgress            LessonProgress[]
+  lessonQuestions           LessonQuestion[]             @relation("LessonQuestionAuthor")
+  lessonAnswers             LessonQuestionAnswer[]       @relation("LessonAnswerAuthor")
+  authoredPracticeQuestions PracticeQuestion[]           @relation("PracticeQuestionAuthor")
+  trainingTests             TrainingTest[]
+  trainingAnswers           TrainingTestAnswer[]
+  trainingMutations         TrainingTestAnswerMutation[]
+  reviewBoxes               ReviewBox[]
+  xpEvents                  StudentXpEvent[]
 
   @@index([deletionScheduledFor])
+  @@index([competitionBanned])
   @@map("user")
 }
 
@@ -88,13 +93,17 @@ model AvailableCourses {
   periodTwoApproxExamDate    DateTime?
   periodTwoDateSelectionOpen Boolean            @default(false)
   isActive                   Boolean            @default(true)
-  quickTestCurriculumGroupId String?             @db.VarChar(64)
+  quickTestCurriculumGroupId String?            @db.VarChar(64)
+  mockTestCurriculumGroupId  String?            @db.VarChar(64)
   activatedCourses           ActivatedCourses[]
   knownAlloweds              KnownAllowed[]
   books                      Books[]
   curricula                  Curriculum[]
   instructors                Instructor[]
   trainingTests              TrainingTest[]
+  freeTestSources           FreeTestSource[]
+  telegramBots              TelegramBot[]
+  studentXpEvents           StudentXpEvent[]
 
   @@index([isActive])
   @@map("available_courses")
@@ -106,6 +115,7 @@ model ActivatedCourses {
   courseId          String
   activatedAt       DateTime  @default(now())
   isActive          Boolean   @default(true)
+  canSubmitQuestions Boolean   @default(true)
   migratedFrom      String?
   periodOneExamDate DateTime?
   periodTwoExamDate DateTime?
@@ -162,10 +172,13 @@ model Curriculum {
   id              String      @id @default(cuid())
   courseId        String
   groupId         String      @db.VarChar(64)
+  groupName       String?     @db.VarChar(120)
   name            String      @db.VarChar(120)
   subject         BookSubject
   isUnified       Boolean     @default(false)
   hasLessons      Boolean     @default(true)
+  hasExplanations Boolean     @default(true)
+  hasBooks        Boolean     @default(true)
   hasOnlineTests  Boolean     @default(false)
   isVisible       Boolean     @default(true)
   bookVisible     Boolean     @default(true)
@@ -180,6 +193,8 @@ model Curriculum {
   linkedCurricula Curriculum[]        @relation("CurriculumLessonSource")
   sections        CurriculumSection[]
   book            Books?
+  telegramQuestionRoutes TelegramQuestionRoute[]
+  telegramTeacherScopes TelegramTeacherScope[]
 
   @@unique([courseId, subject, name])
   @@index([courseId, groupId])
@@ -212,45 +227,45 @@ model Lesson {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  section   CurriculumSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  videos    LessonVideo[]
-  progress  LessonProgress[]
-  questions LessonQuestion[]
+  section           CurriculumSection  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  videos            LessonVideo[]
+  progress          LessonProgress[]
+  questions         LessonQuestion[]
   practiceQuestions PracticeQuestion[]
+  telegramTeacherSubmissions TelegramTeacherSubmission[]
 
   @@index([sectionId, sortOrder])
   @@map("lessons")
 }
 
-
 model PracticeQuestion {
-  id                        String                     @id @default(cuid())
-  lessonId                  String
-  authorId                  String?
-  versionGroupId            String                     @default(cuid()) @db.VarChar(64)
-  versionNumber             Int                        @default(1)
-  prompt                    String                     @db.Text
-  optionA                   String                     @db.Text
-  optionB                   String                     @db.Text
-  optionC                   String                     @db.Text
-  optionD                   String                     @db.Text
-  correctOption             Int
-  imageData                 Bytes?                     @db.LongBlob
-  imageMimeType             String?                    @db.VarChar(80)
-  imageFileName             String?                    @db.VarChar(180)
-  explanationYoutubeVideoId String?                    @db.VarChar(32)
-  difficulty                PracticeQuestionDifficulty @default(medium)
-  isActive                  Boolean                    @default(true)
-  sortOrder                 Int                        @default(0)
-  createdAt                 DateTime                   @default(now())
-  updatedAt                 DateTime                   @updatedAt
+  id             String                     @id @default(cuid())
+  lessonId       String
+  authorId       String?
+  versionGroupId String                     @default(cuid()) @db.VarChar(64)
+  versionNumber  Int                        @default(1)
+  prompt         String                     @db.Text
+  optionA        String                     @db.Text
+  optionB        String                     @db.Text
+  optionC        String                     @db.Text
+  optionD        String                     @db.Text
+  correctOption  Int
+  imageData      Bytes?                     @db.LongBlob
+  imageMimeType  String?                    @db.VarChar(80)
+  imageFileName  String?                    @db.VarChar(180)
+  difficulty     PracticeQuestionDifficulty @default(medium)
+  isActive       Boolean                    @default(true)
+  sortOrder      Int                        @default(0)
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
 
-  lesson    Lesson                       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  author    User?                        @relation("PracticeQuestionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
-  testItems TrainingTestQuestion[]
-  answers   TrainingTestAnswer[]
-  mutations TrainingTestAnswerMutation[]
-  reviewBoxItems ReviewBoxQuestion[]
+  lesson            Lesson                             @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  author            User?                              @relation("PracticeQuestionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  testItems         TrainingTestQuestion[]
+  answers           TrainingTestAnswer[]
+  mutations         TrainingTestAnswerMutation[]
+  reviewBoxItems    ReviewBoxQuestion[]
+  explanationVideos PracticeQuestionExplanationVideo[]
 
   @@unique([versionGroupId, versionNumber])
   @@index([lessonId, isActive, sortOrder])
@@ -259,75 +274,77 @@ model PracticeQuestion {
 }
 
 model TrainingTest {
-  id                 String                   @id @default(cuid())
-  userId             String
-  courseId           String
-  title              String                   @db.VarChar(180)
-  deliveryMode       TrainingTestDeliveryMode @default(electronic)
-  revealMode         TrainingTestRevealMode   @default(after_completion)
-  status             TrainingTestStatus       @default(active)
-  contentGroupId     String?                  @db.VarChar(64)
-  generationMode    String                   @default("custom") @db.VarChar(32)
-  engineVersion     Int                      @default(1)
-  selectedSubjects   Json
-  selectedLessonIds  Json
+  id                   String                   @id @default(cuid())
+  userId               String
+  courseId             String
+  title                String                   @db.VarChar(180)
+  deliveryMode         TrainingTestDeliveryMode @default(electronic)
+  revealMode           TrainingTestRevealMode   @default(after_completion)
+  status               TrainingTestStatus       @default(active)
+  contentGroupId       String?                  @db.VarChar(64)
+  generationMode       String                   @default("custom") @db.VarChar(32)
+  engineVersion        Int                      @default(1)
+  selectedSubjects     Json
+  selectedLessonIds    Json
   selectedSubjectCount Int
   selectedLessonCount  Int
-  shuffleQuestions   Boolean                  @default(true)
-  shuffleChoices     Boolean                  @default(true)
-  questionCount      Int
-  currentPosition    Int                      @default(0)
-  answeredCount      Int                      @default(0)
-  correctCount       Int                      @default(0)
-  wrongCount         Int                      @default(0)
-  unansweredCount    Int                      @default(0)
-  flaggedCount       Int                      @default(0)
-  scorePercent       Float?
-  elapsedSeconds     Int                      @default(0)
-  durationSeconds    Int?
-  expiresAt          DateTime?
-  startedAt          DateTime                 @default(now())
-  lastActivityAt     DateTime                 @default(now())
-  completedAt        DateTime?
-  paperGradingMethod String?                  @db.VarChar(32)
-  paperGradedAt      DateTime?
-  paperReviewCount   Int                      @default(0)
-  retryRootTestId    String?
-  retrySourceTestId  String?
-  retryAttemptNumber Int?
-  createdAt          DateTime                 @default(now())
-  updatedAt          DateTime                 @updatedAt
+  shuffleQuestions     Boolean                  @default(true)
+  shuffleChoices       Boolean                  @default(true)
+  questionCount        Int
+  currentPosition      Int                      @default(0)
+  answeredCount        Int                      @default(0)
+  correctCount         Int                      @default(0)
+  wrongCount           Int                      @default(0)
+  unansweredCount      Int                      @default(0)
+  flaggedCount         Int                      @default(0)
+  scorePercent         Float?
+  elapsedSeconds       Int                      @default(0)
+  durationSeconds      Int?
+  expiresAt            DateTime?
+  startedAt            DateTime                 @default(now())
+  lastActivityAt       DateTime                 @default(now())
+  completedAt          DateTime?
+  paperGradingMethod   String?                  @db.VarChar(32)
+  paperCode            Int?
+  paperGradedAt        DateTime?
+  paperReviewCount     Int                      @default(0)
+  retryRootTestId      String?
+  retrySourceTestId    String?
+  retryAttemptNumber   Int?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
 
-  user      User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course    AvailableCourses             @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  items     TrainingTestQuestion[]
-  answers   TrainingTestAnswer[]
-  mutations TrainingTestAnswerMutation[]
-  retryRoot TrainingTest?                 @relation("TrainingTestRetryRoot", fields: [retryRootTestId], references: [id], onDelete: SetNull)
-  retrySource TrainingTest?               @relation("TrainingTestRetrySource", fields: [retrySourceTestId], references: [id], onDelete: SetNull)
-  retryAttempts TrainingTest[]            @relation("TrainingTestRetryRoot")
-  retryChildren TrainingTest[]            @relation("TrainingTestRetrySource")
+  user          User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course        AvailableCourses             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  items         TrainingTestQuestion[]
+  answers       TrainingTestAnswer[]
+  mutations     TrainingTestAnswerMutation[]
+  retryRoot     TrainingTest?                @relation("TrainingTestRetryRoot", fields: [retryRootTestId], references: [id], onDelete: SetNull)
+  retrySource   TrainingTest?                @relation("TrainingTestRetrySource", fields: [retrySourceTestId], references: [id], onDelete: SetNull)
+  retryAttempts TrainingTest[]               @relation("TrainingTestRetryRoot")
+  retryChildren TrainingTest[]               @relation("TrainingTestRetrySource")
 
   @@unique([retryRootTestId, retryAttemptNumber])
   @@index([retrySourceTestId])
   @@index([userId, status, updatedAt])
   @@index([userId, status, expiresAt])
+  @@index([userId, paperCode, status])
   @@index([courseId, createdAt])
   @@map("training_tests")
 }
 
 model TrainingTestQuestion {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   testId      String
   questionId  String
   position    Int
   choiceOrder Json
-  isFlagged   Boolean  @default(false)
+  isFlagged   Boolean   @default(false)
   visitedAt   DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  test     TrainingTest    @relation(fields: [testId], references: [id], onDelete: Cascade)
+  test     TrainingTest     @relation(fields: [testId], references: [id], onDelete: Cascade)
   question PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
 
   @@unique([testId, position])
@@ -337,18 +354,18 @@ model TrainingTestQuestion {
 }
 
 model TrainingTestAnswer {
-  id               String   @id @default(cuid())
-  testId           String
-  userId           String
-  questionId       String
-  selectedOption   Int
-  selectedOptionExact Boolean @default(true)
-  isCorrect        Boolean
-  clientAnsweredAt DateTime
-  responseTimeMs   Int?
-  answeredAt       DateTime @default(now())
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  testId              String
+  userId              String
+  questionId          String
+  selectedOption      Int
+  selectedOptionExact Boolean  @default(true)
+  isCorrect           Boolean
+  clientAnsweredAt    DateTime
+  responseTimeMs      Int?
+  answeredAt          DateTime @default(now())
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   test     TrainingTest     @relation(fields: [testId], references: [id], onDelete: Cascade)
   user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -409,6 +426,26 @@ model ReviewBoxQuestion {
   @@map("review_box_questions")
 }
 
+model StudentXpEvent {
+  id         String   @id @default(cuid())
+  userId     String
+  courseId   String?
+  sourceType String   @db.VarChar(40)
+  sourceId   String   @db.VarChar(191)
+  xp         Int
+  metadata   Json?
+  earnedAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course AvailableCourses? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, sourceType, sourceId])
+  @@index([userId, earnedAt])
+  @@index([courseId, earnedAt])
+  @@index([sourceType, earnedAt])
+  @@map("student_xp_events")
+}
+
 model Instructor {
   id        String       @id @default(cuid())
   courseId  String
@@ -419,12 +456,32 @@ model Instructor {
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  videos LessonVideo[]
+  course                    AvailableCourses                   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  videos                    LessonVideo[]
+  questionExplanationVideos PracticeQuestionExplanationVideo[]
 
   @@unique([courseId, name])
   @@index([courseId, subject, sortOrder])
   @@map("instructors")
+}
+
+model PracticeQuestionExplanationVideo {
+  id             String   @id @default(cuid())
+  questionId     String
+  instructorId   String
+  youtubeVideoId String   @db.VarChar(32)
+  isDefault      Boolean  @default(false)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  question   PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade, map: "pqev_question_fk")
+  instructor Instructor       @relation(fields: [instructorId], references: [id], onDelete: Cascade, map: "pqev_instructor_fk")
+
+  @@unique([questionId, instructorId], map: "pqev_question_instructor_uq")
+  @@index([questionId, isDefault, sortOrder], map: "pqev_question_default_sort_idx")
+  @@index([instructorId], map: "pqev_instructor_idx")
+  @@map("practice_question_explanation_videos")
 }
 
 model LessonVideo {
@@ -476,6 +533,7 @@ model LessonQuestion {
   user   User                  @relation("LessonQuestionAuthor", fields: [userId], references: [id], onDelete: Cascade)
   lesson Lesson                @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   answer LessonQuestionAnswer?
+  telegramDispatches TelegramQuestionDispatch[]
 
   @@index([lessonId, createdAt])
   @@index([userId, createdAt])
@@ -522,6 +580,52 @@ model Books {
   @@map("books")
 }
 
+model FreeBook {
+  id          String   @id @default(cuid())
+  title       String   @db.VarChar(180)
+  filePath    String?  @db.VarChar(500)
+  externalUrl String?  @db.VarChar(1000)
+  isVisible   Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isVisible, sortOrder])
+  @@map("free_books")
+}
+
+model FreeExplanation {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(180)
+  externalUrl String   @db.VarChar(1000)
+  isVisible   Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isVisible, sortOrder])
+  @@map("free_explanations")
+}
+
+model FreeTestSource {
+  id                String             @id @default(cuid())
+  title             String             @db.VarChar(180)
+  kind              FreeTestSourceKind @default(course_curriculum)
+  courseId          String
+  curriculumGroupId String             @db.VarChar(64)
+  trainingEnabled   Boolean            @default(true)
+  mockEnabled       Boolean            @default(true)
+  isVisible         Boolean            @default(true)
+  sortOrder         Int                @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  course            AvailableCourses   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([isVisible, sortOrder])
+  @@index([courseId, curriculumGroupId])
+  @@map("free_test_sources")
+}
+
 model PendingRegistration {
   phone     String   @id @db.VarChar(32)
   firstName String?  @db.VarChar(80)
@@ -557,6 +661,10 @@ model BookDownload {
   @@map("book_downloads")
 }
 
+enum FreeTestSourceKind {
+  course_curriculum
+}
+
 enum BookDownloadStatus {
   preparing
   success
@@ -570,7 +678,6 @@ enum BookSubject {
   chemistry
   biology
 }
-
 
 enum PracticeQuestionDifficulty {
   easy
@@ -592,3 +699,273 @@ enum TrainingTestStatus {
   active
   completed
 }
+
+enum TelegramBotType {
+  questions
+  contact
+  teacher
+  supervisor
+}
+
+enum TelegramTeacherRole {
+  teacher
+  admin
+}
+
+enum TelegramSubmissionStatus {
+  pending
+  rejected
+  approved
+}
+
+model TelegramBot {
+  id                    String          @id @default(cuid())
+  name                  String          @db.VarChar(120)
+  username              String?         @db.VarChar(64)
+  type                  TelegramBotType
+  tokenEncrypted        String          @db.Text
+  webhookSecret         String          @db.VarChar(128)
+  isActive              Boolean         @default(true)
+  courseId              String?
+  startMessage          String?         @db.Text
+  autoReplyMessage      String?         @db.Text
+  requireConfirmation   Boolean         @default(false)
+  contactTargetGroupId  String?
+  createdById           String          @db.VarChar(191)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  course             AvailableCourses?          @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  groups             TelegramBotGroup[]
+  joinGrants         TelegramBotJoinGrant[]
+  questionRoutes     TelegramQuestionRoute[]
+  questionDispatches TelegramQuestionDispatch[]
+  contactThreads     TelegramContactThread[]
+  contactPending     TelegramContactPending[]
+  teacherIdentities  TelegramTeacherIdentity[]
+  uploadServices     TelegramUploadService[]
+  teacherSubmissions TelegramTeacherSubmission[]
+  conversationStates TelegramConversationState[]
+
+  @@index([type, isActive])
+  @@index([courseId])
+  @@map("telegram_bots")
+}
+
+model TelegramBotGroup {
+  id                    String   @id @default(cuid())
+  botId                 String
+  chatId                String   @db.VarChar(64)
+  title                 String   @db.VarChar(180)
+  username              String?  @db.VarChar(64)
+  addedByTelegramUserId String?  @db.VarChar(64)
+  isActive              Boolean  @default(true)
+  lastSeenAt            DateTime @default(now())
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  bot            TelegramBot                @relation(fields: [botId], references: [id], onDelete: Cascade)
+  questionRoutes TelegramQuestionRoute[]
+  dispatches     TelegramQuestionDispatch[]
+
+  @@unique([botId, chatId])
+  @@index([botId, isActive])
+  @@map("telegram_bot_groups")
+}
+
+model TelegramBotJoinGrant {
+  id               String    @id @default(cuid())
+  botId            String
+  telegramUsername String    @db.VarChar(64)
+  expiresAt        DateTime
+  consumedAt       DateTime?
+  consumedChatId   String?   @db.VarChar(64)
+  createdAt        DateTime  @default(now())
+
+  bot TelegramBot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@index([botId, telegramUsername, expiresAt])
+  @@map("telegram_bot_join_grants")
+}
+
+model TelegramQuestionRoute {
+  id           String      @id @default(cuid())
+  botId        String
+  groupId      String
+  curriculumId String
+  subject      BookSubject
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  bot        TelegramBot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  group      TelegramBotGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  curriculum Curriculum       @relation(fields: [curriculumId], references: [id], onDelete: Cascade)
+
+  @@unique([botId, groupId, curriculumId, subject])
+  @@index([curriculumId, subject, isActive])
+  @@map("telegram_question_routes")
+}
+
+model TelegramQuestionDispatch {
+  id                String   @id @default(cuid())
+  botId             String
+  groupId           String
+  questionId        String
+  telegramMessageId String?  @db.VarChar(64)
+  createdAt         DateTime @default(now())
+
+  bot      TelegramBot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  group    TelegramBotGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  question LessonQuestion   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@index([groupId, telegramMessageId])
+  @@map("telegram_question_dispatches")
+}
+
+model TelegramContactThread {
+  id               String   @id @default(cuid())
+  botId            String
+  telegramUserId   String   @db.VarChar(64)
+  telegramChatId   String   @db.VarChar(64)
+  telegramUsername String?  @db.VarChar(64)
+  firstName        String?  @db.VarChar(100)
+  lastName         String?  @db.VarChar(100)
+  isBlocked        Boolean  @default(false)
+  lastMessageAt    DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  bot      TelegramBot              @relation(fields: [botId], references: [id], onDelete: Cascade)
+  messages TelegramContactMessage[]
+
+  @@unique([botId, telegramUserId])
+  @@index([botId, lastMessageAt])
+  @@map("telegram_contact_threads")
+}
+
+model TelegramContactMessage {
+  id              String   @id @default(cuid())
+  threadId        String
+  direction       String   @db.VarChar(16)
+  sourceChatId    String   @db.VarChar(64)
+  sourceMessageId String   @db.VarChar(64)
+  targetChatId    String   @db.VarChar(64)
+  targetMessageId String?  @db.VarChar(64)
+  createdAt       DateTime @default(now())
+
+  thread TelegramContactThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([targetChatId, targetMessageId])
+  @@index([sourceChatId, sourceMessageId])
+  @@map("telegram_contact_messages")
+}
+
+model TelegramContactPending {
+  id               String   @id @default(cuid())
+  botId            String
+  telegramUserId   String   @db.VarChar(64)
+  telegramChatId   String   @db.VarChar(64)
+  telegramMessageId String  @db.VarChar(64)
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+
+  bot TelegramBot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@unique([botId, telegramUserId])
+  @@index([expiresAt])
+  @@map("telegram_contact_pending")
+}
+
+model TelegramTeacherIdentity {
+  id                 String              @id @default(cuid())
+  botId              String
+  role               TelegramTeacherRole
+  displayName        String              @db.VarChar(120)
+  activationCodeHash String              @db.VarChar(128)
+  telegramUserId     String?             @db.VarChar(64)
+  telegramUsername   String?             @db.VarChar(64)
+  isActive           Boolean             @default(true)
+  activatedAt        DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  bot         TelegramBot                 @relation(fields: [botId], references: [id], onDelete: Cascade)
+  scopes      TelegramTeacherScope[]
+  submissions TelegramTeacherSubmission[]
+
+  @@unique([botId, activationCodeHash])
+  @@index([botId, telegramUserId])
+  @@index([botId, role, isActive])
+  @@map("telegram_teacher_identities")
+}
+
+model TelegramTeacherScope {
+  id           String      @id @default(cuid())
+  identityId   String
+  curriculumId String
+  subject      BookSubject
+  createdAt    DateTime    @default(now())
+
+  identity   TelegramTeacherIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+  curriculum Curriculum              @relation(fields: [curriculumId], references: [id], onDelete: Cascade)
+
+  @@unique([identityId, curriculumId, subject])
+  @@index([curriculumId, subject])
+  @@map("telegram_teacher_scopes")
+}
+
+model TelegramUploadService {
+  id                String   @id @default(cuid())
+  botId             String
+  name              String   @db.VarChar(120)
+  url               String   @db.VarChar(1000)
+  tutorialImagePath String?  @db.VarChar(500)
+  sortOrder         Int      @default(0)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  bot TelegramBot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@index([botId, isActive, sortOrder])
+  @@map("telegram_upload_services")
+}
+
+model TelegramTeacherSubmission {
+  id              String                   @id @default(cuid())
+  botId           String
+  identityId      String
+  lessonId        String
+  url             String                   @db.VarChar(1000)
+  status          TelegramSubmissionStatus @default(pending)
+  rejectionReason String?                  @db.VarChar(500)
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  bot      TelegramBot             @relation(fields: [botId], references: [id], onDelete: Cascade)
+  identity TelegramTeacherIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+  lesson   Lesson                  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([botId, identityId, createdAt])
+  @@index([lessonId, status, createdAt])
+  @@map("telegram_teacher_submissions")
+}
+
+model TelegramConversationState {
+  id             String   @id @default(cuid())
+  botId          String
+  telegramUserId String   @db.VarChar(64)
+  state          String   @db.VarChar(80)
+  data           Json?
+  expiresAt      DateTime
+  updatedAt      DateTime @updatedAt
+
+  bot TelegramBot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@unique([botId, telegramUserId])
+  @@index([expiresAt])
+  @@map("telegram_conversation_states")
+}
+

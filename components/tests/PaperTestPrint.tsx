@@ -1,23 +1,33 @@
 "use client";
 
+// Server PDF renderer opens this page with ?serverPdf=1.
+// The route hides .paper-controls before page.pdf(); user viewport is irrelevant.
+
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Download, ExternalLink, LoaderCircle } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Download, LoaderCircle } from "lucide-react";
 import { PDFDocument } from "pdf-lib";
 
 import {
-  buildOmrQrPayload,
+  getOmrColumnCenter,
+  encodeOmrPaperCode,
   OMR_ARUCO_MARKER_IDS,
-  OMR_COLUMN_CENTERS,
+  OMR_CODE_CELL_GAP,
+  OMR_CODE_CELL_START_X,
+  OMR_CODE_CELL_Y,
+  OMR_MOCK_W6_CODE_CELL_Y,
   OMR_MARKER_CENTERS,
   OMR_OPTION_OFFSETS,
   OMR_QUESTIONS_PER_SHEET,
   OMR_ROW_GAP,
   OMR_ROW_START_Y,
 } from "@/components/tests/paper/omr-client";
+import { useTranslations } from "next-intl";
 import LatexText from "@/components/math/LatexText";
+import { MOCK_TEST_DURATION_SECONDS, MOCK_TEST_SECTION_COUNT, MOCK_TEST_SECTION_QUESTIONS } from "@/features/test-prep/model/mock-test-contract";
+import { formatList, getDateLocale, isArabicLocale } from "@/i18n/format";
+import { cn } from "@/lib/utils";
 
 type PaperQuestion = {
   id: string;
@@ -31,6 +41,9 @@ type PaperTestData = {
   id: string;
   title: string;
   questionCount: number;
+  paperCode: number;
+  generationMode: string;
+  durationSeconds: number | null;
   subjectNames: string[];
   studentName: string;
   createdAt: string;
@@ -125,6 +138,48 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: "image/jpeg" | "image/png
   });
 }
 
+const markerRasterCache = new Map<string, string>();
+
+async function rasterizeMarkerForCapture(source: string) {
+  const absolute = new URL(source, window.location.href).toString();
+  const cached = markerRasterCache.get(absolute);
+  if (cached) return cached;
+
+  const response = await fetch(absolute, { cache: "force-cache" });
+  if (!response.ok) throw new Error(`OMR_MARKER_LOAD_FAILED:${response.status}`);
+  const svgText = await response.text();
+  const svgBlob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
+  const objectUrl = URL.createObjectURL(svgBlob);
+
+  try {
+    const image = new window.Image();
+    image.decoding = "sync";
+    const loaded = new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("OMR_MARKER_DECODE_FAILED"));
+    });
+    image.src = objectUrl;
+    await loaded;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 320;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("OMR_MARKER_CANVAS_FAILED");
+    context.imageSmoothingEnabled = false;
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/png");
+    canvas.width = 1;
+    canvas.height = 1;
+    markerRasterCache.set(absolute, dataUrl);
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export default function PaperTestPrint({
   test,
   locale,
@@ -136,48 +191,30 @@ export default function PaperTestPrint({
   renderOnly?: boolean;
   autoDownload?: boolean;
 }) {
-  const isArabic = locale.toLowerCase().startsWith("ar");
-  const answerLabels = isArabic ? ["أ", "ب", "ج", "د"] : ["A", "B", "C", "D"];
-  const copy = isArabic ? {
-    history: "سجل الاختبارات",
-    download: "تحميل PDF",
-    openPdf: "فتح PDF",
-    preparing: "جاري التجهيز",
-    paperTest: "اختبار ورقي",
-    count: "عدد الأسئلة",
-    questions: "سؤال",
-    subjects: "المواد",
-    multiple: "مواد متعددة",
-    created: "تاريخ الإنشاء",
-    createdFor: "أُنشئ لـ",
-    sheet: "ورقة التظليل",
-    sheetDesc: "ظلّل دائرة واحدة فقط لكل سؤال بقلم واضح.",
-    image: "صورة السؤال",
-    logo: "غشام",
-    failed: "تعذر تجهيز ملف PDF. حاول مرة أخرى.",
-  } : {
-    history: "Test history",
-    download: "Download PDF",
-    openPdf: "Open PDF",
-    preparing: "Preparing",
-    paperTest: "Paper test",
-    count: "Questions",
-    questions: "questions",
-    subjects: "Subjects",
-    multiple: "Multiple subjects",
-    created: "Created",
-    createdFor: "Created for",
-    sheet: "Answer sheet",
-    sheetDesc: "Fill exactly one bubble per question with a clear mark.",
-    image: "Question image",
-    logo: "Ghasham",
-    failed: "Could not generate the PDF. Please try again.",
-  };
+  const isArabic = isArabicLocale(locale);
+  const commonT = useTranslations("TestPrep.ui.common");
+  const copyT = useTranslations("TestPrep.ui.paperPrint");
+  const answerLabels = commonT.raw("answerLabels") as string[];
 
+  const isMock = test.generationMode === "mock";
   const pages = useMemo(() => paginateQuestions(test.questions), [test.questions]);
+  const mockSections = useMemo(() => {
+    let pageNumber = 0;
+    return Array.from({ length: MOCK_TEST_SECTION_COUNT }, (_, sectionIndex) => ({
+      sectionIndex,
+      pages: paginateQuestions(test.questions.slice(
+        sectionIndex * MOCK_TEST_SECTION_QUESTIONS,
+        (sectionIndex + 1) * MOCK_TEST_SECTION_QUESTIONS,
+      )).map((page) => ({
+        ...page,
+        pageNumber: ++pageNumber,
+      })),
+    }));
+  }, [test.questions]);
+  const mockQuestionPageCount = mockSections.reduce((sum, section) => sum + section.pages.length, 0);
   const sheetCount = Math.max(1, Math.ceil(test.questionCount / OMR_QUESTIONS_PER_SHEET));
-  const totalPdfPages = 1 + pages.length + sheetCount;
-  const date = new Intl.DateTimeFormat(isArabic ? "ar-SA-u-ca-gregory" : "en-GB", {
+  const totalPdfPages = isMock ? 1 + 4 + MOCK_TEST_SECTION_COUNT + mockQuestionPageCount : 1 + pages.length + sheetCount;
+  const date = new Intl.DateTimeFormat(getDateLocale(locale), {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -198,12 +235,26 @@ export default function PaperTestPrint({
     await waitForKatex();
     await waitForImages(root);
 
+    // html2canvas can intermittently omit SVG files used by the ArUco markers.
+    // Rasterize only those four markers in-memory before capture; the visible
+    // document is restored immediately after the PDF has been generated.
+    const markerImages = Array.from(root.querySelectorAll<HTMLImageElement>("img[data-omr-marker]"));
+    const markerOriginalSources = new Map<HTMLImageElement, string>();
+    await Promise.all(markerImages.map(async (image) => {
+      const source = image.getAttribute("src");
+      if (!source) return;
+      markerOriginalSources.set(image, source);
+      image.src = await rasterizeMarkerForCapture(source);
+    }));
+    await waitForImages(root);
+
     const { default: html2canvas } = await import("html2canvas-pro");
     const pdf = await PDFDocument.create();
     const sheets = Array.from(root.querySelectorAll<HTMLElement>("[data-paper-sheet]"));
 
-    for (let index = 0; index < sheets.length; index += 1) {
-      const sheet = sheets[index]!;
+    try {
+      for (let index = 0; index < sheets.length; index += 1) {
+        const sheet = sheets[index]!;
       const isOmr = sheet.dataset.paperKind === "omr";
       const rect = sheet.getBoundingClientRect();
       const scale = isOmr ? 2.05 : sheets.length > 24 ? 1.25 : 1.4;
@@ -214,6 +265,9 @@ export default function PaperTestPrint({
         useCORS: true,
         allowTaint: false,
         logging: false,
+        imageTimeout: 15_000,
+        removeContainer: true,
+        foreignObjectRendering: false,
         width: Math.round(rect.width),
         height: Math.round(rect.height),
         scrollX: 0,
@@ -242,7 +296,12 @@ export default function PaperTestPrint({
       canvas.width = 1;
       canvas.height = 1;
       setProgress(index + 1);
-      if (index % 3 === 2) await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+        if (index % 3 === 2) await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      }
+    } finally {
+      markerOriginalSources.forEach((source, image) => {
+        image.src = source;
+      });
     }
 
     const bytes = await pdf.save({ useObjectStreams: true });
@@ -252,28 +311,136 @@ export default function PaperTestPrint({
     return blob;
   }
 
-  async function runPdf(mode: "download" | "open") {
-    if (pdfBusy) return;
-    setPdfBusy(mode);
-    setProgress(0);
+  function isMobilePdfTarget() {
+    return (
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+      window.matchMedia("(max-width: 767px)").matches
+    );
+  }
+
+  async function trySharePdf(blob: Blob) {
+    if (
+      !isMobilePdfTarget() ||
+      typeof navigator.share !== "function"
+    ) {
+      return false;
+    }
+
+    const file = new File(
+      [blob],
+      safePdfName(test.title),
+      { type: "application/pdf" },
+    );
+
+    if (
+      typeof navigator.canShare === "function" &&
+      !navigator.canShare({ files: [file] })
+    ) {
+      return false;
+    }
+
     try {
-      const blob = await buildPdfBlob();
-      const url = URL.createObjectURL(blob);
-      if (mode === "open") {
-        window.open(url, "_blank", "noopener,noreferrer");
+      await navigator.share({
+        files: [file],
+        title: test.title,
+      });
+      return true;
+    } catch (error) {
+      if (
+        error instanceof DOMException &&
+        error.name === "AbortError"
+      ) {
+        // The user intentionally closed the native share sheet.
+        return true;
+      }
+
+      return false;
+    }
+  }
+
+  async function runPdf(
+    mode: "download" | "open",
+    allowNativeShare = false,
+  ) {
+    if (pdfBusy) return;
+
+    // Keep the old generator referenced only so the existing large
+    // component can be migrated safely without changing unrelated print UI.
+    // It is never executed by the new server-PDF path.
+    void buildPdfBlob;
+
+    setPdfBusy(mode);
+    setProgress(15);
+
+    try {
+      const response = await fetch(
+        `/api/tests/paper/${encodeURIComponent(test.id)}/pdf`,
+        {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        },
+      );
+
+      setProgress(75);
+
+      if (!response.ok) {
+        throw new Error(
+          `PAPER_PDF_HTTP_${response.status}`,
+        );
+      }
+
+      const blob =
+        await response.blob();
+
+      setProgress(100);
+
+      if (
+        mode === "download" &&
+        allowNativeShare &&
+        await trySharePdf(blob)
+      ) {
+        return;
+      }
+
+      const url =
+        URL.createObjectURL(blob);
+
+      if (
+        mode === "open" ||
+        isMobilePdfTarget()
+      ) {
+        window.location.assign(url);
       } else {
-        const anchor = document.createElement("a");
+        const anchor =
+          document.createElement("a");
+
         anchor.href = url;
-        anchor.download = safePdfName(test.title);
+        anchor.download =
+          safePdfName(test.title);
         anchor.style.display = "none";
-        document.body.appendChild(anchor);
+
+        document.body.appendChild(
+          anchor,
+        );
         anchor.click();
         anchor.remove();
       }
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+
+      window.setTimeout(
+        () =>
+          URL.revokeObjectURL(url),
+        isMobilePdfTarget()
+          ? 300_000
+          : 60_000,
+      );
     } catch (error) {
-      console.error("Paper PDF generation failed", error);
-      window.alert(copy.failed);
+      console.error(
+        "Server paper PDF download failed",
+        error,
+      );
+
+      window.alert(copyT("failed"));
     } finally {
       setPdfBusy(null);
       setProgress(0);
@@ -292,89 +459,222 @@ export default function PaperTestPrint({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoDownload]);
 
-  const busyLabel = pdfBusy ? `${copy.preparing} ${progress}/${totalPdfPages}` : null;
+  const busyLabel = pdfBusy ? `${copyT("preparing")} ${progress}/${totalPdfPages}` : null;
 
   return (
     <main className={renderOnly ? "min-h-dvh bg-white p-0 text-slate-950" : "min-h-dvh bg-slate-100 py-5 text-slate-950 dark:bg-slate-950"} dir={isArabic ? "rtl" : "ltr"}>
       <style>{`
         @page { size: A4 portrait; margin: 0; }
-        .paper-sheet { width: 210mm; height: 297mm; min-height: 297mm; max-height: 297mm; box-sizing: border-box; overflow: hidden; contain: layout paint; }
+        .paper-sheet { width: 210mm; height: 296.5mm; min-height: 296.5mm; max-height: 296.5mm; box-sizing: border-box; overflow: hidden; isolation: isolate; }
         .paper-question { break-inside: avoid; page-break-inside: avoid; }
         .paper-sheet .katex { direction: ltr !important; unicode-bidi: isolate !important; }
         .paper-sheet .katex-display { direction: ltr !important; text-align: start; }
+        .paper-document-preview { -webkit-overflow-scrolling: touch; }
       `}</style>
 
       {!renderOnly && (
-        <div className="paper-controls sticky top-3 z-30 mx-auto mb-4 flex w-[min(210mm,calc(100%_-_24px))] items-center justify-between gap-3 rounded-2xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur">
-          <Link href="/tests/training/history" className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-black text-foreground transition hover:bg-muted">
+        <div className="paper-controls sticky top-2 z-30 mx-auto mb-4 flex w-[min(210mm,calc(100%_-_16px))] flex-col gap-2 rounded-2xl border border-border bg-background/95 p-2.5 shadow-lg backdrop-blur sm:top-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-3">
+          <Link href={isMock ? "/tests/mock" : "/tests/training/history"} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-black text-foreground transition hover:bg-muted sm:w-auto">
             <ArrowRight className="size-4 rtl:rotate-0 ltr:rotate-180" />
-            {copy.history}
+            {copyT("history")}
           </Link>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void runPdf("open")} disabled={pdfBusy !== null} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-black text-foreground transition hover:bg-muted disabled:cursor-wait disabled:opacity-60">
-              {pdfBusy === "open" ? <LoaderCircle className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
-              {pdfBusy === "open" ? busyLabel : copy.openPdf}
-            </button>
-            <button type="button" onClick={() => void runPdf("download")} disabled={pdfBusy !== null} className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-black text-white transition hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <button type="button" onClick={() => void runPdf("download", true)} disabled={pdfBusy !== null} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-black text-white transition hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60 sm:w-auto">
               {pdfBusy === "download" ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
-              {pdfBusy === "download" ? busyLabel : copy.download}
+              {pdfBusy === "download" ? busyLabel : copyT("download")}
             </button>
           </div>
         </div>
       )}
 
-      <div ref={documentRef} data-paper-document>
-        <section data-paper-sheet data-paper-kind="cover" data-paper-capture-id="cover" className="paper-sheet mx-auto flex flex-col bg-white p-[18mm] shadow-xl">
+      <div
+        ref={documentRef}
+        data-paper-document
+        className="paper-document-preview w-full overflow-x-hidden overscroll-x-contain px-0 pb-0 sm:px-0"
+      >
+        <section data-paper-sheet data-paper-kind="cover" data-paper-capture-id="cover" className="paper-sheet relative mx-auto flex flex-col bg-white p-0 shadow-xl">
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <Image src="https://ghasham1.cc/assets/logo-Chx_waP3.avif" alt={copy.logo} width={180} height={84} priority className="h-20 w-auto object-contain" />
-            <p className="mt-8 text-lg font-black text-slate-500">{copy.paperTest}</p>
+            <Image src="/brand/logo.svg" alt={copyT("logo")} width={180} height={84} priority className="h-20 w-auto object-contain" />
+            <p className="mt-8 text-lg font-black text-slate-500">{copyT(isMock ? "mockPaperTest" : "paperTest")}</p>
             <h1 className="mt-3 max-w-[150mm] text-3xl font-black leading-relaxed">{test.title}</h1>
             <div className="mt-10 grid w-full max-w-[150mm] grid-cols-2 gap-3 text-start">
-              <CoverStat label={copy.count} value={`${test.questionCount} ${copy.questions}`} />
-              <CoverStat label={copy.subjects} value={test.subjectNames.join(isArabic ? "، " : ", ") || copy.multiple} />
+              <CoverStat label={copyT("count")} value={`${test.questionCount} ${copyT("questions")}`} />
+              {isMock ? (
+                <CoverStat label={copyT("duration")} value={`${Math.round((test.durationSeconds ?? MOCK_TEST_DURATION_SECONDS) / 60)} ${copyT("minutes")}`} />
+              ) : (
+                <CoverStat label={copyT("subjects")} value={formatList(test.subjectNames, locale) || copyT("multiple")} />
+              )}
             </div>
-            <p className="mt-8 text-sm font-bold text-slate-500">{copy.created}: {date}</p>
+            <p className="mt-8 text-sm font-bold text-slate-500">{copyT("created")}: {date}</p>
           </div>
-          <p className="text-center text-sm font-black text-slate-600">{copy.createdFor}: {test.studentName}</p>
+          <p className="absolute inset-x-[18mm] bottom-[18mm] text-center text-sm font-black text-slate-600">{copyT("createdFor")}: {test.studentName}</p>
         </section>
 
-        {pages.map((page, pageIndex) => (
-          <section
-            data-paper-sheet
-            data-paper-kind="questions"
-            data-paper-capture-id={`questions-${pageIndex}`}
-            key={pageIndex}
-            className="paper-sheet mx-auto mt-5 flex flex-col bg-white px-[14mm] py-[10mm] shadow-xl"
-          >
-            <PaperHeader title={test.title} isArabic={isArabic} logoLabel={copy.logo} />
-            <div className="mt-4 grid min-h-0 flex-1 grid-cols-2 gap-x-7" dir={isArabic ? "rtl" : "ltr"}>
-              <div className={isArabic ? "grid content-start gap-4 border-l border-slate-200 pl-5" : "grid content-start gap-4 border-r border-slate-200 pr-5"}>
-                {page.first.map((question) => <PrintedQuestion key={question.id} question={question} answerLabels={answerLabels} imageLabel={copy.image} />)}
-              </div>
-              <div className={isArabic ? "grid content-start gap-4 pr-1" : "grid content-start gap-4 pl-1"}>
-                {page.second.map((question) => <PrintedQuestion key={question.id} question={question} answerLabels={answerLabels} imageLabel={copy.image} />)}
-              </div>
-            </div>
-            <PaperFooter page={pageIndex + 1} />
-          </section>
-        ))}
+        {isMock ? (
+          <>
+            {[3, 4, 5].map((asset) => (
+              <MockAssetPage key={`mock-static-${asset}`} src={`/test-paper/mock/w${asset}.jpeg`} captureId={`mock-w${asset}`} />
+            ))}
+            <MockW6AnswerSheet paperCode={test.paperCode} />
 
-        {Array.from({ length: sheetCount }).map((_, sheetIndex) => (
-          <BubbleAnswerSheet
-            key={`answer-sheet-${sheetIndex}`}
-            testId={test.id}
-            testTitle={test.title}
-            sheetIndex={sheetIndex}
-            questionCount={test.questionCount}
-            isArabic={isArabic}
-            labels={answerLabels}
-            title={copy.sheet}
-            description={copy.sheetDesc}
-            pageNumber={pages.length + sheetIndex + 1}
-          />
-        ))}
+            {mockSections.map((section) => (
+              <Fragment key={`mock-section-${section.sectionIndex}`}>
+                <MockAssetPage
+                  src={`/test-paper/mock/${section.sectionIndex + 1}c.jpg`}
+                  captureId={`mock-section-cover-${section.sectionIndex + 1}`}
+                />
+                {section.pages.map((page) => (
+                  <section
+                    data-paper-sheet
+                    data-paper-kind="questions"
+                    data-paper-capture-id={`mock-questions-${section.sectionIndex + 1}-${page.pageNumber}`}
+                    key={`mock-questions-${section.sectionIndex + 1}-${page.pageNumber}`}
+                    className="paper-sheet relative mx-auto mt-5 overflow-hidden bg-white shadow-xl"
+                  >
+                    <Image
+                      src={`/test-paper/mock/${section.sectionIndex + 1}t.jpg`}
+                      alt=""
+                      fill
+                      sizes="210mm"
+                      priority={section.sectionIndex === 0}
+                      className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill"
+                    />
+                    <div className="absolute inset-x-[8mm] bottom-[16mm] top-[31mm] z-10 grid grid-cols-2 gap-x-[9mm]" dir={isArabic ? "rtl" : "ltr"}>
+                      <div className="grid content-start gap-3 overflow-hidden">
+                        {page.first.map((question) => <PrintedQuestion key={question.id} question={question} answerLabels={answerLabels} imageLabel={copyT("image")} />)}
+                      </div>
+                      <div className="grid content-start gap-3 overflow-hidden">
+                        {page.second.map((question) => <PrintedQuestion key={question.id} question={question} answerLabels={answerLabels} imageLabel={copyT("image")} />)}
+                      </div>
+                    </div>
+                    <MockPageNumber page={page.pageNumber} />
+                    <PaperWatermark />
+                  </section>
+                ))}
+              </Fragment>
+            ))}
+          </>
+        ) : (
+          <>
+            {pages.map((page, pageIndex) => (
+              <section
+                data-paper-sheet
+                data-paper-kind="questions"
+                data-paper-capture-id={`questions-${pageIndex}`}
+                key={pageIndex}
+                className="paper-sheet relative mx-auto mt-5 flex flex-col bg-white px-[14mm] py-[10mm] shadow-xl"
+              >
+                <PaperHeader title={test.title} isArabic={isArabic} logoLabel={copyT("logo")} />
+                <div className="mt-4 grid min-h-0 flex-1 grid-cols-2 gap-x-7" dir={isArabic ? "rtl" : "ltr"}>
+                  <div className={isArabic ? "grid content-start gap-4 border-l border-slate-200 pl-5" : "grid content-start gap-4 border-r border-slate-200 pr-5"}>
+                    {page.first.map((question) => <PrintedQuestion key={question.id} question={question} answerLabels={answerLabels} imageLabel={copyT("image")} />)}
+                  </div>
+                  <div className={isArabic ? "grid content-start gap-4 pr-1" : "grid content-start gap-4 pl-1"}>
+                    {page.second.map((question) => <PrintedQuestion key={question.id} question={question} answerLabels={answerLabels} imageLabel={copyT("image")} />)}
+                  </div>
+                </div>
+                <PaperFooter page={pageIndex + 1} />
+                <PaperWatermark />
+              </section>
+            ))}
+
+            {Array.from({ length: sheetCount }).map((_, sheetIndex) => (
+              <BubbleAnswerSheet
+                key={`answer-sheet-${sheetIndex}`}
+                paperCode={test.paperCode}
+                testTitle={test.title}
+                sheetIndex={sheetIndex}
+                questionCount={test.questionCount}
+                isArabic={isArabic}
+                labels={answerLabels}
+                title={copyT("sheet")}
+                description={copyT("sheetDesc")}
+              />
+            ))}
+          </>
+        )}
       </div>
     </main>
+  );
+}
+
+function MockW6AnswerSheet({ paperCode }: { paperCode: number }) {
+  const pctX = (value: number) => `${(value / 1000) * 100}%`;
+  const pctY = (value: number) => `${(value / 1414) * 100}%`;
+  const encodedPaperCode = encodeOmrPaperCode(paperCode, 0);
+
+  return (
+    <section
+      data-paper-sheet
+      data-paper-kind="mock-w6-omr"
+      data-paper-capture-id="mock-w6"
+      className="paper-sheet relative mx-auto mt-5 overflow-hidden bg-white shadow-xl"
+      dir="ltr"
+    >
+      <Image src="/test-paper/mock/w6.jpeg" alt="" fill sizes="210mm" className="absolute inset-0 h-full w-full object-fill" />
+      {OMR_MARKER_CENTERS.map(([x, y], index) => (
+        // eslint-disable-next-line @next/next/no-img-element -- exact unoptimized geometry is required by the OMR detector.
+        <img
+          key={`mock-w6-marker-${OMR_ARUCO_MARKER_IDS[index]}`}
+          data-omr-marker
+          src={`/omr/aruco-${OMR_ARUCO_MARKER_IDS[index]}.svg`}
+          alt=""
+          aria-hidden
+          className="absolute z-20 block bg-white object-contain p-[0.6mm]"
+          style={{ left: pctX(x), top: pctY(y), width: "10mm", height: "10mm", transform: "translate(-50%, -50%)" }}
+        />
+      ))}
+      {encodedPaperCode.map((filled, index) => (
+        <span
+          key={`mock-w6-paper-code-bit-${index}`}
+          data-paper-code-bit={index}
+          aria-hidden
+          className={cn(
+            "absolute z-20 size-[3.1mm] -translate-x-1/2 -translate-y-1/2 border-[0.8px] border-black",
+            filled ? "bg-black" : "bg-white",
+          )}
+          style={{
+            left: pctX(OMR_CODE_CELL_START_X + index * OMR_CODE_CELL_GAP),
+            top: pctY(OMR_MOCK_W6_CODE_CELL_Y),
+          }}
+        />
+      ))}
+    </section>
+  );
+}
+
+function MockAssetPage({ src, captureId }: { src: string; captureId: string }) {
+  return (
+    <section
+      data-paper-sheet
+      data-paper-kind="mock-static"
+      data-paper-capture-id={captureId}
+      className="paper-sheet relative mx-auto mt-5 overflow-hidden bg-white shadow-xl"
+    >
+      <Image src={src} alt="" fill sizes="210mm" className="h-full w-full object-fill" />
+    </section>
+  );
+}
+
+function PaperWatermark() {
+  return (
+    <Image
+      src="/test-paper/mock/watermark.jpg"
+      alt=""
+      fill
+      sizes="210mm"
+      aria-hidden
+      className="pointer-events-none absolute inset-0 z-30 h-full w-full object-fill"
+      style={{ mixBlendMode: "multiply" }}
+    />
+  );
+}
+
+function MockPageNumber({ page }: { page: number }) {
+  return (
+    <div className="absolute bottom-[6mm] left-1/2 z-20 grid min-h-[8mm] min-w-[8mm] -translate-x-1/2 place-items-center rounded-[2mm] border border-slate-900 bg-white px-[2mm] text-[10px] font-black leading-none text-slate-950">
+      {page}
+    </div>
   );
 }
 
@@ -385,7 +685,7 @@ function CoverStat({ label, value }: { label: string; value: string }) {
 function PaperHeader({ title, isArabic, logoLabel }: { title: string; isArabic: boolean; logoLabel: string }) {
   return (
     <header className="flex h-12 items-center justify-between gap-5 border-b border-slate-300 pb-3" dir={isArabic ? "rtl" : "ltr"}>
-      <Image src="https://ghasham1.cc/assets/logo-Chx_waP3.avif" alt={logoLabel} width={90} height={42} className="h-9 w-auto object-contain" />
+      <Image src="/brand/logo.svg" alt={logoLabel} width={90} height={42} className="h-9 w-auto object-contain" />
       <p className="max-w-[120mm] truncate text-sm font-black text-slate-700">{title}</p>
     </header>
   );
@@ -416,15 +716,25 @@ function PrintedQuestion({ question, answerLabels, imageLabel }: { question: Pap
 }
 
 function BubbleAnswerSheet({
-  testId, testTitle, sheetIndex, questionCount, isArabic, labels, title, description, pageNumber,
+  paperCode, testTitle, sheetIndex, questionCount, isArabic, labels, title, description,
 }: {
-  testId: string; testTitle: string; sheetIndex: number; questionCount: number; isArabic: boolean; labels: string[]; title: string; description: string; pageNumber: number;
+  paperCode: number; testTitle: string; sheetIndex: number; questionCount: number; isArabic: boolean; labels: string[]; title: string; description: string;
 }) {
   const start = sheetIndex * OMR_QUESTIONS_PER_SHEET;
   const localCount = Math.max(0, Math.min(OMR_QUESTIONS_PER_SHEET, questionCount - start));
-  const end = start + localCount;
+  const activeColumnCount = Math.max(1, Math.ceil(localCount / 25));
+  const activeColumnCenters =
+    Array.from(
+      { length: activeColumnCount },
+      (_, columnIndex) =>
+        getOmrColumnCenter(
+          columnIndex,
+          localCount,
+        ),
+    );
   const pctX = (value: number) => `${(value / 1000) * 100}%`;
   const pctY = (value: number) => `${(value / 1414) * 100}%`;
+  const encodedPaperCode = encodeOmrPaperCode(paperCode, sheetIndex);
 
   return (
     <section
@@ -435,8 +745,10 @@ function BubbleAnswerSheet({
       dir="ltr"
     >
       {OMR_MARKER_CENTERS.map(([x, y], index) => (
+        // eslint-disable-next-line @next/next/no-img-element -- OMR marker SVGs require exact, unoptimized print geometry.
         <img
           key={OMR_ARUCO_MARKER_IDS[index]}
+          data-omr-marker
           src={`/omr/aruco-${OMR_ARUCO_MARKER_IDS[index]}.svg`}
           alt=""
           aria-hidden
@@ -446,7 +758,7 @@ function BubbleAnswerSheet({
       ))}
 
       <div className="absolute left-1/2 top-[2.1%] -translate-x-1/2">
-        <Image src="https://ghasham1.cc/assets/logo-Chx_waP3.avif" alt="Ghasham" width={88} height={40} className="h-8 w-auto object-contain" />
+        <Image src="/brand/logo.svg" alt="Ghasham" width={88} height={40} className="h-8 w-auto object-contain" />
       </div>
 
       <div className="absolute left-1/2 top-[5.25%] w-[64%] -translate-x-1/2 text-center" dir={isArabic ? "rtl" : "ltr"}>
@@ -454,24 +766,32 @@ function BubbleAnswerSheet({
         <p className="mt-1 truncate text-[8px] font-bold leading-none text-slate-600">{testTitle}</p>
       </div>
 
-      <div className="absolute left-1/2 top-[8.25%] -translate-x-1/2 rounded-[2mm] border border-slate-200 bg-white p-[1mm]">
-        <QRCodeSVG
-          value={buildOmrQrPayload(testId, sheetIndex, questionCount)}
-          size={64}
-          level="Q"
-          bgColor="#ffffff"
-          fgColor="#000000"
-          marginSize={3}
+      {encodedPaperCode.map((filled, index) => (
+        <span
+          key={`paper-code-bit-${index}`}
+          data-paper-code-bit={index}
+          aria-hidden
+          className={cn(
+            "absolute size-[3.1mm] -translate-x-1/2 -translate-y-1/2 border-[0.8px] border-black",
+            filled ? "bg-black" : "bg-white",
+          )}
+          style={{
+            left: pctX(OMR_CODE_CELL_START_X + index * OMR_CODE_CELL_GAP),
+            top: pctY(OMR_CODE_CELL_Y),
+          }}
         />
+      ))}
+
+      <div
+        className="absolute left-1/2 top-[12.8%] flex w-[84%] -translate-x-1/2 items-center justify-center text-center"
+        dir={isArabic ? "rtl" : "ltr"}
+      >
+        <p className="whitespace-pre-line text-[7.2px] font-bold leading-[1.55] text-slate-600">
+          {description}
+        </p>
       </div>
 
-      <div className="absolute left-1/2 top-[16.25%] flex w-[72%] -translate-x-1/2 items-center justify-center gap-2 text-center" dir={isArabic ? "rtl" : "ltr"}>
-        <p className="whitespace-nowrap text-[7.5px] font-bold leading-none text-slate-500">{description}</p>
-        <span className="text-[7px] font-black text-slate-300">•</span>
-        <p className="whitespace-nowrap text-[7px] font-black leading-none text-slate-400">{start + 1}–{end}</p>
-      </div>
-
-      {OMR_COLUMN_CENTERS.map((center, columnIndex) => (
+      {activeColumnCenters.map((center, columnIndex) => (
         <div key={`labels-${columnIndex}`}>
           {OMR_OPTION_OFFSETS.map((offset, optionIndex) => (
             <span
@@ -490,7 +810,11 @@ function BubbleAnswerSheet({
         const row = local % 25;
         const cy = OMR_ROW_START_Y + row * OMR_ROW_GAP;
         const globalPosition = start + local;
-        const center = OMR_COLUMN_CENTERS[column]!;
+        const center =
+          getOmrColumnCenter(
+            column,
+            localCount,
+          );
         return (
           <div key={globalPosition}>
             <span className="absolute w-[8mm] -translate-x-full -translate-y-1/2 pe-1 text-end text-[8px] font-black tabular-nums leading-none text-slate-950" style={{ left: pctX(center - 66), top: pctY(cy) }}>{globalPosition + 1}</span>
@@ -506,7 +830,6 @@ function BubbleAnswerSheet({
         );
       })}
 
-      <div className="absolute bottom-[2.2%] left-1/2 -translate-x-1/2 text-[7px] font-bold text-slate-400">{pageNumber}</div>
     </section>
   );
 }

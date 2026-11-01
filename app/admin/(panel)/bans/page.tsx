@@ -8,6 +8,7 @@ import { removeBan, upsertBan } from "@/actions/admin/access/write";
 import { AdminActionsMenu } from "@/components/admin/AdminActionsMenu";
 import { AdminListFilters } from "@/components/admin/AdminListFilters";
 import { AdminPagination } from "@/components/admin/AdminPagination";
+import { AdminSelectField } from "@/components/admin/AdminSelectField";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
@@ -52,9 +53,9 @@ export default async function BansPage({
           <AdminModal title={t("banPhone")} trigger={<Button color="brand"><Plus className="size-4" />{t("banPhone")}</Button>}>
             <form action={upsertBan} className="grid gap-4">
               <PhoneField id="ban-phone" label={t("studentNumber")} countryLabel={t("countryCode")} />
-              <label className="grid gap-2 text-sm font-bold">{t("banType")}<select name="type"><option value="P">{t("permanentBan")}</option><option value="T">{t("temporaryBan")}</option></select></label>
-              <label className="grid gap-2 text-sm font-bold">{t("banReason")}<textarea name="reason" maxLength={300} rows={1} /></label>
-              <Button type="submit" color="brand">{t("banPhone")}</Button>
+              <AdminSelectField name="type" label={t("banType")} defaultValue="P" options={[{ value: "P", label: t("permanentBan") }, { value: "T", label: t("temporaryBan") }]} />
+              <label className="grid gap-2 text-sm font-bold text-foreground"><span>{t("banReason")}</span><input name="reason" type="text" maxLength={300} /></label>
+              <Button type="submit" color="brand" className="w-full">{t("banPhone")}</Button>
             </form>
           </AdminModal>
         </PermissionGuard>

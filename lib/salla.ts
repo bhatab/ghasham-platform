@@ -1,5 +1,5 @@
 import { decrypt } from "@/lib/crypto";
-import { logEvent } from "@/lib/logger";
+import { logEvent, maskPhoneForLog } from "@/lib/logger";
 import prisma from "@/lib/prisma";
 import { redisClient } from "@/lib/redis";
 
@@ -149,7 +149,7 @@ export async function checkStoreOrder(phone: string): Promise<SallaOrderMatch | 
     );
 
     if (!response.ok) {
-      await logEvent("SALLA_API_ERROR", { status: response.status, phone });
+      await logEvent("SALLA_API_ERROR", { status: response.status, phone: maskPhoneForLog(phone) });
       return null;
     }
 
@@ -188,7 +188,7 @@ export async function checkStoreOrder(phone: string): Promise<SallaOrderMatch | 
     }
 
     if (courseIds.size === 0) {
-      await logEvent("SALLA_ORDER_NOT_FOUND", { phone });
+      await logEvent("SALLA_ORDER_NOT_FOUND", { phone: maskPhoneForLog(phone) });
       return null;
     }
 
@@ -201,7 +201,7 @@ export async function checkStoreOrder(phone: string): Promise<SallaOrderMatch | 
     return result;
   } catch (error: unknown) {
     await logEvent("CHECK_STORE_ORDER_EXCEPTION", {
-      phone,
+      phone: maskPhoneForLog(phone),
       error: error instanceof Error ? error.message : String(error),
     });
     return null;

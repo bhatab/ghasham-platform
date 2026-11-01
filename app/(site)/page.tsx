@@ -1,228 +1,251 @@
-import { getTranslations } from "next-intl/server";
-import { getCurrentUser } from "@/lib/auth";
-import { getSiteUrl } from "@/lib/seo";
-import { siteConfig } from "@/lib/site-config";
+import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
 import {
-  Sparkles,
-  Send,
-  BookOpen,
-  Laptop,
-  FileCode,
-  FileText,
-  Brain,
-  CheckCircle2,
-  ArrowUpRight,
+  BrainCircuit,
+  ClipboardCheck,
+  Wrench,
 } from "lucide-react";
 
+import { getPageMetadata, getSiteUrl } from "@/lib/seo";
+import { siteConfig } from "@/lib/site-config";
+
+export async function generateMetadata() {
+  return getPageMetadata({ page: "home", path: "/" });
+}
+
 export default async function Home() {
-  const [t, seoT, user] = await Promise.all([
+  const [t, seoT, locale] = await Promise.all([
     getTranslations("Home"),
     getTranslations("Seo"),
-    getCurrentUser(),
+    getLocale(),
   ]);
-  const telegramUrl = siteConfig.social.telegram;
+
   const siteUrl = getSiteUrl();
-  const studentName = user?.firstName || t("guestName");
-  const heroWelcome = user?.gender === "female"
-    ? t("heroWelcomeFemale", { name: studentName })
-    : user?.gender === "male"
-      ? t("heroWelcomeMale", { name: studentName })
-      : t("heroWelcomeNeutral", { name: studentName });
+  const language = locale === "ar" ? "ar" : "en";
+  const telegramUrl = siteConfig.social.telegram;
+
+  const coreContent = [
+    {
+      id: "foundation-files",
+      title: t("foundationTitle"),
+      description: t("foundationDescription"),
+    },
+    {
+      id: "collections-files",
+      title: t("collectionsTitle"),
+      description: t("collectionsDescription"),
+    },
+    {
+      id: "standardized-files",
+      title: t("standardizedTitle"),
+      description: t("standardizedDescription"),
+    },
+    {
+      id: "predictions-files",
+      title: t("predictionsTitle"),
+      description: t("predictionsDescription"),
+    },
+  ];
+
+  const platformFeatures = [
+    {
+      icon: ClipboardCheck,
+      title: t("testsTitle"),
+      description: t("testsDescription"),
+      href: "/tests/training",
+    },
+    {
+      icon: BrainCircuit,
+      title: t("explanationsTitle"),
+      description: t("explanationsDescription"),
+      href: "/lessons",
+    },
+    {
+      icon: Wrench,
+      title: t("toolsTitle"),
+      description: t("toolsDescription"),
+      href: "/tools",
+    },
+  ];
+
+  const sameAs = [
+    siteConfig.storeUrl,
+    siteConfig.social.telegram,
+    siteConfig.social.whatsapp,
+    siteConfig.social.x,
+    siteConfig.social.snapchat,
+  ].filter((value): value is string => Boolean(value));
+
+  const organizationId = new URL("/#organization", siteUrl).toString();
+  const websiteId = new URL("/#website", siteUrl).toString();
+  const webPageId = new URL("/#webpage", siteUrl).toString();
+  const ogImage = new URL("/brand/og-home.png", siteUrl).toString();
+  const logoImage = new URL("/brand/logo-icon-512.png", siteUrl).toString();
+
   const structuredData = {
     "@context": "https://schema.org",
-    "@type": "EducationalOrganization",
-    name: seoT("site.name"),
-    url: siteUrl.toString(),
-    description: seoT("site.description"),
+    "@graph": [
+      {
+        "@type": "EducationalOrganization",
+        "@id": organizationId,
+        name: seoT("site.name"),
+        alternateName: [seoT("site.alternateName"), "منصة غشام", "أ. غشام"],
+        url: siteUrl.toString(),
+        description: seoT("site.description"),
+        logo: {
+          "@type": "ImageObject",
+          url: logoImage,
+          contentUrl: logoImage,
+          width: 512,
+          height: 512,
+        },
+        image: ogImage,
+        sameAs,
+        knowsAbout: [
+          "اختبار التحصيلي",
+          "رياضيات التحصيلي",
+          "فيزياء التحصيلي",
+          "كيمياء التحصيلي",
+          "أحياء التحصيلي",
+          "كتب التأسيس",
+          "كتب التجميعات",
+          "الاختبارات المحاكية",
+        ],
+      },
+      {
+        "@type": "WebSite",
+        "@id": websiteId,
+        url: siteUrl.toString(),
+        name: seoT("site.name"),
+        alternateName: seoT("site.alternateName"),
+        description: seoT("site.description"),
+        inLanguage: ["ar", "en"],
+        publisher: { "@id": organizationId },
+      },
+      {
+        "@type": "WebPage",
+        "@id": webPageId,
+        url: siteUrl.toString(),
+        name: seoT("site.name"),
+        description: seoT("home.description"),
+        isPartOf: { "@id": websiteId },
+        about: { "@id": organizationId },
+        inLanguage: language,
+        primaryImageOfPage: {
+          "@type": "ImageObject",
+          url: ogImage,
+          width: 1200,
+          height: 630,
+        },
+        mainEntity: {
+          "@type": "ItemList",
+          name: t("contentTitle"),
+          itemListElement: coreContent.map((item, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            item: {
+              "@type": "CreativeWork",
+              name: item.title,
+              description: item.description,
+              inLanguage: language,
+            },
+          })),
+        },
+      },
+    ],
   };
 
   return (
     <main className="min-h-screen bg-background text-foreground antialiased selection:bg-brand/20 selection:text-brand">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
-      {/* 1. قسم الترحيب الرئيسي (Hero Section) */}
-      <section className="relative isolate overflow-hidden border-b border-border/40 py-16 lg:py-24">
-        <div className="pointer-events-none absolute inset-0 -z-10 opacity-50 dark:opacity-20 bg-brand/15"></div>
 
-        <div className="container mx-auto grid max-w-7xl items-center gap-12 px-5 lg:grid-cols-[1.1fr_0.9fr] lg:px-8">
-          <div className="max-w-2xl text-start">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-4 py-1.5 text-xs font-bold text-brand dark:bg-brand/20 dark:text-blue-200">
-              <Sparkles className="h-4 w-4" />
-              <span>{heroWelcome}</span>
-            </div>
-
-            <h1 className="text-4xl font-black leading-[1.25] tracking-tight text-foreground sm:text-6xl">
+      <section className="border-b border-border/40 bg-gradient-to-bl from-brand/10 via-background to-muted/30 py-12 sm:py-14 lg:py-16 dark:from-brand/10 dark:via-background dark:to-muted/10">
+        <div className="container mx-auto grid max-w-7xl items-center gap-8 px-5 lg:grid-cols-[1.1fr_0.9fr] lg:px-8">
+          <div className="max-w-3xl text-start">
+            <h1 className="text-3xl font-black leading-[1.3] tracking-tight sm:text-4xl lg:text-[2.75rem]">
               {t("title")}
             </h1>
-
-            <p className="mt-6 text-base leading-8 text-muted-foreground sm:text-lg">
+            <p className="mt-6 max-w-2xl text-base leading-8 text-muted-foreground sm:text-lg">
               {t("description")}
             </p>
           </div>
 
-          <div className="relative mx-auto w-full max-w-lg lg:max-w-none">
-            <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/90 p-6 shadow-xl backdrop-blur sm:p-8">
-              <div className="flex items-center justify-between rounded-2xl bg-[#229ED9]/10 p-4 border border-[#229ED9]/20">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#229ED9] text-white shadow-md shadow-[#229ED9]/30">
-                    <Send className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-foreground text-sm">
-                      {t("telegramChannel")}
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      {t("telegramDescription")}
-                    </p>
-                  </div>
-                </div>
-                <a
-                  href={telegramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#229ED9] p-2 text-white transition-transform hover:scale-105 cursor-pointer"
-                  aria-label="Telegram"
-                >
-                  <span className="font-bold text-sm">{t("joinTelegram")}</span>
-                  <ArrowUpRight className="h-5 w-5" />
-                </a>
+          {telegramUrl && (
+            <div className="rounded-3xl border border-[#229ED9]/20 bg-card p-6 sm:p-7">
+              <div>
+                <h2 className="text-xl font-black leading-snug sm:text-2xl">{t("telegramChannel")}</h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">{t("telegramDescription")}</p>
               </div>
 
-              <div className="mt-6 space-y-3.5">
-                <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3 text-xs font-semibold text-foreground border border-border/40">
-                  <CheckCircle2 className="h-4 w-4 text-chemistry shrink-0" />
-                  <span>{t("dailyCollections")}</span>
-                </div>
-                <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3 text-xs font-semibold text-foreground border border-border/40">
-                  <CheckCircle2 className="h-4 w-4 text-physics shrink-0" />
-                  <span>{t("studentDiscussions")}</span>
-                </div>
-                <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3 text-xs font-semibold text-foreground border border-border/40">
-                  <CheckCircle2 className="h-4 w-4 text-math shrink-0" />
-                  <span>{t("freeDownloads")}</span>
-                </div>
+              <div className="mt-6 grid gap-3">
+                {[
+                  t("dailyCollections"),
+                  t("studentDiscussions"),
+                  t("freeDownloads"),
+                ].map((item) => (
+                  <div key={item} className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/25 px-4 py-3 text-sm font-bold">
+                    <span className="size-2 shrink-0 rounded-full bg-[#229ED9]" aria-hidden="true" />
+                    <span>{item}</span>
+                  </div>
+                ))}
               </div>
+
+              <a
+                href={telegramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-6 flex min-h-11 w-full items-center justify-center rounded-xl bg-[#229ED9] px-5 text-sm font-black text-white transition hover:bg-[#1689bd]"
+              >
+                {t("joinTelegramChannel")}
+              </a>
             </div>
-          </div>
+          )}
         </div>
       </section>
 
-      {/* 2. قسم الخدمات وما تقدمه المنصة */}
-      <section
-        id="services"
-        className="container mx-auto max-w-7xl px-5 py-20 lg:px-8"
-      >
-        <div className="mb-12 text-center">
-          <h2 className="text-3xl font-black text-foreground sm:text-4xl">
-            {t("servicesTitle")}
-          </h2>
-          <p className="mt-3 text-sm text-muted-foreground sm:text-base max-w-lg mx-auto">
-            {t("servicesDescription")}
-          </p>
+      <section id="platform-content" className="container mx-auto max-w-7xl scroll-mt-28 px-5 py-16 lg:px-8 lg:py-20">
+        <div className="mb-10 text-center">
+          <p className="text-s font-black text-brand">{t("contentEyebrow")}</p>
+          <h2 className="mt-2 text-3xl font-black sm:text-4xl">{t("contentTitle")}</h2>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <div id="online-tests" className="scroll-mt-28 rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-brand/40">
-            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand">
-              <Laptop className="h-6 w-6" />
-            </div>
-            <h3 className="text-lg font-bold text-foreground">
-              {t("onlineTestsTitle")}
-            </h3>
-            <p className="mt-2 text-xs leading-6 text-muted-foreground">
-              {t("onlineTestsDescription")}
-            </p>
-          </div>
-
-          <div id="mock-tests" className="scroll-mt-28 rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-physics/40">
-            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-physics/10 text-physics">
-              <FileCode className="h-6 w-6" />
-            </div>
-            <h3 className="text-lg font-bold text-foreground">
-              {t("mockCollectionsTitle")}
-            </h3>
-            <p className="mt-2 text-xs leading-6 text-muted-foreground">
-              {t("mockCollectionsDescription")}
-            </p>
-          </div>
-
-          <div id="paper-tests" className="scroll-mt-28 rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-chemistry/40">
-            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-chemistry/10 text-chemistry">
-              <FileText className="h-6 w-6" />
-            </div>
-            <h3 className="text-lg font-bold text-foreground">
-              {t("paperFilesTitle")}
-            </h3>
-            <p className="mt-2 text-xs leading-6 text-muted-foreground">
-              {t("paperFilesDescription")}
-            </p>
-          </div>
-
-          <div id="lessons" className="scroll-mt-28 rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-math/40">
-            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-math/10 text-math">
-              <Brain className="h-6 w-6" />
-            </div>
-            <h3 className="text-lg font-bold text-foreground">
-              {t("explanationsTitle")}
-            </h3>
-            <p className="mt-2 text-xs leading-6 text-muted-foreground">
-              {t("explanationsDescription")}
-            </p>
-          </div>
-
-          <div id="free-content" className="scroll-mt-28 rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-biology/40">
-            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-biology/10 text-biology">
-              <BookOpen className="h-6 w-6" />
-            </div>
-            <h3 className="text-lg font-bold text-foreground">
-              {t("freeContentTitle")}
-            </h3>
-            <p className="mt-2 text-xs leading-6 text-muted-foreground">
-              {t("freeContentDescription")}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-border/70 bg-card p-6 transition-all hover:shadow-lg hover:border-[#229ED9]/40">
-            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#229ED9]/10 text-[#229ED9]">
-              <Send className="h-6 w-6" />
-            </div>
-            <h3 className="text-lg font-bold text-foreground">
-              {t("telegramCommunityTitle")}
-            </h3>
-            <p className="mt-2 text-xs leading-6 text-muted-foreground">
-              {t("telegramCommunityDescription")}
-            </p>
-          </div>
+        <div className="grid gap-5 lg:grid-cols-2">
+          {coreContent.map((item, index) => (
+            <article key={item.id} id={item.id} className="scroll-mt-28 rounded-2xl border border-border bg-card p-6 shadow-sm">
+              <div className="mb-4">
+                <span dir="ltr" className="inline-grid size-10 place-items-center rounded-xl bg-brand/10 text-base font-black text-brand ring-1 ring-brand/15">
+                  {index + 1}
+                </span>
+              </div>
+              <h3 className="text-xl font-black">{item.title}</h3>
+              <p className="mt-3 text-sm leading-7 text-muted-foreground">{item.description}</p>
+            </article>
+          ))}
         </div>
       </section>
 
-      {/* 3. بنر التلجرام العريض البارز (Call to Action) */}
-      <section className="container mx-auto max-w-7xl px-5 py-8 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#229ED9] via-[#1d8cb0] to-brand p-8 text-white shadow-xl lg:p-12">
-          <div className="relative z-10 flex flex-col items-center justify-between gap-6 text-center lg:flex-row lg:text-start">
-            <div className="max-w-2xl">
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur">
-                <Send className="h-3.5 w-3.5" />
-                <span>{t("joinToday")}</span>
-              </div>
-              <h2 className="text-2xl font-black sm:text-3xl">
-                {t("updatesTitle")}
-              </h2>
-              <p className="mt-2 text-xs text-white/85 sm:text-sm">
-                {t("updatesDescription")}
-              </p>
-            </div>
-            <a
-              href={telegramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-2.5 rounded-xl bg-white px-7 py-3.5 text-sm font-bold text-[#229ED9] shadow-md transition-transform hover:scale-105"
-            >
-              <Send className="h-4 w-4" />
-              <span>{t("joinTelegramChannel")}</span>
-            </a>
+      <section className="border-y border-border/40">
+        <div className="container mx-auto max-w-7xl px-5 py-16 lg:px-8">
+          <div className="mb-9 text-center">
+            <p className="text-s font-black text-brand">{t("platformEyebrow")}</p>
+            <h2 className="mt-2 text-3xl font-black sm:text-4xl">{t("platformTitle")}</h2>
+          </div>
+          <div className="grid gap-5 md:grid-cols-3">
+            {platformFeatures.map((feature) => {
+              const Icon = feature.icon;
+              return (
+                <Link key={feature.href} href={feature.href} className="group rounded-2xl border border-border bg-card p-6 transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md">
+                  <div className="grid size-11 place-items-center rounded-xl bg-brand/10 text-brand">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </div>
+                  <h3 className="mt-4 text-lg font-black">{feature.title}</h3>
+                  <p className="mt-2 text-sm leading-7 text-muted-foreground">{feature.description}</p>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>

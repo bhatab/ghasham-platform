@@ -13,7 +13,7 @@ import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
 import { getPageMetadata } from "@/lib/seo";
 
-export async function generateMetadata(): Promise<Metadata> { return getPageMetadata({ page: "books", path: "/books" }); }
+export async function generateMetadata(): Promise<Metadata> { return getPageMetadata({ page: "books", path: "/books", index: false }); }
 
 type SubjectConfig = { key: BookSubject; color: string; soft: string; icon: LucideIcon };
 const SUBJECTS: SubjectConfig[] = [
@@ -36,7 +36,7 @@ export default async function BooksPage() {
   }
 
   const curricula = await prisma.curriculum.findMany({
-    where: { courseId: selectedCourse.id, isVisible: true, bookVisible: true },
+    where: { courseId: selectedCourse.id, isVisible: true, hasBooks: true, bookVisible: true },
     orderBy: [{ subject: "asc" }, { bookSortOrder: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,

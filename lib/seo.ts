@@ -12,6 +12,7 @@ export function getSiteUrl() {
 }
 
 type SeoPage =
+  | "home"
   | "books"
   | "lessons"
   | "login"
@@ -21,7 +22,9 @@ type SeoPage =
   | "myContent"
   | "terms"
   | "privacy"
-  | "cookies";
+  | "cookies"
+  | "onboarding"
+  | "changePassword";
 
 export async function getPageMetadata({
   page,
@@ -38,31 +41,66 @@ export async function getPageMetadata({
   ]);
   const title = t(`${page}.title`);
   const description = t(`${page}.description`);
+  const siteName = t("site.name");
   const canonical = new URL(path, getSiteUrl()).toString();
+  const ogImage = new URL("/brand/og-home.png", getSiteUrl()).toString();
+  const keywords = t("site.keywords")
+    .split(",")
+    .map((keyword) => keyword.trim())
+    .filter(Boolean);
 
   return {
-    title,
+    title: page === "home" ? { absolute: siteName } : title,
     description,
+    keywords: index ? keywords : undefined,
     alternates: { canonical },
     robots: index
-      ? { index: true, follow: true }
+      ? {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+            "max-video-preview": -1,
+          },
+        }
       : { index: false, follow: false, noarchive: true },
     openGraph: index
       ? {
           type: "website",
           locale: locale === "ar" ? "ar_SA" : "en_US",
           url: canonical,
+          siteName,
           title,
           description,
+          images: [
+            {
+              url: ogImage,
+              width: 1200,
+              height: 630,
+              alt: t("site.ogAlt"),
+            },
+          ],
         }
       : undefined,
     twitter: index
       ? {
-          card: "summary",
+          card: "summary_large_image",
           title,
           description,
+          images: [ogImage],
         }
       : undefined,
+  };
+}
+
+
+export function getPrivatePageMetadata(title: string): Metadata {
+  return {
+    title,
+    robots: { index: false, follow: false, noarchive: true },
   };
 }
 
@@ -71,10 +109,15 @@ type AdminTitleKey =
   | "dashboardTitle"
   | "settingsTitle"
   | "studentsTitle"
+  | "studentDetailsPage"
+  | "pendingStudentDetails"
   | "contentTitle"
   | "adminsTitle"
   | "bannedUsers"
   | "courseSettingsTitle"
+  | "courseStatsTitle"
+  | "courseLessonsTitle"
+  | "courseExplanationsTitle"
   | "booksTitle"
   | "courseBooksTitle"
   | "courseStudentsTitle"
@@ -85,7 +128,8 @@ type AdminTitleKey =
   | "studentQuestionsTitle"
   | "testQuestionBank"
   | "lessonMediaTitle"
-  | "errorsTitle";
+  | "errorsTitle"
+  | "competitionManagement";
 
 export async function getAdminMetadata(titleKey: AdminTitleKey): Promise<Metadata> {
   const t = await getTranslations("Admin");

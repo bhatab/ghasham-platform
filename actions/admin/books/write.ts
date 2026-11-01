@@ -65,6 +65,7 @@ async function getCurriculumSlot(curriculumId: string) {
       courseId: true,
       name: true,
       subject: true,
+      hasBooks: true,
       bookVisible: true,
       bookSortOrder: true,
       book: {
@@ -89,7 +90,7 @@ export async function saveCurriculumBookFile(formData: FormData): Promise<void> 
   if (file.type && file.type !== PDF_TYPE && file.type !== "application/octet-stream") return;
 
   const curriculum = await getCurriculumSlot(curriculumId);
-  if (!curriculum) return;
+  if (!curriculum || !curriculum.hasBooks) return;
   const guard = await getAdminCourseActor(curriculum.courseId, { anyOf: ["BOOKS_CREATE", "BOOKS_EDIT", "FILES_UPLOAD"] });
   if (!guard) return;
 
@@ -229,6 +230,35 @@ export async function moveCurriculumBook(formData: FormData): Promise<void> {
   ]));
   await logEvent("ADMIN_REORDER_CURRICULUM_BOOK", { actorId: guard.user.id, curriculumId, direction: direction < 0 ? "up" : "down" });
   revalidateBookPaths(current.courseId);
+}
+
+/** Reorders book slots by dragging within the same subject. */
+export async function reorderCurriculumBooks(courseId: string, sourceCurriculumId: string, targetCurriculumId: string): Promise<void> {
+  if (!courseId || !sourceCurriculumId || !targetCurriculumId || sourceCurriculumId === targetCurriculumId) return;
+  const guard = await getAdminCourseActor(courseId, { permission: "BOOKS_EDIT" });
+  if (!guard) return;
+  const [source, target] = await Promise.all([
+    prisma.curriculum.findFirst({ where: { id: sourceCurriculumId, courseId, hasBooks: true }, select: { id: true, subject: true } }),
+    prisma.curriculum.findFirst({ where: { id: targetCurriculumId, courseId, hasBooks: true }, select: { id: true, subject: true } }),
+  ]);
+  if (!source || !target || source.subject !== target.subject) return;
+  const rows = await prisma.curriculum.findMany({
+    where: { courseId, subject: source.subject, hasBooks: true },
+    orderBy: [{ bookSortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    select: { id: true },
+  });
+  const sourceIndex = rows.findIndex((row) => row.id === sourceCurriculumId);
+  const targetIndex = rows.findIndex((row) => row.id === targetCurriculumId);
+  if (sourceIndex < 0 || targetIndex < 0) return;
+  const [moved] = rows.splice(sourceIndex, 1);
+  if (!moved) return;
+  rows.splice(targetIndex, 0, moved);
+  await prisma.$transaction(rows.flatMap((row, position) => [
+    prisma.curriculum.update({ where: { id: row.id }, data: { bookSortOrder: (position + 1) * 10 } }),
+    prisma.books.updateMany({ where: { curriculumId: row.id }, data: { sortOrder: (position + 1) * 10 } }),
+  ]));
+  await logEvent("ADMIN_REORDER_CURRICULUM_BOOK", { actorId: guard.user.id, courseId, sourceCurriculumId, targetCurriculumId });
+  revalidateBookPaths(courseId);
 }
 
 // Kept small and streaming-friendly for non-PDF legacy migration helpers that may still import it.

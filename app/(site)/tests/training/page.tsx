@@ -1,10 +1,18 @@
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 
 import TrainingTestsDashboard from "@/components/tests/TrainingTestsDashboard";
 import { getCurrentUser } from "@/lib/auth";
+import { getPrivatePageMetadata } from "@/lib/seo";
 import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
+import { getStudentAnalytics } from "@/lib/student-analytics";
 import { finalizeExpiredTrainingTests, normalizeSubjectKeys } from "@/lib/training-tests";
+
+export async function generateMetadata() {
+  const t = await getTranslations("TestPrep");
+  return getPrivatePageMetadata(t("dashboard.title"));
+}
 
 export default async function TrainingTestsPage() {
   const user = await getCurrentUser();
@@ -13,10 +21,11 @@ export default async function TrainingTestsPage() {
   const { selectedCourse } = await getSelectedCourse(user);
   await finalizeExpiredTrainingTests(user.id, selectedCourse?.id ?? null);
 
-  const [tests, reviewBoxes] = await Promise.all([
+  const [tests, reviewBoxes, analytics] = await Promise.all([
     prisma.trainingTest.findMany({
       where: {
         userId: user.id,
+        generationMode: { not: "mock" },
         retryRootTestId: null,
         ...(selectedCourse ? { courseId: selectedCourse.id } : {}),
         status: { in: ["active", "completed"] },
@@ -49,10 +58,19 @@ export default async function TrainingTestsPage() {
       take: 3,
       select: { id: true, name: true, _count: { select: { items: true } } },
     }),
+    getStudentAnalytics(user.id, selectedCourse?.id ?? null),
   ]);
 
   return (
     <TrainingTestsDashboard
+      analyticsSummary={{
+        completedTests: analytics.completedTests,
+        accuracy: analytics.accuracy,
+        scoreTrend: analytics.scoreTrend,
+        repeatedMistakeCount: analytics.repeatedMistakes.length,
+        topRepeatedSubject: analytics.topRepeatedSubject,
+        topRepeatedLesson: analytics.topRepeatedLesson,
+      }}
       initialReviewBoxes={reviewBoxes.map((box) => ({ id: box.id, name: box.name, questionCount: box._count.items }))}
       initialTests={tests.map((test) => ({
         ...test,

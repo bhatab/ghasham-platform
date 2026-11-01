@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import { completeProductTour } from "@/actions/onboarding";
 import { BrandMark } from "@/components/ui/BrandMark";
 import CornerConfetti from "@/components/ui/CornerConfetti";
 import StableButtonContent from "@/components/ui/StableButtonContent";
+import { getAddressingGender } from "@/i18n/gender";
 
 type TourRect = { top: number; left: number; width: number; height: number };
 
@@ -24,6 +25,18 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
+const MOBILE_MEDIA_QUERY = "(max-width: 1023px)";
+
+function subscribeToMobileViewport(onStoreChange: () => void) {
+  const media = window.matchMedia(MOBILE_MEDIA_QUERY);
+  media.addEventListener("change", onStoreChange);
+  return () => media.removeEventListener("change", onStoreChange);
+}
+
+function getMobileViewportSnapshot() {
+  return window.matchMedia(MOBILE_MEDIA_QUERY).matches;
+}
+
 export default function ProductTour({
   firstName,
   gender,
@@ -33,8 +46,14 @@ export default function ProductTour({
 }) {
   const t = useTranslations("OnboardingTour");
   const locale = useLocale();
-  const [mounted, setMounted] = useState(false);
-  const [mobile, setMobile] = useState(false);
+  const clientMounted = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
+  const mobile = useSyncExternalStore(subscribeToMobileViewport, getMobileViewportSnapshot, () => false);
+  const [dismissed, setDismissed] = useState(false);
+  const mounted = clientMounted && !dismissed;
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<TourRect | null>(null);
   const [celebrating, setCelebrating] = useState(false);
@@ -42,12 +61,10 @@ export default function ProductTour({
   const NextIcon = locale === "ar" ? ChevronLeft : ChevronRight;
   const PreviousIcon = locale === "ar" ? ChevronRight : ChevronLeft;
 
-  const welcomeTitle =
-    gender === "female"
-      ? t("welcomeFemale", { name: firstName || t("student") })
-      : gender === "male"
-        ? t("welcomeMale", { name: firstName || t("student") })
-        : t("welcomeNeutral", { name: firstName || t("student") });
+  const welcomeTitle = t("welcomeAddress", {
+    name: firstName || t("student"),
+    gender: getAddressingGender(gender),
+  });
 
   const desktopSteps = useMemo<TourStep[]>(
     () => [
@@ -77,14 +94,6 @@ export default function ProductTour({
   const steps = mobile ? mobileSteps : desktopSteps;
   const step = steps[Math.min(index, steps.length - 1)];
 
-  useEffect(() => {
-    setMounted(true);
-    const media = window.matchMedia("(max-width: 1023px)");
-    const update = () => setMobile(media.matches);
-    update();
-    media.addEventListener?.("change", update);
-    return () => media.removeEventListener?.("change", update);
-  }, []);
 
   const syncMobileMenu = useCallback((mode?: "open" | "closed") => {
     if (!mobile || !mode) return;
@@ -117,10 +126,10 @@ export default function ProductTour({
 
   useEffect(() => {
     if (!mounted || !step) return;
-    setRect(null);
     syncMobileMenu(step.mobileMenu);
 
     const prepare = window.setTimeout(() => {
+      setRect(null);
       const target = document.querySelector(step.selector) as HTMLElement | null;
       target?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
       window.setTimeout(measure, 180);
@@ -142,11 +151,11 @@ export default function ProductTour({
       if (!result.success) return;
       syncMobileMenu("closed");
       if (!withCelebration) {
-        setMounted(false);
+        setDismissed(true);
         return;
       }
       setCelebrating(true);
-      window.setTimeout(() => setMounted(false), 1450);
+      window.setTimeout(() => setDismissed(true), 1450);
     });
   };
 

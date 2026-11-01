@@ -5,8 +5,9 @@ import { revalidatePath } from "next/cache";
 
 import { getAdminActor } from "@/lib/admin";
 import prisma from "@/lib/prisma";
-import { logEvent } from "@/lib/logger";
+import { logEvent, maskPhoneForLog } from "@/lib/logger";
 import { normalizePhoneFromFormData } from "@/lib/phone";
+import { permanentlyDeleteUser } from "@/lib/account-deletion";
 
 /** Creates a student account. Requires USERS_CREATE. */
 export async function createStudent(formData: FormData): Promise<void> {
@@ -79,45 +80,121 @@ export async function toggleStudentActive(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/admin/students");
+  revalidatePath(`/admin/students/${userId}`);
+  revalidatePath("/admin");
 }
 
 /**
- * Updates a student's name.
+ * Updates editable student profile fields, including the phone number.
+ * Phone changes are rejected when the destination number is already owned,
+ * pending activation, allow-listed for another record, or banned.
  * Requires USERS_EDIT.
  */
-export async function updateStudentDetails(formData: FormData): Promise<void> {
+export async function updateStudentDetails(formData: FormData): Promise<{ success: boolean; error?: "PHONE_CONFLICT" | "INVALID" | "FAILED" }> {
   const guard = await getAdminActor({ permission: "USERS_EDIT" });
-  if (!guard) return;
+  if (!guard) return { success: false, error: "FAILED" };
 
-  const userId = formData.get("userId")?.toString();
-  const firstName = formData.get("firstName")?.toString().trim() ?? "";
-  const lastName = formData.get("lastName")?.toString().trim() ?? "";
+  const userId = String(formData.get("userId") ?? "");
+  const phone = normalizePhoneFromFormData(formData);
+  const firstName = String(formData.get("firstName") ?? "").trim().slice(0, 80);
+  const lastName = String(formData.get("lastName") ?? "").trim().slice(0, 80);
+  const genderRaw = String(formData.get("gender") ?? "");
+  const gender = genderRaw === "male" || genderRaw === "female" ? genderRaw : null;
+  const localeRaw = String(formData.get("preferredLocale") ?? "ar");
+  const preferredLocale = localeRaw === "en" ? "en" : "ar";
 
-  if (!userId) return;
+  if (!userId || !phone) return { success: false, error: "INVALID" };
 
   const target = await prisma.user.findFirst({
     where: { id: userId, isAdmin: false, permissions: "0" },
-    select: { id: true },
+    select: { id: true, phone: true },
   });
-  if (!target) return;
+  if (!target) return { success: false, error: "INVALID" };
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      firstName: firstName || null,
-      lastName: lastName || null,
-    },
-  });
+  const phoneChanged = phone !== target.phone;
+  if (phoneChanged) {
+    const [userConflict, allowedConflict, pendingConflict, banConflict] = await Promise.all([
+      prisma.user.findUnique({ where: { phone }, select: { id: true } }),
+      prisma.knownAllowed.findUnique({ where: { phone }, select: { id: true } }),
+      prisma.pendingRegistration.findUnique({ where: { phone }, select: { phone: true } }),
+      prisma.bannedUsers.findUnique({ where: { phone }, select: { id: true } }),
+    ]);
+    if (userConflict || allowedConflict || pendingConflict || banConflict) return { success: false, error: "PHONE_CONFLICT" };
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const [oldAllowed, oldPending, oldBan] = phoneChanged
+        ? await Promise.all([
+            tx.knownAllowed.findUnique({ where: { phone: target.phone }, select: { id: true } }),
+            tx.pendingRegistration.findUnique({ where: { phone: target.phone }, select: { phone: true } }),
+            tx.bannedUsers.findUnique({ where: { phone: target.phone }, select: { id: true } }),
+          ])
+        : [null, null, null];
+
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          phone,
+          firstName: firstName || null,
+          lastName: lastName || null,
+          gender,
+          preferredLocale,
+        },
+      });
+
+      if (oldAllowed) {
+        await tx.knownAllowed.update({
+          where: { phone: target.phone },
+          data: { phone, firstName: firstName || null, lastName: lastName || null },
+        });
+      }
+      if (oldPending) {
+        await tx.pendingRegistration.update({
+          where: { phone: target.phone },
+          data: { phone, firstName: firstName || null, lastName: lastName || null },
+        });
+      }
+      if (oldBan) {
+        await tx.bannedUsers.update({ where: { phone: target.phone }, data: { phone } });
+      }
+    });
+  } catch (error) {
+    console.error("[ADMIN_UPDATE_STUDENT]: unable to update student", error);
+    return { success: false, error: "FAILED" };
+  }
 
   await logEvent("ADMIN_UPDATE_STUDENT", {
     actorId: guard.user.id,
     targetId: userId,
+    phoneChanged,
+    oldPhone: phoneChanged ? maskPhoneForLog(target.phone) : null,
+    newPhone: phoneChanged ? maskPhoneForLog(phone) : null,
+    gender,
+    preferredLocale,
   });
 
   revalidatePath("/admin/students");
+  revalidatePath(`/admin/students/${userId}`);
+  return { success: true };
 }
 
-/** Deletes a student and cascading sessions/enrolments. Requires USERS_DELETE. */
+/** Updates or removes a student's avatar. Requires USERS_EDIT. */
+export async function updateStudentAvatar(userId: string, avatar: string | null): Promise<{ success: boolean; error?: string }> {
+  const guard = await getAdminActor({ permission: "USERS_EDIT" });
+  if (!guard) return { success: false, error: "NO_PERMISSION" };
+  const normalized = avatar?.trim() || null;
+  if (!userId || (normalized && normalized.length > 4_000)) return { success: false, error: "INVALID" };
+  const target = await prisma.user.findFirst({ where: { id: userId, isAdmin: false, permissions: "0" }, select: { id: true } });
+  if (!target) return { success: false, error: "NOT_FOUND" };
+  await prisma.user.update({ where: { id: userId }, data: { avatar: normalized } });
+  await logEvent("ADMIN_UPDATE_STUDENT_AVATAR", { actorId: guard.user.id, targetId: userId, removed: !normalized });
+  revalidatePath(`/admin/students/${userId}`);
+  revalidatePath("/admin/students");
+  return { success: true };
+}
+
+/** Permanently deletes a student and every user-owned record. Requires USERS_DELETE. */
 export async function deleteStudent(formData: FormData): Promise<void> {
   const guard = await getAdminActor({ permission: "USERS_DELETE" });
   if (!guard) return;
@@ -126,15 +203,17 @@ export async function deleteStudent(formData: FormData): Promise<void> {
   const confirmation = String(formData.get("confirmation") ?? "");
   if (!userId || confirmation !== "DELETE") return;
 
-  const result = await prisma.user.deleteMany({
+  const target = await prisma.user.findFirst({
     where: { id: userId, isAdmin: false, permissions: "0" },
+    select: { id: true },
   });
-  if (result.count === 0) return;
+  if (!target) return;
 
-  await logEvent("ADMIN_DELETE_STUDENT", {
-    actorId: guard.user.id,
-    targetId: userId,
-  });
+  // Log before deletion; permanentlyDeleteUser also removes audit rows that
+  // contain the target identifier so the student's personal footprint is gone.
+  await logEvent("ADMIN_DELETE_STUDENT", { actorId: guard.user.id, targetId: target.id });
+  await permanentlyDeleteUser(target.id);
+
   revalidatePath("/admin/students");
   revalidatePath("/admin");
 }
@@ -170,11 +249,11 @@ export async function banRegisteredStudent(formData: FormData): Promise<void> {
   await logEvent("ADMIN_BAN_REGISTERED_STUDENT", {
     actorId: guard.user.id,
     targetId: target.id,
-    phone: target.phone,
     reason: reason || null,
   });
 
   revalidatePath("/admin/students");
+  revalidatePath(`/admin/students/${userId}`);
   revalidatePath("/admin/bans");
 }
 
@@ -200,9 +279,9 @@ export async function unbanRegisteredStudent(formData: FormData): Promise<void> 
   await logEvent("ADMIN_UNBAN_REGISTERED_STUDENT", {
     actorId: guard.user.id,
     targetId: target.id,
-    phone: target.phone,
   });
 
   revalidatePath("/admin/students");
+  revalidatePath(`/admin/students/${userId}`);
   revalidatePath("/admin/bans");
 }

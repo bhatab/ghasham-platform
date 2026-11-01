@@ -27,7 +27,7 @@ export function LoginForm() {
       }
       if (result?.success) {
         if (result.accountRestored) toast.success(t("accountRestored"));
-        router.replace(result.onboardingRequired ? "/onboarding" : "/");
+        router.replace(result.passwordChangeRequired ? "/change-password" : result.onboardingRequired ? "/onboarding" : "/");
         router.refresh();
       }
     });

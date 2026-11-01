@@ -3,10 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
+import { reviewBoxRateLimit } from "@/lib/ratelimit";
+import { apiError, parseJsonBody } from "@/lib/http/api";
+import { createReviewBoxSchema } from "@/features/test-prep/schemas/api";
 
-function jsonError(error: string, status: number) {
-  return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
-}
 
 function normalizeQuestionId(value: unknown) {
   if (typeof value !== "string") return null;
@@ -26,7 +26,7 @@ async function questionBelongsToCourse(questionId: string, courseId: string) {
 
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  if (!user) return jsonError("UNAUTHORIZED", 401);
+  if (!user) return apiError("UNAUTHORIZED", 401);
 
   const questionId = normalizeQuestionId(request.nextUrl.searchParams.get("questionId"));
   const memberships = questionId
@@ -62,28 +62,24 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
-  if (!user) return jsonError("UNAUTHORIZED", 401);
+  if (!user) return apiError("UNAUTHORIZED", 401);
+  const rateLimit = await reviewBoxRateLimit.limit(`${user.id}:create`);
+  if (!rateLimit.success) return apiError("RATE_LIMITED", 429);
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
-    return jsonError("INVALID_JSON", 400);
-  }
-
-  const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ").slice(0, 120) : "";
-  if (!name) return jsonError("INVALID_NAME", 422);
+  const parsedBody = await parseJsonBody(request, createReviewBoxSchema);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.data;
+  const name = body.name.replace(/\s+/g, " ");
 
   const existingCount = await prisma.reviewBox.count({ where: { userId: user.id } });
-  if (existingCount >= 100) return jsonError("REVIEW_BOX_LIMIT", 422);
+  if (existingCount >= 100) return apiError("REVIEW_BOX_LIMIT", 422);
 
-  const questionId = body.questionId === undefined ? null : normalizeQuestionId(body.questionId);
-  if (body.questionId !== undefined && !questionId) return jsonError("INVALID_QUESTION_ID", 422);
+  const questionId = body.questionId ?? null;
 
   if (questionId) {
     const { selectedCourse } = await getSelectedCourse(user);
-    if (!selectedCourse) return jsonError("NO_ACTIVE_COURSE", 403);
-    if (!await questionBelongsToCourse(questionId, selectedCourse.id)) return jsonError("QUESTION_NOT_AVAILABLE", 404);
+    if (!selectedCourse) return apiError("NO_ACTIVE_COURSE", 403);
+    if (!await questionBelongsToCourse(questionId, selectedCourse.id)) return apiError("QUESTION_NOT_AVAILABLE", 404);
   }
 
   try {
@@ -110,7 +106,7 @@ export async function POST(request: NextRequest) {
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    if (message.includes("Unique constraint") || message.includes("Duplicate entry")) return jsonError("NAME_ALREADY_EXISTS", 409);
+    if (message.includes("Unique constraint") || message.includes("Duplicate entry")) return apiError("NAME_ALREADY_EXISTS", 409);
     throw error;
   }
 }

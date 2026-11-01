@@ -11,7 +11,7 @@ import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
 import { getPageMetadata } from "@/lib/seo";
 
-export async function generateMetadata(): Promise<Metadata> { return getPageMetadata({ page: "lessons", path: "/lessons" }); }
+export async function generateMetadata(): Promise<Metadata> { return getPageMetadata({ page: "lessons", path: "/lessons", index: false }); }
 type Subject = { key: BookSubject; icon: LucideIcon; color: string; soft: string };
 const SUBJECTS: Subject[] = [
   { key: "math", icon: Calculator, color: "bg-math", soft: "bg-math/10 text-math" },

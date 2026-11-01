@@ -205,7 +205,7 @@ export default function OnboardingFlow({
       <div className="relative z-10 mx-auto w-full max-w-6xl">
         <header className="mb-5 flex items-center justify-between gap-4">
           <Image
-            src="https://ghasham1.cc/assets/logo-Chx_waP3.avif"
+            src="/brand/logo.svg"
             alt={t("logoAlt")}
             width={126}
             height={52}

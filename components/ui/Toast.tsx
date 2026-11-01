@@ -11,14 +11,15 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 
 type ToastTone = "success" | "error" | "warning" | "info";
 
@@ -49,13 +50,14 @@ const toneIcon = {
 } as const;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useTranslations("Common");
   const [items, setItems] = useState<ToastItem[]>([]);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
   const sequence = useRef(0);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const dismiss = useCallback((id: number) => {
     setItems((current) => current.filter((item) => item.id !== id));
@@ -101,7 +103,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   <p className="platform-toast-title">{item.title}</p>
                   {item.description && <p className="platform-toast-description">{item.description}</p>}
                 </div>
-                <button type="button" onClick={() => dismiss(item.id)} className="platform-toast-close" aria-label="Close notification"><X className="size-4" /></button>
+                <button type="button" onClick={() => dismiss(item.id)} className="platform-toast-close" aria-label={t("closeNotification")}><X className="size-4" /></button>
                 <span className="platform-toast-progress" aria-hidden="true" />
               </div>
             );

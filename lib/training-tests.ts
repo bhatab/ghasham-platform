@@ -2,61 +2,53 @@ import "server-only";
 
 import { randomInt } from "node:crypto";
 
+import {
+  TRAINING_TEST_MAX_QUESTIONS,
+  TRAINING_TEST_WINDOW_RADIUS,
+  type RevealMode,
+  type TrainingQuestionPayload,
+  type TrainingSessionSnapshot,
+} from "@/features/test-prep/model/training-test-contract";
+import {
+  getMockSectionBounds,
+  getMockSectionIndex,
+  MOCK_TEST_SECTION_COUNT,
+  MOCK_TEST_SECTION_MINUTES,
+  MOCK_TEST_SECTION_SECONDS,
+} from "@/features/test-prep/model/mock-test-contract";
 import prisma from "@/lib/prisma";
 import type { CurrentUser } from "@/lib/auth";
-import type { TestPrepSubjectKey } from "@/lib/test-prep";
+import type { TestPrepSubjectKey } from "@/features/test-prep/model/content-contract";
+import { awardXpOnce, trainingTestXp, XP_SOURCE } from "@/lib/xp";
+import {
+  deleteTrainingTestScratch,
+  touchTrainingTestScratch,
+} from "@/lib/training-note-scratch";
 
-export const TRAINING_TEST_MAX_QUESTIONS = 2000;
-export const TRAINING_TEST_WINDOW_RADIUS = 5;
-
-export type RevealMode = "immediate" | "after_completion";
+export { TRAINING_TEST_MAX_QUESTIONS, TRAINING_TEST_WINDOW_RADIUS };
+export type { RevealMode, TrainingQuestionPayload, TrainingSessionSnapshot };
 export type TrainingTestSubject = TestPrepSubjectKey;
 
-export type TrainingSessionSnapshot = {
-  id: string;
-  title: string;
-  status: "active" | "completed";
-  revealMode: RevealMode;
-  deliveryMode: "electronic" | "paper";
-  questionCount: number;
-  currentPosition: number;
-  startedAt: string;
-  completedAt: string | null;
-  elapsedSeconds: number;
-  durationSeconds: number | null;
-  expiresAt: string | null;
-  scorePercent: number | null;
-  correctCount: number;
-  wrongCount: number;
-  unansweredCount: number;
-  flaggedCount: number;
-  questionIds: string[];
-  flags: Record<string, boolean>;
-  answers: Record<
-    string,
-    {
-      selectedDisplayIndex: number;
-      clientAnsweredAt: string;
-      isCorrect?: boolean;
-      correctDisplayIndex?: number;
-    }
-  >;
-};
-
-export type TrainingQuestionPayload = {
-  id: string;
-  position: number;
-  prompt: string;
-  options: string[];
-  imageUrl: string | null;
-  hasExplanation: boolean;
-  isFlagged: boolean;
-  selectedDisplayIndex: number | null;
-  feedback?: {
-    isCorrect: boolean;
-    correctDisplayIndex: number;
-  };
-};
+async function ensureTrainingTestXp(
+  userId: string,
+  test: CompletedTrainingTest,
+) {
+  await awardXpOnce({
+    userId,
+    courseId: test.courseId,
+    sourceType: XP_SOURCE.trainingTest,
+    sourceId: test.id,
+    xp: trainingTestXp({
+      correctCount: test.correctCount,
+      scorePercent: test.scorePercent,
+    }),
+    metadata: {
+      scorePercent: test.scorePercent,
+      correctCount: test.correctCount,
+      questionCount: test.questionCount,
+    },
+  });
+}
 
 export function safeChoiceOrder(value: unknown): number[] {
   if (!Array.isArray(value)) return [0, 1, 2, 3];
@@ -82,13 +74,20 @@ export function shuffled<T>(values: readonly T[]): T[] {
 
 export function normalizeSubjectKeys(value: unknown): TrainingTestSubject[] {
   if (!Array.isArray(value)) return [];
-  const allowed = new Set<TrainingTestSubject>(["math", "physics", "chemistry", "biology"]);
+  const allowed = new Set<TrainingTestSubject>([
+    "math",
+    "physics",
+    "chemistry",
+    "biology",
+  ]);
   return Array.from(
     new Set(
       value
         .filter((item): item is string => typeof item === "string")
         .map((item) => item.trim())
-        .filter((item): item is TrainingTestSubject => allowed.has(item as TrainingTestSubject)),
+        .filter((item): item is TrainingTestSubject =>
+          allowed.has(item as TrainingTestSubject),
+        ),
     ),
   );
 }
@@ -100,51 +99,19 @@ export function normalizeIdArray(value: unknown, max = 5000): string[] {
       value
         .filter((item): item is string => typeof item === "string")
         .map((item) => item.trim())
-        .filter((item) => Boolean(item) && item.length <= 191 && /^[A-Za-z0-9_-]+$/.test(item)),
+        .filter(
+          (item) =>
+            Boolean(item) &&
+            item.length <= 191 &&
+            /^[A-Za-z0-9_-]+$/.test(item),
+        ),
     ),
   ).slice(0, max);
 }
 
-export function buildAutomaticTestTitle(subjects: TrainingTestSubject[], locale = "ar") {
-  const arNames: Record<TrainingTestSubject, string> = {
-    math: "الرياضيات",
-    physics: "الفيزياء",
-    chemistry: "الكيمياء",
-    biology: "الأحياء",
-  };
-  const enNames: Record<TrainingTestSubject, string> = {
-    math: "Math",
-    physics: "Physics",
-    chemistry: "Chemistry",
-    biology: "Biology",
-  };
-  const now = new Date();
-
-  if (locale.toLowerCase().startsWith("ar")) {
-    const names = subjects.map((subject) => arNames[subject]);
-    const subjectText =
-      names.length <= 1 ? names[0] ?? "المحتوى المحدد" : `${names.slice(0, -1).join("، ")} و${names.at(-1)}`;
-    const date = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }).format(now);
-    return `اختبار في ${subjectText} بتاريخ ${date}`;
-  }
-
-  const names = subjects.map((subject) => enNames[subject]);
-  const subjectText = new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(names);
-  const date = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(now);
-  return `Test in ${subjectText || "selected content"} — ${date}`;
-}
-
-
 export type CompletedTrainingTest = {
   id: string;
+  courseId: string;
   title: string;
   questionCount: number;
   correctCount: number;
@@ -158,6 +125,7 @@ export type CompletedTrainingTest = {
 
 const completedTrainingTestSelect = {
   id: true,
+  courseId: true,
   title: true,
   questionCount: true,
   correctCount: true,
@@ -189,18 +157,76 @@ export async function finalizeTrainingTest({
       startedAt: true,
       durationSeconds: true,
       expiresAt: true,
+      generationMode: true,
+      deliveryMode: true,
+      currentPosition: true,
     },
   });
   if (!test) return null;
   if (test.status === "completed") {
-    return prisma.trainingTest.findUnique({ where: { id: test.id }, select: completedTrainingTestSelect });
+    const existing = await prisma.trainingTest.findUnique({
+      where: { id: test.id },
+      select: completedTrainingTestSelect,
+    });
+    if (existing) {
+      await Promise.all([
+        ensureTrainingTestXp(userId, existing),
+        deleteTrainingTestScratch(test.id),
+      ]);
+    }
+    return existing;
   }
   if (test.status !== "active") return null;
-  if (!force && (!test.expiresAt || test.expiresAt.getTime() > now.getTime())) return null;
 
-  const completedAt = !force && test.expiresAt && test.expiresAt.getTime() <= now.getTime()
-    ? test.expiresAt
-    : now;
+  const isElectronicMock =
+    test.generationMode === "mock" && test.deliveryMode === "electronic";
+  if (isElectronicMock && !force) {
+    if (!test.expiresAt || test.expiresAt.getTime() > now.getTime())
+      return null;
+    const sectionIndex = getMockSectionIndex(test.currentPosition);
+    if (sectionIndex < MOCK_TEST_SECTION_COUNT - 1) {
+      const bounds = getMockSectionBounds(sectionIndex);
+      const nextBounds = getMockSectionBounds(sectionIndex + 1);
+      const advanced = await prisma.trainingTest.updateMany({
+        where: {
+          id: test.id,
+          userId,
+          status: "active",
+          currentPosition: {
+            gte: bounds.startPosition,
+            lte: bounds.endPosition,
+          },
+          expiresAt: { lte: now },
+        },
+        data: {
+          currentPosition: nextBounds.startPosition,
+          // The next section timer starts only when the student opens the runner again.
+          // This prevents dashboard/history housekeeping from consuming section time.
+          expiresAt: null,
+          lastActivityAt: now,
+        },
+      });
+      if (advanced.count) {
+        await prisma.trainingTestQuestion.updateMany({
+          where: {
+            testId: test.id,
+            position: nextBounds.startPosition,
+            visitedAt: null,
+          },
+          data: { visitedAt: now },
+        });
+      }
+      return null;
+    }
+  }
+
+  if (!force && (!test.expiresAt || test.expiresAt.getTime() > now.getTime()))
+    return null;
+
+  const completedAt =
+    !force && test.expiresAt && test.expiresAt.getTime() <= now.getTime()
+      ? test.expiresAt
+      : now;
 
   const completed = await prisma.$transaction(async (tx) => {
     const claimed = await tx.trainingTest.updateMany({
@@ -210,15 +236,26 @@ export async function finalizeTrainingTest({
     if (!claimed.count) return null;
 
     const [correctCount, answeredCount, flaggedCount] = await Promise.all([
-      tx.trainingTestAnswer.count({ where: { testId: test.id, isCorrect: true } }),
+      tx.trainingTestAnswer.count({
+        where: { testId: test.id, isCorrect: true },
+      }),
       tx.trainingTestAnswer.count({ where: { testId: test.id } }),
-      tx.trainingTestQuestion.count({ where: { testId: test.id, isFlagged: true } }),
+      tx.trainingTestQuestion.count({
+        where: { testId: test.id, isFlagged: true },
+      }),
     ]);
     const wrongCount = Math.max(0, answeredCount - correctCount);
     const unansweredCount = Math.max(0, test.questionCount - answeredCount);
-    const scorePercent = test.questionCount ? (correctCount / test.questionCount) * 100 : 0;
-    const rawElapsed = Math.max(0, Math.floor((completedAt.getTime() - test.startedAt.getTime()) / 1000));
-    const elapsedSeconds = test.durationSeconds ? Math.min(test.durationSeconds, rawElapsed) : rawElapsed;
+    const scorePercent = test.questionCount
+      ? (correctCount / test.questionCount) * 100
+      : 0;
+    const rawElapsed = Math.max(
+      0,
+      Math.floor((completedAt.getTime() - test.startedAt.getTime()) / 1000),
+    );
+    const elapsedSeconds = test.durationSeconds
+      ? Math.min(test.durationSeconds, rawElapsed)
+      : rawElapsed;
 
     return tx.trainingTest.update({
       where: { id: test.id },
@@ -235,14 +272,30 @@ export async function finalizeTrainingTest({
     });
   });
 
-  if (completed) return completed;
-  return prisma.trainingTest.findFirst({
+  if (completed) {
+    await Promise.all([
+      ensureTrainingTestXp(userId, completed),
+      deleteTrainingTestScratch(test.id),
+    ]);
+    return completed;
+  }
+  const existing = await prisma.trainingTest.findFirst({
     where: { id: test.id, userId, status: "completed" },
     select: completedTrainingTestSelect,
   });
+  if (existing) {
+    await Promise.all([
+      ensureTrainingTestXp(userId, existing),
+      deleteTrainingTestScratch(test.id),
+    ]);
+  }
+  return existing;
 }
 
-export async function finalizeExpiredTrainingTests(userId: string, courseId?: string | null) {
+export async function finalizeExpiredTrainingTests(
+  userId: string,
+  courseId?: string | null,
+) {
   const now = new Date();
   const expired = await prisma.trainingTest.findMany({
     where: {
@@ -254,7 +307,11 @@ export async function finalizeExpiredTrainingTests(userId: string, courseId?: st
     select: { id: true },
     take: 50,
   });
-  await Promise.all(expired.map((test) => finalizeTrainingTest({ testId: test.id, userId, now })));
+  await Promise.all(
+    expired.map((test) =>
+      finalizeTrainingTest({ testId: test.id, userId, now }),
+    ),
+  );
 }
 
 export async function getOwnedTrainingTest(testId: string, userId: string) {
@@ -268,6 +325,27 @@ export async function getTrainingSessionSnapshot(
   user: CurrentUser,
 ): Promise<TrainingSessionSnapshot | null> {
   await finalizeTrainingTest({ testId, userId: user.id });
+
+  // A mock section that was auto-closed while the student was away is parked with
+  // expiresAt=null. Start the next independent 25-minute clock only on runner entry.
+  const sectionStartedAt = new Date();
+  await prisma.trainingTest.updateMany({
+    where: {
+      id: testId,
+      userId: user.id,
+      status: "active",
+      generationMode: "mock",
+      deliveryMode: "electronic",
+      expiresAt: null,
+    },
+    data: {
+      expiresAt: new Date(
+        sectionStartedAt.getTime() + MOCK_TEST_SECTION_SECONDS * 1000,
+      ),
+      lastActivityAt: sectionStartedAt,
+    },
+  });
+
   const test = await prisma.trainingTest.findFirst({
     where: { id: testId, userId: user.id },
     select: {
@@ -276,6 +354,7 @@ export async function getTrainingSessionSnapshot(
       status: true,
       revealMode: true,
       deliveryMode: true,
+      generationMode: true,
       questionCount: true,
       currentPosition: true,
       startedAt: true,
@@ -308,9 +387,19 @@ export async function getTrainingSessionSnapshot(
     },
   });
   if (!test) return null;
+  if (
+    test.status === "active" &&
+    test.deliveryMode === "electronic" &&
+    test.generationMode !== "mock"
+  ) {
+    await touchTrainingTestScratch(test.id);
+  }
 
-  const itemsByQuestion = new Map(test.items.map((item) => [item.questionId, item] as const));
-  const revealFeedback = test.status === "completed" || test.revealMode === "immediate";
+  const itemsByQuestion = new Map(
+    test.items.map((item) => [item.questionId, item] as const),
+  );
+  const revealFeedback =
+    test.status === "completed" || test.revealMode === "immediate";
   const answers: TrainingSessionSnapshot["answers"] = {};
 
   for (const answer of test.answers) {
@@ -319,7 +408,8 @@ export async function getTrainingSessionSnapshot(
     const order = safeChoiceOrder(item.choiceOrder);
     const selectedDisplayIndex = order.indexOf(answer.selectedOption);
     const payload: TrainingSessionSnapshot["answers"][string] = {
-      selectedDisplayIndex: selectedDisplayIndex >= 0 ? selectedDisplayIndex : 0,
+      selectedDisplayIndex:
+        selectedDisplayIndex >= 0 ? selectedDisplayIndex : 0,
       clientAnsweredAt: answer.clientAnsweredAt.toISOString(),
     };
     if (revealFeedback) {
@@ -335,8 +425,12 @@ export async function getTrainingSessionSnapshot(
     status: test.status,
     revealMode: test.revealMode,
     deliveryMode: test.deliveryMode,
+    generationMode: test.generationMode,
     questionCount: test.questionCount,
-    currentPosition: Math.min(Math.max(test.currentPosition, 0), Math.max(test.questionCount - 1, 0)),
+    currentPosition: Math.min(
+      Math.max(test.currentPosition, 0),
+      Math.max(test.questionCount - 1, 0),
+    ),
     startedAt: test.startedAt.toISOString(),
     completedAt: test.completedAt?.toISOString() ?? null,
     elapsedSeconds: test.elapsedSeconds,
@@ -347,8 +441,23 @@ export async function getTrainingSessionSnapshot(
     wrongCount: test.wrongCount,
     unansweredCount: test.unansweredCount,
     flaggedCount: test.flaggedCount,
+    mockSection:
+      test.generationMode === "mock" && test.deliveryMode === "electronic"
+        ? (() => {
+            const bounds = getMockSectionBounds(
+              getMockSectionIndex(test.currentPosition),
+            );
+            return {
+              ...bounds,
+              count: MOCK_TEST_SECTION_COUNT,
+              minutes: MOCK_TEST_SECTION_MINUTES,
+            };
+          })()
+        : null,
     questionIds: test.items.map((item) => item.questionId),
-    flags: Object.fromEntries(test.items.map((item) => [item.questionId, item.isFlagged])),
+    flags: Object.fromEntries(
+      test.items.map((item) => [item.questionId, item.isFlagged]),
+    ),
     answers,
   };
 }
@@ -364,6 +473,7 @@ export async function getTrainingQuestionWindow({
   start: number;
   end: number;
 }): Promise<TrainingQuestionPayload[] | null> {
+  await finalizeTrainingTest({ testId, userId });
   const test = await prisma.trainingTest.findFirst({
     where: { id: testId, userId },
     select: {
@@ -371,6 +481,9 @@ export async function getTrainingQuestionWindow({
       status: true,
       revealMode: true,
       expiresAt: true,
+      generationMode: true,
+      deliveryMode: true,
+      currentPosition: true,
       items: {
         where: { position: { gte: start, lte: end } },
         orderBy: { position: "asc" },
@@ -389,7 +502,7 @@ export async function getTrainingQuestionWindow({
               optionD: true,
               correctOption: true,
               imageMimeType: true,
-              explanationYoutubeVideoId: true,
+              _count: { select: { explanationVideos: true } },
               updatedAt: true,
             },
           },
@@ -406,13 +519,27 @@ export async function getTrainingQuestionWindow({
   });
   if (!test) return null;
 
-  const expired = test.status === "active" && Boolean(test.expiresAt && test.expiresAt.getTime() <= Date.now());
-  if (expired) await finalizeTrainingTest({ testId: test.id, userId });
+  const isElectronicMock =
+    test.generationMode === "mock" && test.deliveryMode === "electronic";
+  if (isElectronicMock && test.status === "active" && !test.expiresAt)
+    return [];
+  const bounds = isElectronicMock
+    ? getMockSectionBounds(getMockSectionIndex(test.currentPosition))
+    : null;
+  const visibleItems = bounds
+    ? test.items.filter(
+        (item) =>
+          item.position >= bounds.startPosition &&
+          item.position <= bounds.endPosition,
+      )
+    : test.items;
+  const answers = new Map(
+    test.answers.map((answer) => [answer.questionId, answer] as const),
+  );
+  const revealFeedback =
+    test.status === "completed" || test.revealMode === "immediate";
 
-  const answers = new Map(test.answers.map((answer) => [answer.questionId, answer] as const));
-  const revealFeedback = test.status === "completed" || expired || test.revealMode === "immediate";
-
-  return test.items.map((item) => {
+  return visibleItems.map((item) => {
     const canonical = [
       item.question.optionA,
       item.question.optionB,
@@ -421,7 +548,9 @@ export async function getTrainingQuestionWindow({
     ];
     const order = safeChoiceOrder(item.choiceOrder);
     const answer = answers.get(item.questionId);
-    const selectedDisplayIndex = answer ? order.indexOf(answer.selectedOption) : -1;
+    const selectedDisplayIndex = answer
+      ? order.indexOf(answer.selectedOption)
+      : -1;
     const correctDisplayIndex = order.indexOf(item.question.correctOption);
     const payload: TrainingQuestionPayload = {
       id: item.questionId,
@@ -431,9 +560,12 @@ export async function getTrainingQuestionWindow({
       imageUrl: item.question.imageMimeType
         ? `/api/tests/training/${test.id}/questions/${item.question.id}/image?v=${item.question.updatedAt.getTime()}`
         : null,
-      hasExplanation: Boolean(item.question.explanationYoutubeVideoId),
+      hasExplanation: isElectronicMock
+        ? false
+        : item.question._count.explanationVideos > 0,
       isFlagged: item.isFlagged,
-      selectedDisplayIndex: selectedDisplayIndex >= 0 ? selectedDisplayIndex : null,
+      selectedDisplayIndex:
+        selectedDisplayIndex >= 0 ? selectedDisplayIndex : null,
     };
     if (revealFeedback && answer) {
       payload.feedback = {

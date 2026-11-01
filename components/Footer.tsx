@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Cookie, Scale, ShieldCheck } from "lucide-react";
 import { getTranslations } from "next-intl/server";
@@ -12,21 +13,28 @@ export default async function Footer() {
     { label: "Telegram", href: siteConfig.social.telegram, icon: SiTelegram, className: "text-[#26A5E4]" },
     { label: "WhatsApp", href: siteConfig.social.whatsapp, icon: SiWhatsapp, className: "text-[#25D366]" },
     { label: "X", href: siteConfig.social.x, icon: SiX, className: "text-foreground" },
-    { label: "Snapchat", href: siteConfig.social.snapchat, icon: SiSnapchat, className: "text-[#FFFC00] drop-shadow-[0_0_1px_rgba(0,0,0,.9)]" },
+    { label: "Snapchat", href: siteConfig.social.snapchat, icon: SiSnapchat, className: "text-[#FFFC00] drop-shadow-[0_0_1px_rgba(0,0,0,.5)]" },
   ];
 
   return (
     <footer className="mt-auto border-t border-border/50 bg-card text-card-foreground">
-      <div className="container mx-auto max-w-7xl px-5 py-12 lg:px-8">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,.75fr)_minmax(220px,.75fr)]">
-          <div className="space-y-4">
-            <h2 className="text-base font-black text-foreground">{t("platformTitle")}</h2>
-            <p className="max-w-lg text-xs leading-6 text-muted-foreground">{t("description")}</p>
+      <div className="container mx-auto max-w-7xl px-5 py-10 lg:px-8">
+        <div className="grid gap-9 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.45fr)_minmax(180px,.75fr)_minmax(200px,.85fr)]">
+          <div className="flex flex-col items-start gap-4">
+            <Link href="/" aria-label={t("platformTitle")} className="inline-flex">
+              <span className="relative block h-12 w-28">
+                <Image src="/brand/logo.svg" alt={t("logoAlt")} fill sizes="112px" className="object-contain" />
+              </span>
+            </Link>
+
+            <p className="max-w-md text-xs leading-6 text-muted-foreground">
+              {t("description")}
+            </p>
           </div>
 
-          <div className="space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-foreground">{t("policies")}</p>
-            <ul className="space-y-2.5 text-xs font-medium text-muted-foreground">
+          <div className="flex flex-col gap-3">
+            <p className="text-xs font-bold text-foreground">{t("policies")}</p>
+            <ul className="flex flex-col gap-2.5 text-xs font-medium text-muted-foreground">
               <li>
                 <Link href="/terms" className="inline-flex items-center gap-2 transition-colors hover:text-brand">
                   <Scale className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
@@ -48,11 +56,13 @@ export default async function Footer() {
             </ul>
           </div>
 
-          <div className="space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-foreground">{t("contactUs")}</p>
+          <div className="flex flex-col gap-3">
+            <p className="text-xs font-bold text-foreground">{t("contact")}</p>
+
             <div className="flex flex-wrap gap-2.5">
               {socialLinks.map((item) => {
                 const Icon = item.icon;
+
                 return item.href ? (
                   <a
                     key={item.label}
@@ -65,22 +75,14 @@ export default async function Footer() {
                   >
                     <Icon className={`h-[18px] w-[18px] ${item.className}`} aria-hidden="true" />
                   </a>
-                ) : (
-                  <span
-                    key={item.label}
-                    aria-label={`${item.label} — ${t("socialNotConfigured")}`}
-                    title={`${item.label} — ${t("socialNotConfigured")}`}
-                    className="flex h-10 w-10 cursor-not-allowed items-center justify-center rounded-xl border border-border/40 bg-muted/30 opacity-45 grayscale"
-                  >
-                    <Icon className={`h-[18px] w-[18px] ${item.className}`} aria-hidden="true" />
-                  </span>
-                );
+                ) : null;
               })}
             </div>
+
             {siteConfig.supportEmail && (
               <a
                 href={`mailto:${siteConfig.supportEmail}`}
-                className="block break-all text-xs font-medium text-muted-foreground transition-colors hover:text-brand"
+                className="text-xs font-medium text-muted-foreground transition-colors hover:text-brand"
               >
                 {siteConfig.supportEmail}
               </a>
@@ -89,7 +91,7 @@ export default async function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-border/40 bg-muted/40 py-6 text-xs text-muted-foreground">
+      <div className="border-t border-border/40 bg-muted/40 py-5 text-xs text-muted-foreground">
         <div className="container mx-auto flex max-w-7xl items-center justify-center px-5 text-center sm:justify-between sm:text-start">
           <p>© {new Date().getFullYear()} {t("copyright")}.</p>
         </div>

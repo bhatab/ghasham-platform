@@ -4,7 +4,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 const globalForPrisma = global as unknown as {
   // Version the development singleton whenever the generated client shape changes.
   // This prevents Hot Reload from retaining a client created before new models or fields existed.
-  prismaWithTrainingTests: PrismaClient | undefined;
+  prismaWithFreeContentV3: PrismaClient | undefined;
 };
 
 /**
@@ -49,10 +49,10 @@ const createPrismaClient = (): PrismaClient => {
  * This pattern ensures that only one database connection pool is created
  * during development hot-reloading (Fast Refresh), preventing connection limit exhaustion.
  */
-const prisma = globalForPrisma.prismaWithTrainingTests ?? createPrismaClient();
+const prisma = globalForPrisma.prismaWithFreeContentV3 ?? createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prismaWithTrainingTests = prisma;
+  globalForPrisma.prismaWithFreeContentV3 = prisma;
 }
 
 export default prisma;

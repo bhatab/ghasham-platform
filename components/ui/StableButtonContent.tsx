@@ -20,7 +20,7 @@ export default function StableButtonContent({
         {children}
       </span>
       {loading && (
-        <span className="absolute inset-0 grid place-items-center" role="status" aria-label="Loading">
+        <span className="absolute inset-0 grid place-items-center" aria-hidden="true">
           <BrandLoader className={loaderClassName} />
         </span>
       )}

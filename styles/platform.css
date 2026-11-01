@@ -1,0 +1,289 @@
+.auth-phone-field {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  min-height: 3rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--background);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.auth-phone-field:focus-within {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand), transparent 85%);
+}
+
+.auth-phone-field :where(input, select) {
+  min-width: 0;
+  height: 3rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.auth-phone-field select {
+  cursor: pointer;
+  border-inline-end: 1px solid var(--border);
+  background: color-mix(in oklch, var(--muted), transparent 35%);
+}
+
+/* Platform toast notifications */
+@keyframes platform-toast-in {
+  from { opacity: 0; transform: translateY(-10px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.toast-viewport {
+  position: fixed;
+  z-index: 320;
+  right: 1rem;
+  left: auto;
+  top: 1rem;
+  bottom: auto;
+  display: flex;
+  width: min(92vw, 390px);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .65rem;
+  pointer-events: none;
+}
+
+.platform-toast {
+  --toast-accent: var(--color-brand);
+  pointer-events: auto;
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: .75rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--toast-accent) 22%, var(--border));
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  padding: .85rem;
+  color: var(--foreground);
+  box-shadow: 0 18px 48px rgb(15 23 42 / .16);
+  backdrop-filter: blur(18px);
+  animation: platform-toast-in 220ms cubic-bezier(.2,.8,.2,1);
+}
+.platform-toast[data-tone="success"] { --toast-accent: var(--color-success); }
+.platform-toast[data-tone="error"] { --toast-accent: var(--color-destructive); }
+.platform-toast[data-tone="warning"] { --toast-accent: #d97706; }
+.platform-toast-icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: .7rem;
+  background: color-mix(in srgb, var(--toast-accent) 12%, transparent);
+  color: var(--toast-accent);
+}
+.platform-toast-title { font-size: .875rem; font-weight: 800; line-height: 1.35; }
+.platform-toast-description { margin-top: .2rem; font-size: .75rem; line-height: 1.65; color: var(--muted-foreground); }
+.platform-toast[data-has-description="false"] { width: fit-content; max-width: 100%; align-items: center; padding-block: .75rem; }
+.platform-toast[data-has-description="false"] .platform-toast-title { line-height: 1.25; }
+.platform-toast-close { display: grid; width: 1.8rem; height: 1.8rem; flex: 0 0 auto; place-items: center; border-radius: .6rem; color: var(--muted-foreground); transition: background-color 160ms ease, color 160ms ease; }
+.platform-toast-close:hover { background: var(--muted); color: var(--foreground); }
+
+@media (max-width: 640px) {
+  .toast-viewport { right: .75rem; left: .75rem; top: .75rem; bottom: auto; width: auto; align-items: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .platform-toast { animation-duration: 1ms; }
+}
+
+@keyframes platform-toast-out {
+  to { opacity: 0; transform: translateY(-6px) scale(.985); }
+}
+@keyframes platform-toast-progress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.platform-toast {
+  position: relative;
+  animation:
+    platform-toast-in 220ms cubic-bezier(.2,.8,.2,1),
+    platform-toast-out 180ms ease var(--toast-exit-delay) forwards;
+}
+.platform-toast-progress {
+  position: absolute;
+  inset-inline: .8rem;
+  bottom: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--toast-accent);
+  transform-origin: inline-start;
+  opacity: .55;
+  animation: platform-toast-progress var(--toast-duration) linear forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .platform-toast,
+  .platform-toast-progress { animation: none; }
+}
+
+/* Route changes: always begin at the top with a subtle entrance. */
+@keyframes page-route-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.page-route-transition {
+  animation: page-route-enter 180ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-route-transition { animation: none; }
+}
+
+/* Native interactive elements should always communicate clickability. */
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
+/* Custom lesson player */
+.player-control {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: .55rem;
+  color: white;
+  cursor: pointer;
+}
+.player-control:hover { background: rgb(255 255 255 / .16); transform: none; }
+.player-control:focus-visible { background: rgb(255 255 255 / .16); box-shadow: 0 0 0 2px rgb(255 255 255 / .65); outline: none; }
+.lesson-player-surface { isolation: isolate; }
+.lesson-player-surface:fullscreen,
+.lesson-player-surface:-webkit-full-screen {
+  border-radius: 0 !important;
+}
+.lesson-player-surface button:not(:disabled),
+.lesson-player-surface [role="button"]:not([aria-disabled="true"]),
+.lesson-player-surface input[type="range"],
+.lesson-player-surface select {
+  cursor: pointer;
+}
+.lesson-range {
+  appearance: none;
+  height: .3rem;
+  cursor: pointer;
+  border-radius: 999px;
+  outline: none;
+  background: linear-gradient(to right, white 0 var(--lesson-progress), rgb(255 255 255 / .28) var(--lesson-progress) 100%);
+}
+.lesson-range::-webkit-slider-thumb {
+  appearance: none;
+  width: .85rem;
+  height: .85rem;
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 1px 5px rgb(0 0 0 / .35);
+}
+
+.lesson-range::-moz-range-thumb {
+  width: .85rem;
+  height: .85rem;
+  border: 0;
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 1px 5px rgb(0 0 0 / .35);
+}
+
+
+
+@keyframes lesson-player-feedback-pop {
+  0% { opacity: 0; transform: scale(.78); }
+  18% { opacity: 1; transform: scale(1); }
+  72% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(.94); }
+}
+.lesson-player-feedback {
+  animation: lesson-player-feedback-pop 620ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-player-feedback { animation: none; opacity: 0; }
+}
+
+/* Unified admin overlays and form surfaces */
+.admin-modal-body { overscroll-behavior: contain; scrollbar-gutter: stable; }
+.admin-modal :where(form) { min-width: 0; }
+.admin-modal :where(label) { min-width: 0; }
+.admin-modal :where(.rounded-2xl) { border-radius: 0.75rem; }
+
+/* Shared select treatment outside the admin panel (lesson player, auth, etc.). */
+.platform-select {
+  height: 2.625rem;
+  min-width: 0;
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background-color: var(--background);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .72rem center;
+  background-size: 1rem;
+  padding-inline: .8rem 2.35rem;
+  color: var(--foreground);
+  font-size: .875rem;
+  font-weight: 700;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+html[dir="rtl"] .platform-select { background-position: left .72rem center; padding-inline: 2.35rem .8rem; }
+.platform-select:hover { border-color: color-mix(in oklch, var(--foreground), var(--border) 82%); }
+.platform-select:focus { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand), transparent 86%); }
+
+.platform-select-on-dark {
+  background-color: rgb(2 6 23 / .72);
+  color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.platform-select-on-dark:hover { background-color: rgb(2 6 23 / .9); border-color: rgb(255 255 255 / .28); }
+.platform-select-on-dark:focus { border-color: rgb(255 255 255 / .55); box-shadow: 0 0 0 3px rgb(255 255 255 / .12); }
+.platform-select-on-dark option { color: #111827; background: #fff; }
+
+
+/* === UNIFIED_TOAST_POSITION_V1 === */
+/*
+ * One viewport + one width everywhere.
+ * Keep the physical top-right placement used by the existing admin UI,
+ * but never let short messages shrink to fit-content and appear shifted.
+ */
+.toast-viewport {
+  right: 1rem;
+  left: auto;
+  top: 1rem;
+  bottom: auto;
+
+  width: min(calc(100vw - 2rem), 390px);
+  align-items: stretch;
+  box-sizing: border-box;
+}
+
+.platform-toast,
+.platform-toast[data-has-description="false"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .toast-viewport {
+    right: .75rem;
+    left: .75rem;
+    top: .75rem;
+    bottom: auto;
+
+    width: auto;
+    align-items: stretch;
+  }
+
+  .platform-toast,
+  .platform-toast[data-has-description="false"] {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+/* === END_UNIFIED_TOAST_POSITION_V1 === */

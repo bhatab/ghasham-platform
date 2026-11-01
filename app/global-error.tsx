@@ -3,8 +3,10 @@
 import "./globals.css";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 import { ErrorShell } from "@/components/errors/ErrorShell";
+import { getGlobalErrorMessages } from "@/i18n/bootstrap";
 
 export default function GlobalError({
   error,
@@ -13,6 +15,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { locale, messages } = getGlobalErrorMessages();
   const [reference, setReference] = useState<string | null>(error.digest ? `ERR-${error.digest}` : null);
 
   useEffect(() => {
@@ -28,22 +31,22 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="ar" dir="rtl">
+    <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <body>
         <ErrorShell
           code="500"
           kind="server"
-          title="حدث خطأ أثناء تحميل المنصة"
-          description="تعذر تحميل المنصة بشكل صحيح. حاول مرة أخرى، وإذا استمرت المشكلة أرسل رقم التتبع للدعم ليسهل علينا تحديد الخطأ."
+          title={messages.title}
+          description={messages.description}
           reference={reference}
-          referenceLabel="رقم التتبع"
+          referenceLabel={messages.referenceLabel}
         >
           <button type="button" onClick={reset} className="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white">
-            إعادة المحاولة
+            {messages.retry}
           </button>
-          <a href="/" className="rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-bold text-foreground">
-            العودة للرئيسية
-          </a>
+          <Link href="/" className="rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-bold text-foreground">
+            {messages.home}
+          </Link>
         </ErrorShell>
       </body>
     </html>

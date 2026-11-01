@@ -15,9 +15,11 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 
 import { updateLessonProgress } from "@/actions/lessons";
 import SelectMenu from "@/components/ui/SelectMenu";
+import { useToast } from "@/components/ui/Toast";
 
 interface YoutubePlayer {
   playVideo(): void;
@@ -62,6 +64,9 @@ type Props = {
   videos: VideoOption[];
   initialWatchedSeconds: number;
   initiallyCompleted: boolean;
+  trackProgress?: boolean;
+  showLessonTest?: boolean;
+  lessonTestAvailable?: boolean;
 };
 
 let youtubeApiPromise: Promise<YoutubeNamespace> | null = null;
@@ -94,8 +99,25 @@ function formatTime(value: number) {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
+function notifyLessonCompleted(lessonId: string) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("ghasham:lesson-completion", { detail: { lessonId, completed: true } }));
+}
+
+function revealModeFromCookie() {
+  if (typeof document === "undefined") return "after_completion" as const;
+  const value = document.cookie.split(";").map((item) => item.trim()).find((item) => item.startsWith("training_reveal_mode="))?.split("=")[1];
+  return value === "immediate" ? "immediate" as const : "after_completion" as const;
+}
+
 export function LessonPlayerPanel(props: Props) {
   const t = useTranslations("Lessons");
+  const router = useRouter();
+  const toast = useToast();
+  const [creatingTest, setCreatingTest] = useState(false);
+  const trackProgress = props.trackProgress !== false;
+  const showLessonTest = props.showLessonTest !== false;
+  const lessonTestAvailable = props.lessonTestAvailable !== false;
   const defaultVideo = useMemo(() => props.videos.find((item) => item.isDefault) ?? props.videos[0] ?? null, [props.videos]);
   const [selectedVideoId, setSelectedVideoId] = useState(defaultVideo?.id ?? "");
   const selectedVideo = props.videos.find((video) => video.id === selectedVideoId) ?? defaultVideo;
@@ -111,6 +133,7 @@ export function LessonPlayerPanel(props: Props) {
         lessonName={props.lessonName}
         initialWatchedSeconds={props.initialWatchedSeconds}
         initiallyCompleted={props.initiallyCompleted}
+        trackProgress={trackProgress}
       />
 
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
@@ -127,11 +150,39 @@ export function LessonPlayerPanel(props: Props) {
             />
           ) : <span className="text-sm font-bold text-muted-foreground">—</span>}
         </div>
-        <button type="button" disabled className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 px-4 text-sm font-black text-muted-foreground">
-          <ClipboardCheck className="size-4" />
-          {t("lessonTest")}
-          <span className="rounded-full bg-background px-2 py-0.5 text-[10px]">{t("testComingSoon")}</span>
-        </button>
+        {showLessonTest && (
+          <button
+            type="button"
+            disabled={creatingTest || !lessonTestAvailable}
+            title={!lessonTestAvailable ? t("lessonTestNoQuestions") : undefined}
+            onClick={async () => {
+              if (creatingTest || !lessonTestAvailable) return;
+              setCreatingTest(true);
+              try {
+                const response = await fetch("/api/tests/training/quick", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ mode: "lesson", lessonId: props.lessonId, count: 20, revealMode: revealModeFromCookie() }),
+                });
+                const payload = (await response.json().catch(() => ({}))) as { href?: string; error?: string };
+                if (!response.ok || !payload.href) {
+                  if (payload.error === "NO_QUESTIONS_AVAILABLE") router.refresh();
+                  else toast.error(t("lessonTestError"));
+                  return;
+                }
+                router.push(payload.href);
+              } catch {
+                toast.error(t("lessonTestError"));
+              } finally {
+                setCreatingTest(false);
+              }
+            }}
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-black text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+          >
+            <ClipboardCheck className="size-4" />
+            {creatingTest ? t("creatingLessonTest") : t("lessonTest")}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -145,6 +196,7 @@ function CustomYoutubePlayer({
   lessonName,
   initialWatchedSeconds,
   initiallyCompleted,
+  trackProgress,
 }: {
   lessonId: string;
   youtubeVideoId: string | null;
@@ -153,11 +205,13 @@ function CustomYoutubePlayer({
   lessonName: string;
   initialWatchedSeconds: number;
   initiallyCompleted: boolean;
+  trackProgress: boolean;
 }) {
   const t = useTranslations("Lessons");
   const viewportRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YoutubePlayer | null>(null);
+  const resumeAtRef = useRef(Math.max(0, initialWatchedSeconds));
   const saveAtRef = useRef(0);
   const completedSentRef = useRef(initiallyCompleted);
   const tapRef = useRef<{ at: number; timer: number | null }>({ at: 0, timer: null });
@@ -177,13 +231,16 @@ function CustomYoutubePlayer({
   const [feedback, setFeedback] = useState<{ kind: "play" | "pause" | "back" | "forward"; token: number } | null>(null);
 
   const saveProgress = useCallback((forceComplete = false) => {
-    if (!playerRef.current) return;
+    if (!trackProgress || !playerRef.current) return;
     const time = Math.max(0, Math.floor(playerRef.current.getCurrentTime() || 0));
     const total = Math.max(0, playerRef.current.getDuration() || 0);
     const complete = forceComplete || (total > 0 && time / total >= 0.9);
-    if (complete) completedSentRef.current = true;
+    if (complete) {
+      completedSentRef.current = true;
+      notifyLessonCompleted(lessonId);
+    }
     void updateLessonProgress(lessonId, time, complete);
-  }, [lessonId]);
+  }, [lessonId, trackProgress]);
 
   useEffect(() => {
     if (!youtubeVideoId || !hostRef.current) return;
@@ -211,9 +268,10 @@ function CustomYoutubePlayer({
           onReady: () => {
             if (cancelled || !player) return;
             playerRef.current = player;
+            player.pauseVideo();
             setReady(true);
             setVolume(player.getVolume?.() ?? 100);
-            if (initialWatchedSeconds > 3) player.seekTo(initialWatchedSeconds, true);
+            setCurrent(resumeAtRef.current);
           },
           onStateChange: (event: { data: number }) => {
             if (cancelled) return;
@@ -251,16 +309,20 @@ function CustomYoutubePlayer({
       if (playing && time - saveAtRef.current >= 15) {
         saveAtRef.current = time;
         const complete = total > 0 && time / total >= 0.9;
-        if (complete) completedSentRef.current = true;
-        void updateLessonProgress(lessonId, Math.floor(time), complete);
+        if (complete) {
+          completedSentRef.current = true;
+          notifyLessonCompleted(lessonId);
+        }
+        if (trackProgress) void updateLessonProgress(lessonId, Math.floor(time), complete);
       }
       if (!completedSentRef.current && total > 0 && time / total >= 0.9) {
         completedSentRef.current = true;
-        void updateLessonProgress(lessonId, Math.floor(time), true);
+        notifyLessonCompleted(lessonId);
+        if (trackProgress) void updateLessonProgress(lessonId, Math.floor(time), true);
       }
     }, 500);
     return () => window.clearInterval(timer);
-  }, [lessonId, playing, youtubeVideoId]);
+  }, [lessonId, playing, trackProgress, youtubeVideoId]);
 
   useEffect(() => {
     const handler = () => setFullscreen(document.fullscreenElement === viewportRef.current);
@@ -294,10 +356,6 @@ function CustomYoutubePlayer({
     return clearControlsHideTimer;
   }, [started, scheduleControlsHide, clearControlsHideTimer]);
 
-  useEffect(() => {
-    if (!controlsVisible) setSettingsOpen(false);
-  }, [controlsVisible]);
-
   useEffect(() => () => {
     clearControlsHideTimer();
     if (tapRef.current.timer) window.clearTimeout(tapRef.current.timer);
@@ -312,6 +370,10 @@ function CustomYoutubePlayer({
       playerRef.current.pauseVideo();
       flashFeedback("pause");
     } else {
+      if (!started && resumeAtRef.current > 3) {
+        playerRef.current.seekTo(resumeAtRef.current, true);
+        resumeAtRef.current = 0;
+      }
       playerRef.current.playVideo();
       flashFeedback("play");
     }
@@ -404,7 +466,7 @@ function CustomYoutubePlayer({
       {(!started || !youtubeVideoId) && (
         <div className="absolute inset-0 z-10 grid place-items-center bg-gradient-to-br from-background via-card to-muted p-6 text-center text-foreground">
           <div className="max-w-xl">
-            <Image src="https://ghasham1.cc/assets/logo-Chx_waP3.avif" alt="Ghasham" width={160} height={72} className="mx-auto h-16 w-auto object-contain sm:h-20" priority />
+            <Image src="/brand/logo.svg" alt="Ghasham" width={160} height={72} className="mx-auto h-16 w-auto object-contain sm:h-20" priority />
             <p className="mt-4 text-lg font-black sm:text-2xl">{curriculumName}</p>
             <p className="mt-2 text-sm font-bold text-muted-foreground sm:text-base">{sectionName}: {lessonName}</p>
             {youtubeVideoId ? (
@@ -414,7 +476,6 @@ function CustomYoutubePlayer({
             ) : (
               <div className="mt-6 rounded-2xl border border-dashed border-border bg-background/70 p-4">
                 <p className="font-black">{t("videoUnavailable")}</p>
-                <p className="mt-1 text-xs leading-6 text-muted-foreground">{t("videoUnavailableDescription")}</p>
               </div>
             )}
           </div>

@@ -3,16 +3,23 @@ import { ArrowRight, Circle } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 
+import { getDateLocale } from "@/i18n/format";
 import { LessonCurriculumSidebar } from "@/components/lessons/LessonCurriculumSidebar";
 import { LessonPlayerPanel } from "@/components/lessons/LessonPlayerPanel";
 import { LessonQuestions, type LessonQuestionItem } from "@/components/lessons/LessonQuestions";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
+import { countEquivalentLessonQuestions } from "@/lib/lesson-question-source";
 import prisma from "@/lib/prisma";
-import { getPageMetadata } from "@/lib/seo";
+import { getPrivatePageMetadata } from "@/lib/seo";
 
-export async function generateMetadata() {
-  return getPageMetadata({ page: "lessons", path: "/lessons", index: false });
+export async function generateMetadata({ params }: { params: Promise<{ curriculumId: string }> }) {
+  const { curriculumId } = await params;
+  const [curriculum, t] = await Promise.all([
+    prisma.curriculum.findUnique({ where: { id: curriculumId }, select: { name: true, subject: true } }),
+    getTranslations("Lessons"),
+  ]);
+  return getPrivatePageMetadata(curriculum ? `${t(curriculum.subject)}: ${curriculum.name}` : t("title"));
 }
 
 export default async function LessonViewerPage({
@@ -36,7 +43,7 @@ export default async function LessonViewerPage({
 
   const curriculum = await prisma.curriculum.findFirst({
     where: { id: curriculumId, courseId: selectedCourse.id, isVisible: true, hasLessons: true },
-    select: { id: true, name: true, subject: true, lessonsSourceId: true },
+    select: { id: true, name: true, subject: true, lessonsSourceId: true, hasOnlineTests: true, hasExplanations: true },
   });
   if (!curriculum) notFound();
 
@@ -79,7 +86,11 @@ export default async function LessonViewerPage({
   const firstIncomplete = allLessons.find((lesson) => !lesson.progress[0]?.isCompleted);
   const selectedLesson = requested ?? firstIncomplete ?? allLessons[0] ?? null;
 
-  const formatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const lessonTestAvailable = selectedLesson
+    ? (await countEquivalentLessonQuestions(selectedLesson.id, selectedCourse.id)) > 0
+    : false;
+
+  const formatter = new Intl.DateTimeFormat(getDateLocale(locale), { dateStyle: "medium", timeStyle: "short" });
   const questions: LessonQuestionItem[] = selectedLesson
     ? (
         await prisma.lessonQuestion.findMany({
@@ -97,7 +108,7 @@ export default async function LessonViewerPage({
       ).map((question) => {
         const studentName =
           [question.user.firstName, question.user.lastName].filter(Boolean).join(" ").trim() ||
-          (locale === "ar" ? "طالب" : "Student");
+          t("studentFallback");
         return {
           id: question.id,
           content: question.content,
@@ -129,14 +140,14 @@ export default async function LessonViewerPage({
         </div>
 
         {selectedLesson ? (
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] xl:gap-6">
+          <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-6">
             <div className="min-w-0 space-y-5">
               <LessonPlayerPanel
                 lessonId={selectedLesson.id}
                 curriculumName={curriculum.name}
                 sectionName={selectedLesson.sectionTitle}
                 lessonName={selectedLesson.title}
-                videos={selectedLesson.videos.map((video) => ({
+                videos={(curriculum.hasExplanations ? selectedLesson.videos : []).map((video) => ({
                   id: video.id,
                   youtubeVideoId: video.youtubeVideoId,
                   instructorId: video.instructorId,
@@ -145,6 +156,7 @@ export default async function LessonViewerPage({
                 }))}
                 initialWatchedSeconds={selectedLesson.progress[0]?.watchedSeconds ?? 0}
                 initiallyCompleted={selectedLesson.progress[0]?.isCompleted ?? false}
+                lessonTestAvailable={lessonTestAvailable}
               />
               <LessonQuestions lessonId={selectedLesson.id} questions={questions} />
             </div>

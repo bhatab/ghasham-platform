@@ -3,6 +3,7 @@ import { cache } from "react";
 
 import prisma from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
+import { hashRefreshToken } from "@/lib/security/refresh-token";
 
 export interface CurrentUser {
   id: string;
@@ -17,41 +18,47 @@ export interface CurrentUser {
   tourCompletedAt: Date | null;
   isAdmin: boolean;
   permissions: string;
+  mustChangePassword: boolean;
 }
 
-/**
- * Resolves the signed-in identity and re-checks account state in the database.
- * This prevents a still-unexpired access token from keeping a disabled or
- * deletion-pending account usable on another device.
- */
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const token = (await cookies()).get("access_token")?.value;
-  const payload = token ? await verifyToken(token) : null;
+const currentUserSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  phone: true,
+  avatar: true,
+  gender: true,
+  preferredLocale: true,
+  onboardingStep: true,
+  onboardingCompletedAt: true,
+  tourCompletedAt: true,
+  isActive: true,
+  isAdmin: true,
+  permissions: true,
+  mustChangePassword: true,
+  deletionScheduledFor: true,
+} as const;
 
-  if (!payload?.userId) return null;
+type CurrentUserRow = {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string;
+  avatar: string | null;
+  gender: string | null;
+  preferredLocale: string;
+  onboardingStep: number;
+  onboardingCompletedAt: Date | null;
+  tourCompletedAt: Date | null;
+  isActive: boolean;
+  isAdmin: boolean;
+  permissions: string;
+  mustChangePassword: boolean;
+  deletionScheduledFor: Date | null;
+};
 
-  const user = await prisma.user.findUnique({
-    where: { id: payload.userId },
-    select: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      phone: true,
-      avatar: true,
-      gender: true,
-      preferredLocale: true,
-      onboardingStep: true,
-      onboardingCompletedAt: true,
-      tourCompletedAt: true,
-      isActive: true,
-      isAdmin: true,
-      permissions: true,
-      deletionScheduledFor: true,
-    },
-  });
-
+function mapCurrentUser(user: CurrentUserRow | null): CurrentUser | null {
   if (!user?.isActive || user.deletionScheduledFor) return null;
-
   return {
     id: user.id,
     firstName: user.firstName,
@@ -65,5 +72,40 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     tourCompletedAt: user.tourCompletedAt,
     isAdmin: user.isAdmin,
     permissions: user.permissions ?? "0",
+    mustChangePassword: user.mustChangePassword,
   };
+}
+
+/**
+ * Resolves the signed-in identity. The normal path verifies the short-lived
+ * access token. If it expired between navigations, a still-valid server-side
+ * refresh session is accepted for that render so protected pages do not bounce
+ * to /login while the client refreshes the access cookie.
+ */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const cookieStore = await cookies();
+  const accessToken = cookieStore.get("access_token")?.value;
+  const payload = accessToken ? await verifyToken(accessToken) : null;
+
+  if (payload?.userId) {
+    const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: currentUserSelect });
+    return mapCurrentUser(user);
+  }
+
+  const refreshToken = cookieStore.get("refresh_token")?.value;
+  if (!refreshToken) return null;
+  const session = await prisma.refreshToken.findUnique({
+    where: { token: hashRefreshToken(refreshToken) },
+    select: {
+      isRevoked: true,
+      expiresAt: true,
+      user: { select: currentUserSelect },
+    },
+  });
+  if (!session || session.isRevoked || session.expiresAt <= new Date()) return null;
+  const user = mapCurrentUser(session.user);
+  if (!user) return null;
+
+  const banned = await prisma.bannedUsers.findUnique({ where: { phone: user.phone }, select: { id: true } });
+  return banned ? null : user;
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import {
   DropdownMenu,
@@ -10,6 +10,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/DropdownMenu";
+import { isArabicLocale } from "@/i18n/format";
 import { cn } from "@/lib/utils";
 
 export type SelectMenuOption<T extends string = string> = {
@@ -22,7 +23,7 @@ export default function SelectMenu<T extends string>({
   value,
   onValueChange,
   options,
-  placeholder = "اختر",
+  placeholder,
   disabled = false,
   className,
   triggerClassName,
@@ -40,11 +41,12 @@ export default function SelectMenu<T extends string>({
   ariaLabel?: string;
 }) {
   const locale = useLocale();
-  const rtl = locale.toLowerCase().startsWith("ar");
+  const sharedT = useTranslations("Shared");
+  const rtl = isArabicLocale(locale);
   const selected = options.find((option) => option.value === value);
 
   return (
-    <DropdownMenu>
+    <DropdownMenu dir={rtl ? "rtl" : "ltr"}>
       <DropdownMenuTrigger asChild disabled={disabled}>
         <button
           type="button"
@@ -56,7 +58,7 @@ export default function SelectMenu<T extends string>({
             triggerClassName,
           )}
         >
-          <span className="min-w-0 flex-1 truncate">{selected?.label ?? placeholder}</span>
+          <span className="min-w-0 flex-1 truncate">{selected?.label ?? placeholder ?? sharedT("selectPlaceholder")}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>

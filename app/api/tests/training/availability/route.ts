@@ -4,17 +4,16 @@ import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
 import { normalizeIdArray } from "@/lib/training-tests";
+import { parseJsonBody } from "@/lib/http/api";
+import { trainingAvailabilitySchema } from "@/features/test-prep/schemas/api";
 
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
-  }
+  const parsedBody = await parseJsonBody(request, trainingAvailabilitySchema);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.data;
 
   const lessonIds = normalizeIdArray(body.lessonIds);
   const requestedExcludedTestIds = normalizeIdArray(body.excludeTestIds, 50);
@@ -48,6 +47,7 @@ export async function POST(request: NextRequest) {
           id: { in: requestedExcludedTestIds },
           userId: user.id,
           courseId: selectedCourse.id,
+          generationMode: { not: "mock" },
           status: "completed",
         },
         select: { id: true },

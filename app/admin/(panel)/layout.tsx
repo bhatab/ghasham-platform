@@ -8,6 +8,7 @@ import { PermissionsProvider } from "@/components/admin/PermissionsProvider";
 import { getLocale } from "next-intl/server";
 import { PageTransition } from "@/components/PageTransition";
 import { AdminFormEnhancer } from "@/components/admin/AdminFormEnhancer";
+import { redirect } from "next/navigation";
 
 export default async function AdminPanelLayout({
   children,
@@ -15,6 +16,7 @@ export default async function AdminPanelLayout({
   children: ReactNode;
 }) {
   const [{ user, permissions }, locale] = await Promise.all([requireAdminUser(), getLocale()]);
+  if (user.mustChangePassword) redirect("/change-password");
 
   const courses: AdminSidebarCourse[] = permissions.can("COURSES_VIEW")
     ? await prisma.availableCourses.findMany({

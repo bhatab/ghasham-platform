@@ -8,16 +8,14 @@ import { useTranslations } from "next-intl";
 import { askLessonQuestion } from "@/actions/lessons";
 import { useToast } from "@/components/ui/Toast";
 import StableButtonContent from "@/components/ui/StableButtonContent";
+import { sanitizeLessonQuestionText } from "@/lib/lesson-question-text";
 
 export type LessonQuestionItem = {
   id: string;
   content: string;
   createdAt: string;
   studentName: string;
-  answer: null | {
-    content: string;
-    createdAt: string;
-  };
+  answer: null | { content: string; createdAt: string };
 };
 
 export function LessonQuestions({ lessonId, questions }: { lessonId: string; questions: LessonQuestionItem[] }) {
@@ -43,7 +41,7 @@ export function LessonQuestions({ lessonId, questions }: { lessonId: string; que
     startTransition(async () => {
       const result = await askLessonQuestion(lessonId, value);
       if (!result.ok) {
-        toast.error(t("questionFailed"));
+        toast.error(result.error === "RATE_LIMITED" ? t("questionRateLimited") : result.error === "FORBIDDEN_CONTENT" ? t("questionForbidden") : t("questionFailed"));
         return;
       }
       setContent("");
@@ -68,25 +66,17 @@ export function LessonQuestions({ lessonId, questions }: { lessonId: string; que
           ref={textareaRef}
           value={content}
           onChange={(event) => {
-            setContent(event.target.value);
+            setContent(sanitizeLessonQuestionText(event.target.value));
             resize();
           }}
           onInput={resize}
           rows={1}
-          maxLength={1500}
+          maxLength={700}
           placeholder={t("askQuestion")}
           className="h-11 min-h-11 max-h-44 flex-1 resize-none overflow-y-hidden border-0 bg-transparent px-2.5 py-2.5 text-sm leading-6 shadow-none outline-none placeholder:text-muted-foreground placeholder:opacity-100 focus:ring-0"
         />
-        <button
-          type="button"
-          disabled={pending || content.trim().length < 3}
-          onClick={submit}
-          className="inline-flex h-10 shrink-0 self-center cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-3.5 text-sm font-black text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          <StableButtonContent loading={pending}>
-            <Send className="size-4" />
-            <span className="hidden sm:inline">{t("sendQuestion")}</span>
-          </StableButtonContent>
+        <button type="button" disabled={pending || content.trim().length < 3} onClick={submit} className="inline-flex h-10 shrink-0 self-center cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-3.5 text-sm font-black text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-45">
+          <StableButtonContent loading={pending}><Send className="size-4" /><span className="hidden sm:inline">{t("sendQuestion")}</span></StableButtonContent>
         </button>
       </div>
 
@@ -94,25 +84,11 @@ export function LessonQuestions({ lessonId, questions }: { lessonId: string; que
         {questions.map((question) => (
           <article key={question.id} className="rounded-2xl bg-background/65 p-4 ring-1 ring-border/70 sm:p-5">
             <div className="flex items-start gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-                <UserRound className="size-4" />
-              </span>
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><UserRound className="size-4" /></span>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <p className="text-sm font-black text-foreground">{question.studentName}</p>
-                  <span className="text-[11px] font-medium text-muted-foreground">{question.createdAt}</span>
-                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><p className="text-sm font-black text-foreground">{question.studentName}</p><span className="text-[11px] font-medium text-muted-foreground">{question.createdAt}</span></div>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-foreground">{question.content}</p>
-
-                {question.answer && (
-                  <div className="mt-4 rounded-xl bg-brand/[0.055] p-4 ring-1 ring-brand/15">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-black text-brand">
-                      <span>{t("teacherReply")}</span>
-                      <span className="font-medium text-muted-foreground">{question.answer.createdAt}</span>
-                    </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-foreground">{question.answer.content}</p>
-                  </div>
-                )}
+                {question.answer && <div className="mt-4 rounded-xl bg-brand/[0.055] p-4 ring-1 ring-brand/15"><div className="flex flex-wrap items-center gap-2 text-xs font-black text-brand"><span>{t("teacherReply")}</span><span className="font-medium text-muted-foreground">{question.answer.createdAt}</span></div><p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-foreground">{question.answer.content}</p></div>}
               </div>
             </div>
           </article>

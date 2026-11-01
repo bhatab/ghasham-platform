@@ -11,6 +11,7 @@ type Props = {
   className?: string;
   durationMs?: number;
   disabled?: boolean;
+  showIcon?: boolean;
 };
 
 export function HoldToConfirmButton({
@@ -19,6 +20,7 @@ export function HoldToConfirmButton({
   className,
   durationMs = 1300,
   disabled = false,
+  showIcon = true,
 }: Props) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [holding, setHolding] = useState(false);
@@ -76,7 +78,7 @@ export function HoldToConfirmButton({
           transitionTimingFunction: holding ? "linear" : "ease-out",
         }}
       />
-      <Trash2 className="relative z-10 size-4" aria-hidden="true" />
+      {showIcon && <Trash2 className="relative z-10 size-4" aria-hidden="true" />}
       <span className="relative z-10">{holding ? holdingLabel : label}</span>
     </button>
   );

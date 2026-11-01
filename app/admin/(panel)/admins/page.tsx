@@ -3,8 +3,9 @@ import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import type { Prisma } from "@/app/generated/prisma/client";
-import { createLimitedAdmin, removeLimitedAdmin, revokeAdminRole, updateAdminPermissions } from "@/actions/admin/admins/write";
+import { deleteAdminAccount, updateAdminPermissions } from "@/actions/admin/admins/write";
 import { AdminAccessEditor } from "@/components/admin/AdminAccessEditor";
+import { CreateAdminAccountForm } from "@/components/admin/CreateAdminAccountForm";
 import { AdminActionsMenu } from "@/components/admin/AdminActionsMenu";
 import { AdminListFilters } from "@/components/admin/AdminListFilters";
 import { AdminPagination } from "@/components/admin/AdminPagination";
@@ -17,6 +18,7 @@ import { requireAdminUser } from "@/lib/admin";
 import { getCourseDisplayName } from "@/lib/course-code";
 import { PermissionSet, PERMISSION_GROUPS, getGroupPermissions, type PermissionKey } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
+import { getSiteUrl } from "@/lib/seo";
 
 
 export async function generateMetadata() {
@@ -105,9 +107,19 @@ export default async function AdminAdminsPage({
       <PageHeader
         title={t("adminsTitle")}
         actions={canCreate ? (
-          <AdminModal title={t("grantAdminTitle")} size="xl" trigger={<Button color="brand"><Plus className="size-4" />{t("grantAdmin")}</Button>}>
-            <form action={createLimitedAdmin} className="grid gap-5">
-              <PhoneField id="new-admin-phone" label={t("studentNumber")} countryLabel={t("countryCode")} />
+          <AdminModal title={t("grantAdminTitle")} size="xl" autoCloseOnSubmit={false} trigger={<Button color="brand"><Plus className="size-4" />{t("grantAdmin")}</Button>}>
+            <CreateAdminAccountForm
+              platformUrl={getSiteUrl().toString()}
+              copy={{
+                submit: t("addAdmin"), credentialsTitle: t("adminCredentialsTitle"), credentialsHelp: t("adminCredentialsHelp"), phone: t("phoneColumn"), password: t("passwordLabel"), platformLink: t("platformLink"), copyAll: t("copyLoginDetails"), copied: t("copied"),
+                errors: { INVALID: t("adminCreateInvalid"), PHONE_IN_USE: t("adminPhoneInUse"), PERMISSIONS_REQUIRED: t("adminPermissionsRequired"), COURSES_REQUIRED: t("adminCoursesRequired"), FORBIDDEN: t("forbidden"), FAILED: t("adminCreateFailed") },
+              }}
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="grid gap-2 text-sm font-bold text-foreground"><span>{t("firstName")}</span><input name="firstName" required minLength={2} maxLength={80} autoComplete="off" /></label>
+                <label className="grid gap-2 text-sm font-bold text-foreground"><span>{t("lastName")}</span><input name="lastName" maxLength={80} autoComplete="off" /></label>
+              </div>
+              <PhoneField id="new-admin-phone" label={t("phoneColumn")} countryLabel={t("countryCode")} />
               <AdminAccessEditor
                 title={t("accessType")}
                 fullLabel={t("fullPermissions")}
@@ -121,8 +133,7 @@ export default async function AdminAdminsPage({
                   <CourseEditor courses={courses} courseNames={courseNames} t={t} />
                 </section>
               </AdminAccessEditor>
-              <Button type="submit" color="brand">{t("addAdmin")}</Button>
-            </form>
+            </CreateAdminAccountForm>
           </AdminModal>
         ) : null}
       />
@@ -147,8 +158,8 @@ export default async function AdminAdminsPage({
             value: status,
             options: [
               { value: "all", label: t("all") },
-              { value: "active", label: t("active") },
-              { value: "inactive", label: t("inactive") },
+              { value: "active", label: t("statusActiveMasculine") },
+              { value: "inactive", label: t("statusInactiveMasculine") },
             ],
           },
         ]}
@@ -165,8 +176,8 @@ export default async function AdminAdminsPage({
             const selectedCourseIds = admin.activatedCourses.map((item) => item.courseId);
             const selectedCourseNames = selectedCourseIds.map((id) => courseNames.get(id)).filter(Boolean) as string[];
             const mayEditLimited = !admin.isAdmin && !isSelf && canEdit;
-            const mayRemoveLimited = !admin.isAdmin && !isSelf && canDelete;
-            const mayRevokeRoot = admin.isAdmin && !isSelf && currentUser.isAdmin && canDelete;
+            const mayDeleteLimited = !admin.isAdmin && !isSelf && canDelete;
+            const mayDeleteRoot = admin.isAdmin && !isSelf && currentUser.isAdmin && canDelete;
 
             return (
               <article key={admin.id} className="admin-data-table-row grid grid-cols-[minmax(0,1.35fr)_minmax(0,.8fr)_minmax(0,1.2fr)_minmax(0,.55fr)_4rem] gap-4 px-5 py-4 md:items-center">
@@ -178,9 +189,9 @@ export default async function AdminAdminsPage({
                 <div data-label={t("enabledCourses")} className="flex flex-wrap gap-1.5">
                   {admin.isAdmin ? <span className="text-sm font-bold text-brand">{t("allCourses")}</span> : selectedCourseNames.length ? selectedCourseNames.map((name) => <span key={name} className="rounded-lg bg-brand/10 px-2 py-1 text-xs font-bold text-brand">{name}</span>) : <span className="text-sm text-muted-foreground">—</span>}
                 </div>
-                <div data-label={t("statusColumn")}><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${admin.isActive ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{admin.isActive ? t("active") : t("inactive")}</span></div>
+                <div data-label={t("statusColumn")}><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${admin.isActive ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{admin.isActive ? t("statusActiveMasculine") : t("statusInactiveMasculine")}</span></div>
                 <div data-label={t("actionsColumn")} className="admin-table-cell-actions">
-                  {(mayEditLimited || mayRemoveLimited || mayRevokeRoot) ? (
+                  {(mayEditLimited || mayDeleteLimited || mayDeleteRoot) ? (
                     <AdminActionsMenu label={t("actionsColumn")}>
                       {mayEditLimited && (
                         <AdminModal title={t("editAdminPermissions")} size="xl" trigger={<Button variant="ghost" size="sm">{t("editLabel")}</Button>}>
@@ -192,8 +203,7 @@ export default async function AdminAdminsPage({
                           </form>
                         </AdminModal>
                       )}
-                      {mayRemoveLimited && <AdminModal title={t("removeLimitedAdmin")} size="md" trigger={<Button variant="ghost" color="destructive" size="sm">{t("removeLimitedAdmin")}</Button>}><form action={removeLimitedAdmin} className="grid gap-4"><input type="hidden" name="userId" value={admin.id} /><p className="text-sm leading-6 text-muted-foreground">{t("removeLimitedAdminWarning")}</p><HoldToConfirmButton label={t("holdToRemove")} holdingLabel={t("keepHolding")} /></form></AdminModal>}
-                      {mayRevokeRoot && <AdminModal title={t("revokeAdmin")} size="md" trigger={<Button variant="ghost" color="destructive" size="sm">{t("revokeAdmin")}</Button>}><form action={revokeAdminRole} className="grid gap-4"><input type="hidden" name="userId" value={admin.id} /><p className="text-sm leading-6 text-muted-foreground">{t("revokeAdminWarning")}</p><HoldToConfirmButton label={t("holdToRemove")} holdingLabel={t("keepHolding")} /></form></AdminModal>}
+                      {(mayDeleteLimited || mayDeleteRoot) && <AdminModal title={t("deleteAdminAccount")} size="md" trigger={<Button variant="ghost" color="destructive" size="sm">{t("deleteAdminAccount")}</Button>}><form action={deleteAdminAccount} className="grid gap-4"><input type="hidden" name="userId" value={admin.id} /><p className="text-sm leading-6 text-muted-foreground">{t("deleteAdminAccountWarning")}</p><HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} showIcon={false} /></form></AdminModal>}
                     </AdminActionsMenu>
                   ) : <span>—</span>}
                 </div>

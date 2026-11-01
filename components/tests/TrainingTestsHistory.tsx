@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronRight, Download, Pencil, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { ChevronRight, Download, Pencil, RotateCcw, Search, Trash2 } from "lucide-react";
 
-import ModalPortal from "@/components/ui/ModalPortal";
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
+import { Input } from "@/components/ui/Input";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { useToast } from "@/components/ui/Toast";
-import type { TestPrepSubjectKey } from "@/lib/test-prep";
+import { usePaperPdfDownload } from "@/components/tests/usePaperPdfDownload";
+import { isArabicLocale, getDateLocale, getNumberLocale } from "@/i18n/format";
+import type { TestPrepSubjectKey } from "@/features/test-prep/model/content-contract";
 import { cn } from "@/lib/utils";
 
 type SubjectKey = TestPrepSubjectKey;
@@ -66,30 +69,18 @@ type RetryHistoryPayload = {
 };
 
 const SUBJECT_KEYS: SubjectKey[] = ["math", "physics", "chemistry", "biology"];
-export default function TrainingTestsHistory() {
+export default function TrainingTestsHistory({ mode = "training", embedded = false }: { mode?: "training" | "mock"; embedded?: boolean }) {
+  const isMock = mode === "mock";
   const router = useRouter();
   const toast = useToast();
+  const downloadPaperPdf = usePaperPdfDownload();
   const t = useTranslations("TestPrep");
   const locale = useLocale();
-  const isArabic = locale.toLowerCase().startsWith("ar");
-  const numberFormatter = new Intl.NumberFormat(isArabic ? "ar-SA-u-nu-arab" : "en-US", { maximumFractionDigits: 0 });
-  const dateFormatter = new Intl.DateTimeFormat(isArabic ? "ar-SA-u-ca-gregory-nu-arab" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const isArabic = isArabicLocale(locale);
+  const numberFormatter = new Intl.NumberFormat(getNumberLocale(locale), { maximumFractionDigits: 0 });
+  const dateFormatter = new Intl.DateTimeFormat(getDateLocale(locale), { day: "numeric", month: "long", year: "numeric" });
   const n = (value: number) => numberFormatter.format(Math.max(0, Math.round(value)));
-  const copy = isArabic ? {
-    loadError: "تعذر تحميل سجل الاختبارات", moreError: "تعذر تحميل المزيد", deleted: "تم حذف الاختبار", deleteError: "تعذر حذف الاختبار", renamed: "تم تغيير اسم الاختبار", renameError: "تعذر تغيير الاسم",
-    readyPrint: "جاهز للتنزيل", question: "سؤال", of: "من", questions: "سؤال", noSubject: "بدون مادة", back: "العودة للاختبارات التدريبية", title: "سجل الاختبارات", search: "ابحث باسم الاختبار أو المادة",
-    allStatuses: "كل الحالات", incomplete: "غير مكتمل", completed: "مكتمل", allTypes: "كل الأنواع", electronic: "إلكتروني", paper: "ورقي", allSubjects: "كل المواد", newest: "الأحدث", oldest: "الأقدم", topScore: "أعلى درجة",
-    result: "النتيجة", continue: "إكمال", correction: "تصحيح", rename: "إعادة تسمية", print: "تحميل PDF", delete: "حذف", loadingMore: "جاري التحميل...", viewMore: "عرض المزيد", empty: "لا توجد اختبارات تطابق الفلاتر.",
-    renameTitle: "إعادة تسمية الاختبار", cancel: "إلغاء", saving: "جاري الحفظ...", save: "حفظ", deleteTitle: "حذف الاختبار", close: "إغلاق", deleteConfirm: "هل تريد حذف", deleteSuffix: "نهائيًا؟", holdHint: "لمنع الحذف بالخطأ، اضغط مطولًا على زر الحذف حتى يكتمل.", deleting: "جاري الحذف...", keepHolding: "استمر بالضغط...", holdDelete: "اضغط مطولًا للحذف",
-    retries: "محاولات إعادة الاختبار", retryBadge: "إعادة", retryLoadError: "تعذر تحميل محاولات الإعادة", retryCreateError: "تعذر إنشاء محاولة الإعادة", retryOriginal: "الاختبار الأصلي", retryMistakes: "إعادة أخطاء هذا الاختبار", retryCurrent: "إكمال الإعادة الحالية", retryNoMistakes: "لا توجد أخطاء لإعادتها في هذا الاختبار.", retryHistory: "سجل الإعادات", retryEmpty: "لا توجد محاولات إعادة بعد.", retryAttempt: "المحاولة", retryRemaining: "أخطاء متبقية", retryNone: "لا أخطاء", retryCreating: "جاري إنشاء الإعادة...", retryQuestions: "أسئلة",
-  } : {
-    loadError: "Could not load test history", moreError: "Could not load more tests", deleted: "Test deleted", deleteError: "Could not delete the test", renamed: "Test renamed", renameError: "Could not rename the test",
-    readyPrint: "Ready to download", question: "Question", of: "of", questions: "questions", noSubject: "No subject", back: "Back to training tests", title: "Test history", search: "Search by test name or subject",
-    allStatuses: "All statuses", incomplete: "Incomplete", completed: "Completed", allTypes: "All types", electronic: "Electronic", paper: "Paper", allSubjects: "All subjects", newest: "Newest", oldest: "Oldest", topScore: "Highest score",
-    result: "Result", continue: "Continue", correction: "Correction", rename: "Rename", print: "Download PDF", delete: "Delete", loadingMore: "Loading...", viewMore: "View more", empty: "No tests match these filters.",
-    renameTitle: "Rename test", cancel: "Cancel", saving: "Saving...", save: "Save", deleteTitle: "Delete test", close: "Close", deleteConfirm: "Delete", deleteSuffix: "permanently?", holdHint: "To prevent accidental deletion, press and hold the delete button until it completes.", deleting: "Deleting...", keepHolding: "Keep holding...", holdDelete: "Press and hold to delete",
-    retries: "Test retry attempts", retryBadge: "Retry", retryLoadError: "Could not load retry attempts", retryCreateError: "Could not create a retry attempt", retryOriginal: "Original test", retryMistakes: "Retry mistakes from this test", retryCurrent: "Continue current retry", retryNoMistakes: "There are no wrong answers to retry in this test.", retryHistory: "Retry history", retryEmpty: "No retry attempts yet.", retryAttempt: "Attempt", retryRemaining: "mistakes remaining", retryNone: "No mistakes", retryCreating: "Creating retry...", retryQuestions: "questions",
-  };
+  const copyT = useTranslations("TestPrep.ui.history");
   const [tests, setTests] = useState<TrainingHistoryTest[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | TestStatus>("all");
@@ -112,6 +103,7 @@ export default function TrainingTestsHistory() {
 
   const makeQuery = (offset: number) => {
     const params = new URLSearchParams({ offset: String(offset), limit: "20", status, delivery, subject, sort });
+    if (isMock) params.set("mode", "mock");
     if (search.trim()) params.set("search", search.trim());
     return params.toString();
   };
@@ -128,7 +120,7 @@ export default function TrainingTestsHistory() {
         setTotal(Number(payload.total) || 0);
         setHasMore(payload.hasMore === true);
       } catch (error) {
-        if ((error as Error).name !== "AbortError") toast.error(copy.loadError);
+        if ((error as Error).name !== "AbortError") toast.error(copyT("loadError"));
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -151,7 +143,7 @@ export default function TrainingTestsHistory() {
       setTotal(Number(payload.total) || total);
       setHasMore(payload.hasMore === true);
     } catch {
-      toast.error(copy.moreError);
+      toast.error(copyT("moreError"));
     } finally {
       setLoadingMore(false);
     }
@@ -167,9 +159,9 @@ export default function TrainingTestsHistory() {
       setTests((current) => current.filter((item) => item.id !== target.id));
       setTotal((current) => Math.max(0, current - 1));
       setDeleteTest(null);
-      toast.success(copy.deleted);
+      toast.success(copyT("deleted"));
     } catch {
-      toast.error(copy.deleteError);
+      toast.error(copyT("deleteError"));
     } finally {
       setDeleting(false);
     }
@@ -194,9 +186,9 @@ export default function TrainingTestsHistory() {
       if (!response.ok) throw new Error("rename failed");
       setTests((current) => current.map((test) => test.id === renameTest.id ? { ...test, title } : test));
       setRenameTest(null);
-      toast.success(copy.renamed);
+      toast.success(copyT("renamed"));
     } catch {
-      toast.error(copy.renameError);
+      toast.error(copyT("renameError"));
     } finally {
       setRenaming(false);
     }
@@ -211,7 +203,7 @@ export default function TrainingTestsHistory() {
       if (!response.ok) throw new Error("retry history failed");
       setRetryData((await response.json()) as RetryHistoryPayload);
     } catch {
-      toast.error(copy.retryLoadError);
+      toast.error(copyT("retryLoadError"));
       setRetryTest(null);
     } finally {
       setRetryLoading(false);
@@ -235,7 +227,7 @@ export default function TrainingTestsHistory() {
       if (!response.ok || !payload.href) throw new Error(payload.error ?? "retry failed");
       router.push(payload.href);
     } catch {
-      toast.error(copy.retryCreateError);
+      toast.error(copyT("retryCreateError"));
     } finally {
       setRetryCreating(false);
     }
@@ -243,42 +235,44 @@ export default function TrainingTestsHistory() {
 
   const progressOrResult = (test: TrainingHistoryTest) => {
     if (test.status === "completed") return `${n(test.scorePercent ?? 0)}%`;
-    if (test.deliveryMode === "paper") return copy.readyPrint;
+    if (test.deliveryMode === "paper") return copyT("readyPrint");
     const position = Math.min(test.questionCount, Math.max(1, test.currentPosition + 1));
-    return `${copy.question} ${n(position)} ${copy.of} ${n(test.questionCount)}`;
+    return `${copyT("question")} ${n(position)} ${copyT("of")} ${n(test.questionCount)}`;
   };
 
   const meta = (test: TrainingHistoryTest) => {
-    const parts = [
-      `${n(test.questionCount)} ${copy.questions}`,
-      progressOrResult(test),
-      test.subjects.length ? test.subjects.map((key) => t(`subjects.${key}`)).join(" - ") : copy.noSubject,
-      dateFormatter.format(new Date(test.createdAt)),
-    ];
+    const parts = isMock
+      ? [progressOrResult(test), dateFormatter.format(new Date(test.createdAt))]
+      : [
+          `${n(test.questionCount)} ${copyT("questions")}`,
+          progressOrResult(test),
+          test.subjects.length ? test.subjects.map((key) => t(`subjects.${key}`)).join(" - ") : copyT("noSubject"),
+          dateFormatter.format(new Date(test.createdAt)),
+        ];
     return parts.join(" • ");
   };
 
   return (
-    <main className="min-h-[calc(100vh-80px)] bg-background">
-      <section className="container mx-auto max-w-7xl px-5 py-10 lg:px-8">
-        <div className="mb-6">
+    <div className={embedded ? "mt-5" : "min-h-[calc(100vh-80px)] bg-background"}>
+      <section className={embedded ? "" : "container mx-auto max-w-7xl px-5 py-10 lg:px-8"}>
+        {!embedded && <div className="mb-6">
           <Link href="/tests/training" className="inline-flex items-center gap-1.5 text-sm font-bold text-muted-foreground transition-colors hover:text-brand">
             <ChevronRight className="size-4" />
-            {copy.back}
+            {copyT("back")}
           </Link>
-          <h1 className="mt-3 text-3xl font-black leading-tight text-foreground">{copy.title}</h1>
-        </div>
+          <h1 className="mt-3 text-3xl font-black leading-tight text-foreground">{copyT("title")}</h1>
+        </div>}
 
         <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           <div className="grid gap-2 border-b border-border p-4 md:grid-cols-[minmax(220px,1fr)_145px_145px_145px_145px]">
             <label className="relative block">
               <Search className="absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.search} className="h-10 w-full rounded-xl border border-border bg-background pe-10 ps-3 text-sm font-bold outline-none focus:border-brand" />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copyT("search")} className="h-10 w-full rounded-xl border border-border bg-background pe-10 ps-3 text-sm font-bold outline-none focus:border-brand" />
             </label>
-            <SelectMenu value={status} onValueChange={setStatus} options={[{ value: "all", label: copy.allStatuses }, { value: "active", label: copy.incomplete }, { value: "completed", label: copy.completed }]} ariaLabel={copy.allStatuses} className="text-xs font-black" />
-            <SelectMenu value={delivery} onValueChange={setDelivery} options={[{ value: "all", label: copy.allTypes }, { value: "electronic", label: copy.electronic }, { value: "paper", label: copy.paper }]} ariaLabel={copy.allTypes} className="text-xs font-black" />
-            <SelectMenu value={subject} onValueChange={setSubject} options={[{ value: "all", label: copy.allSubjects }, ...SUBJECT_KEYS.map((key) => ({ value: key, label: t(`subjects.${key}`) }))]} ariaLabel={copy.allSubjects} className="text-xs font-black" />
-            <SelectMenu value={sort} onValueChange={setSort} options={[{ value: "newest", label: copy.newest }, { value: "oldest", label: copy.oldest }, { value: "score", label: copy.topScore }]} ariaLabel={copy.newest} className="text-xs font-black" />
+            <SelectMenu value={status} onValueChange={setStatus} options={[{ value: "all", label: copyT("allStatuses") }, { value: "active", label: copyT("incomplete") }, { value: "completed", label: copyT("completed") }]} ariaLabel={copyT("allStatuses")} className="text-xs font-black" />
+            <SelectMenu value={delivery} onValueChange={setDelivery} options={[{ value: "all", label: copyT("allTypes") }, { value: "electronic", label: copyT("electronic") }, { value: "paper", label: copyT("paper") }]} ariaLabel={copyT("allTypes")} className="text-xs font-black" />
+            <SelectMenu value={subject} onValueChange={setSubject} options={[{ value: "all", label: copyT("allSubjects") }, ...SUBJECT_KEYS.map((key) => ({ value: key, label: t(`subjects.${key}`) }))]} ariaLabel={copyT("allSubjects")} className="text-xs font-black" />
+            <SelectMenu value={sort} onValueChange={setSort} options={[{ value: "newest", label: copyT("newest") }, { value: "oldest", label: copyT("oldest") }, { value: "score", label: copyT("topScore") }]} ariaLabel={copyT("newest")} className="text-xs font-black" />
           </div>
 
           <div className="p-3 sm:p-4">
@@ -291,138 +285,124 @@ export default function TrainingTestsHistory() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-sm font-black text-foreground">{test.title}</p>
-                        <StatusBadge status={test.status} completedLabel={copy.completed} activeLabel={copy.incomplete} />
-                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", test.deliveryMode === "paper" ? "bg-violet-500/10 text-violet-700 dark:text-violet-300" : "bg-sky-500/10 text-sky-700 dark:text-sky-300")}>{test.deliveryMode === "paper" ? copy.paper : copy.electronic}</span>
+                        <StatusBadge status={test.status} completedLabel={copyT("completed")} activeLabel={copyT("incomplete")} />
+                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", test.deliveryMode === "paper" ? "bg-violet-500/10 text-violet-700 dark:text-violet-300" : "bg-sky-500/10 text-sky-700 dark:text-sky-300")}>{test.deliveryMode === "paper" ? copyT("paper") : copyT("electronic")}</span>
                       </div>
                       <p className="mt-1 truncate text-[11px] font-bold text-muted-foreground">{meta(test)}</p>
                     </div>
 
                     <div className="flex min-w-[190px] flex-wrap items-center justify-end gap-2 lg:min-w-[250px]">
                       {test.status === "completed" ? (
-                        <button type="button" onClick={() => router.push(`/tests/run/${test.id}`)} className="h-9 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copy.result}</button>
+                        <button type="button" onClick={() => router.push(`/tests/run/${test.id}`)} className="h-9 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copyT("result")}</button>
                       ) : test.deliveryMode === "electronic" ? (
-                        <button type="button" onClick={() => router.push(`/tests/run/${test.id}`)} className="h-9 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copy.continue}</button>
+                        <button type="button" onClick={() => router.push(`/tests/run/${test.id}`)} className="h-9 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copyT("continue")}</button>
                       ) : (
-                        <button type="button" onClick={() => router.push(`/tests/paper/${test.id}/grade`)} className="h-9 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copy.correction}</button>
+                        <button type="button" onClick={() => router.push(`/tests/paper/${test.id}/grade`)} className="h-9 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copyT("correction")}</button>
                       )}
 
-                      {test.deliveryMode === "electronic" && test.status === "completed" && (
-                        <button type="button" onClick={() => void openRetries(test)} className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:border-brand/40 hover:bg-brand/5 hover:text-brand" aria-label={copy.retries} title={copy.retries}><RotateCcw className="size-4" /></button>
+                      {!isMock && test.deliveryMode === "electronic" && test.status === "completed" && (
+                        <button type="button" onClick={() => void openRetries(test)} className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:border-brand/40 hover:bg-brand/5 hover:text-brand" aria-label={copyT("retries")} title={copyT("retries")}><RotateCcw className="size-4" /></button>
                       )}
                       {test.deliveryMode === "electronic" && (
-                        <button type="button" onClick={() => openRename(test)} className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label={copy.rename} title={copy.rename}><Pencil className="size-4" /></button>
+                        <button type="button" onClick={() => openRename(test)} className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label={copyT("rename")} title={copyT("rename")}><Pencil className="size-4" /></button>
                       )}
                       {test.deliveryMode === "paper" && (
-                        <button type="button" onClick={() => router.push(`/tests/print/${test.id}?download=1`)} className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label={copy.print} title={copy.print}><Download className="size-4" /></button>
+                        <button type="button" onClick={() => downloadPaperPdf(test.id)} className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label={copyT("print")} title={copyT("print")}><Download className="size-4" /></button>
                       )}
-                      <button type="button" onClick={() => setDeleteTest(test)} className="grid size-9 place-items-center rounded-xl border border-destructive/25 text-destructive transition hover:bg-destructive/10" aria-label={copy.delete} title={copy.delete}><Trash2 className="size-4" /></button>
+                      <button type="button" onClick={() => setDeleteTest(test)} className="grid size-9 place-items-center rounded-xl border border-destructive/25 text-destructive transition hover:bg-destructive/10" aria-label={copyT("delete")} title={copyT("delete")}><Trash2 className="size-4" /></button>
                     </div>
                   </article>
                 ))}
-                {hasMore && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mt-2 h-10 rounded-xl border border-border text-sm font-black text-brand transition hover:bg-muted disabled:opacity-60">{loadingMore ? copy.loadingMore : `${copy.viewMore} (${n(Math.max(0, total - tests.length))})`}</button>}
+                {hasMore && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mt-2 h-10 rounded-xl border border-border text-sm font-black text-brand transition hover:bg-muted disabled:opacity-60">{loadingMore ? copyT("loadingMore") : `${copyT("viewMore")} (${n(Math.max(0, total - tests.length))})`}</button>}
               </div>
-            ) : <div className="grid min-h-48 place-items-center text-sm font-bold text-muted-foreground">{copy.empty}</div>}
+            ) : <div className="grid min-h-48 place-items-center text-sm font-bold text-muted-foreground">{copyT("empty")}</div>}
           </div>
         </section>
       </section>
 
-      {retryTest && (
-        <ModalPortal>
-          <div className="fixed inset-0 z-[128] grid place-items-center bg-black/45 p-4" onMouseDown={() => !retryCreating && setRetryTest(null)}>
-            <div className="flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onMouseDown={(event) => event.stopPropagation()} dir={isArabic ? "rtl" : "ltr"}>
-              <div className="flex items-center justify-between border-b border-border p-4">
-                <div className="min-w-0">
-                  <h2 className="text-base font-black text-foreground">{copy.retries}</h2>
-                  {retryData && <p className="mt-1 truncate text-xs font-bold text-muted-foreground">{copy.retryOriginal}: {retryData.root.title}</p>}
-                </div>
-                <button type="button" disabled={retryCreating} onClick={() => setRetryTest(null)} className="grid size-9 shrink-0 place-items-center rounded-xl border border-border disabled:opacity-50" aria-label={copy.close}><X className="size-4" /></button>
-              </div>
+      <Dialog open={Boolean(retryTest)} onOpenChange={(open) => !open && !retryCreating && setRetryTest(null)}>
+        <DialogContent
+          className="flex max-h-[82vh] max-w-xl flex-col"
+          dir={isArabic ? "rtl" : "ltr"}
+          showClose
+          closeLabel={copyT("close")}
+        >
+          <DialogHeader>
+            <DialogTitle>{copyT("retries")}</DialogTitle>
+            {retryData && <p className="mt-1 truncate text-xs font-bold text-muted-foreground">{copyT("retryOriginal")}: {retryData.root.title}</p>}
+          </DialogHeader>
 
-              <div className="min-h-0 overflow-y-auto p-5">
-                {retryLoading || !retryData ? (
-                  <div className="grid min-h-48 place-items-center"><div className="size-7 animate-spin rounded-full border-2 border-brand/25 border-t-brand" /></div>
-                ) : (
-                  <div className="grid gap-5">
-                    <div className="rounded-2xl border border-border bg-background p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-black text-foreground">{retryData.source.wrongCount === 0 ? copy.retryNone : `${n(retryData.source.wrongCount)} ${copy.retryRemaining}`}</p>
-                        </div>
-                        {retryData.activeRetry ? (
-                          <button type="button" onClick={() => router.push(`/tests/run/${retryData.activeRetry!.id}`)} className="h-10 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copy.retryCurrent}</button>
-                        ) : retryData.canRetry ? (
-                          <button type="button" disabled={retryCreating} onClick={() => void createRetry()} className="h-10 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover disabled:opacity-60">{retryCreating ? copy.retryCreating : copy.retryMistakes}</button>
-                        ) : (
-                          <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">{copy.retryNoMistakes}</p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div>
-                      <h3 className="mb-2 text-sm font-black text-foreground">{copy.retryHistory}</h3>
-                      {retryData.retries.length ? (
-                        <div className="grid gap-2">
-                          {retryData.retries.map((retry) => (
-                            <div key={retry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-3">
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <p className="text-sm font-black text-foreground">{copy.retryAttempt} {n(retry.retryAttemptNumber ?? 0)}</p>
-                                  <StatusBadge status={retry.status} completedLabel={copy.completed} activeLabel={copy.incomplete} />
-                                </div>
-                                <p className="mt-1 text-[11px] font-bold text-muted-foreground">
-                                  {n(retry.questionCount)} {copy.retryQuestions} • {retry.status === "completed" ? `${n(retry.scorePercent ?? 0)}% • ${retry.wrongCount === 0 ? copy.retryNone : `${n(retry.wrongCount)} ${copy.retryRemaining}`}` : dateFormatter.format(new Date(retry.createdAt))}
-                                </p>
-                              </div>
-                              <button type="button" onClick={() => router.push(`/tests/run/${retry.id}`)} className="h-9 rounded-xl border border-brand/25 bg-brand/5 px-3 text-xs font-black text-brand transition hover:bg-brand/10">{retry.status === "completed" ? copy.result : copy.continue}</button>
-                            </div>
-                          ))}
-                        </div>
-                      ) : <div className="grid min-h-28 place-items-center rounded-xl border border-dashed border-border text-xs font-bold text-muted-foreground">{copy.retryEmpty}</div>}
-                    </div>
+          <DialogBody className="flex-1 p-5">
+            {retryLoading || !retryData ? (
+              <div className="grid min-h-48 place-items-center"><div className="size-7 animate-spin rounded-full border-2 border-brand/25 border-t-brand" /></div>
+            ) : (
+              <div className="grid gap-5">
+                <div className="rounded-2xl border border-border bg-background p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm font-black text-foreground">{retryData.source.wrongCount === 0 ? copyT("retryNone") : `${n(retryData.source.wrongCount)} ${copyT("retryRemaining")}`}</p>
+                    {retryData.activeRetry ? (
+                      <button type="button" onClick={() => router.push(`/tests/run/${retryData.activeRetry!.id}`)} className="h-10 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover">{copyT("retryCurrent")}</button>
+                    ) : retryData.canRetry ? (
+                      <button type="button" disabled={retryCreating} onClick={() => void createRetry()} className="h-10 rounded-xl bg-brand px-4 text-xs font-black text-white transition hover:bg-brand-hover disabled:opacity-60">{retryCreating ? copyT("retryCreating") : copyT("retryMistakes")}</button>
+                    ) : (
+                      <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">{copyT("retryNoMistakes")}</p>
+                    )}
                   </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+                </div>
 
-      {renameTest && (
-        <ModalPortal>
-          <div className="fixed inset-0 z-[130] grid place-items-center bg-black/45 p-4" onMouseDown={() => setRenameTest(null)}>
-            <div className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onMouseDown={(event) => event.stopPropagation()} dir={isArabic ? "rtl" : "ltr"}>
-              <div className="flex items-center justify-between border-b border-border p-4">
-                <h2 className="text-base font-black">{copy.renameTitle}</h2>
-                <button type="button" onClick={() => setRenameTest(null)} className="grid size-9 place-items-center rounded-xl border border-border"><X className="size-4" /></button>
+                <div>
+                  <h3 className="mb-2 text-sm font-black text-foreground">{copyT("retryHistory")}</h3>
+                  {retryData.retries.length ? (
+                    <div className="grid gap-2">
+                      {retryData.retries.map((retry) => (
+                        <div key={retry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-3">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-black text-foreground">{copyT("retryAttempt")} {n(retry.retryAttemptNumber ?? 0)}</p>
+                              <StatusBadge status={retry.status} completedLabel={copyT("completed")} activeLabel={copyT("incomplete")} />
+                            </div>
+                            <p className="mt-1 text-[11px] font-bold text-muted-foreground">
+                              {n(retry.questionCount)} {copyT("retryQuestions")} • {retry.status === "completed" ? `${n(retry.scorePercent ?? 0)}% • ${retry.wrongCount === 0 ? copyT("retryNone") : `${n(retry.wrongCount)} ${copyT("retryRemaining")}`}` : dateFormatter.format(new Date(retry.createdAt))}
+                            </p>
+                          </div>
+                          <button type="button" onClick={() => router.push(`/tests/run/${retry.id}`)} className="h-9 rounded-xl border border-brand/25 bg-brand/5 px-3 text-xs font-black text-brand transition hover:bg-brand/10">{retry.status === "completed" ? copyT("result") : copyT("continue")}</button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <div className="grid min-h-28 place-items-center rounded-xl border border-dashed border-border text-xs font-bold text-muted-foreground">{copyT("retryEmpty")}</div>}
+                </div>
               </div>
-              <div className="p-5"><input autoFocus value={renameDraft} onChange={(event) => setRenameDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void saveRename(); }} maxLength={180} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-bold outline-none focus:border-brand" /></div>
-              <div className="flex justify-end gap-2 border-t border-border p-4"><button type="button" onClick={() => setRenameTest(null)} className="h-10 rounded-xl border border-border px-4 text-sm font-black">{copy.cancel}</button><button type="button" disabled={!renameDraft.trim() || renaming} onClick={() => void saveRename()} className="h-10 rounded-xl bg-brand px-5 text-sm font-black text-white disabled:opacity-50">{renaming ? copy.saving : copy.save}</button></div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+            )}
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
 
-      {deleteTest && (
-        <ModalPortal>
-          <div className="fixed inset-0 z-[135] grid place-items-center bg-black/45 p-4" onMouseDown={() => !deleting && setDeleteTest(null)}>
-            <div className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onMouseDown={(event) => event.stopPropagation()} dir={isArabic ? "rtl" : "ltr"}>
-              <div className="flex items-center justify-between border-b border-border p-4">
-                <h2 className="text-base font-black text-foreground">{copy.deleteTitle}</h2>
-                <button type="button" disabled={deleting} onClick={() => setDeleteTest(null)} className="grid size-9 place-items-center rounded-xl border border-border disabled:opacity-50" aria-label={copy.close}><X className="size-4" /></button>
-              </div>
-              <div className="p-5">
-                <p className="text-sm font-bold leading-7 text-foreground">{copy.deleteConfirm} «{deleteTest.title}» {copy.deleteSuffix}</p>
-                <p className="mt-2 text-xs font-semibold text-muted-foreground">{copy.holdHint}</p>
-              </div>
-              <div className="flex justify-end gap-2 border-t border-border p-4">
-                <button type="button" disabled={deleting} onClick={() => setDeleteTest(null)} className="h-10 rounded-xl border border-border px-4 text-sm font-black disabled:opacity-50">{copy.cancel}</button>
-                <HoldDeleteButton loading={deleting} onConfirm={() => void hardDelete()} labels={{ deleting: copy.deleting, holding: copy.keepHolding, idle: copy.holdDelete }} />
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
-    </main>
+      <Dialog open={Boolean(renameTest)} onOpenChange={(open) => !open && !renaming && setRenameTest(null)}>
+        <DialogContent className="max-w-md" dir={isArabic ? "rtl" : "ltr"} showClose closeLabel={copyT("close")}>
+          <DialogHeader><DialogTitle>{copyT("renameTitle")}</DialogTitle></DialogHeader>
+          <DialogBody>
+            <Input autoFocus value={renameDraft} onChange={(event) => setRenameDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void saveRename(); }} maxLength={180} className="h-11 font-bold" />
+          </DialogBody>
+          <DialogFooter>
+            <button type="button" onClick={() => setRenameTest(null)} className="h-10 rounded-xl border border-border px-4 text-sm font-black">{copyT("cancel")}</button>
+            <button type="button" disabled={!renameDraft.trim() || renaming} onClick={() => void saveRename()} className="h-10 rounded-xl bg-brand px-5 text-sm font-black text-white disabled:opacity-50">{renaming ? copyT("saving") : copyT("save")}</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(deleteTest)} onOpenChange={(open) => !open && !deleting && setDeleteTest(null)}>
+        <DialogContent className="max-w-md" dir={isArabic ? "rtl" : "ltr"} showClose closeLabel={copyT("close")}>
+          <DialogHeader><DialogTitle>{copyT("deleteTitle")}</DialogTitle></DialogHeader>
+          <DialogBody>
+            <p className="text-sm font-bold leading-7 text-foreground">{copyT("deleteConfirm")} «{deleteTest?.title}» {copyT("deleteSuffix")}</p>
+          </DialogBody>
+          <DialogFooter>
+            <button type="button" disabled={deleting} onClick={() => setDeleteTest(null)} className="h-10 rounded-xl border border-border px-4 text-sm font-black disabled:opacity-50">{copyT("cancel")}</button>
+            <HoldDeleteButton loading={deleting} onConfirm={() => void hardDelete()} labels={{ deleting: copyT("deleting"), holding: copyT("keepHolding"), idle: copyT("holdDelete") }} />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 

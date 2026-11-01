@@ -78,6 +78,7 @@ const getFreshAdminUser = cache(async (): Promise<CurrentUser | null> => {
       isActive: true,
       isAdmin: true,
       permissions: true,
+      mustChangePassword: true,
     },
   });
 
@@ -96,6 +97,7 @@ const getFreshAdminUser = cache(async (): Promise<CurrentUser | null> => {
     tourCompletedAt: user.tourCompletedAt,
     isAdmin: user.isAdmin,
     permissions: user.permissions,
+    mustChangePassword: user.mustChangePassword,
   };
 });
 
@@ -119,6 +121,7 @@ export async function requireAdminUser(
   if (!user) {
     redirect("/login");
   }
+  if (user.mustChangePassword) redirect("/change-password");
 
   const permissions = buildPermissionSet(user);
   const isRootAdmin = user.isAdmin;
@@ -156,7 +159,7 @@ export async function getAdminActor(
   requirement?: PermissionRequirement | { isRootAdmin?: boolean },
 ): Promise<AdminAccess | null> {
   const user = await getFreshAdminUser();
-  if (!user) return null;
+  if (!user || user.mustChangePassword) return null;
 
   const permissions = buildPermissionSet(user);
   const isRootAdmin = user.isAdmin;

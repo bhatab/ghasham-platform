@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Atom, Beaker, BookOpenCheck, Calculator, Eye, EyeOff, FileUp, FlaskConical, RefreshCw, Trash2 } from "lucide-react";
+import { Atom, Beaker, BookOpenCheck, Calculator, FlaskConical } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import {
-  moveCurriculumBook,
   removeCurriculumBookFile,
   saveCurriculumBookFile,
   setCurriculumBookVisibility,
@@ -12,6 +11,7 @@ import {
 import { AdminActionsMenu } from "@/components/admin/AdminActionsMenu";
 import { AdminListFilters } from "@/components/admin/AdminListFilters";
 import { AdminModal } from "@/components/admin/AdminModal";
+import { AdminSortableRow } from "@/components/admin/AdminSortableRow";
 import { BookFilePicker } from "@/components/admin/BookFilePicker";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -39,14 +39,15 @@ export default async function CourseBooksPage({
   searchParams: Promise<{ q?: string; availability?: string; visibility?: string }>;
 }) {
   const { courseId } = await params;
-  const { permissions } = await requireAdminCourseAccess(courseId, { anyOf: ["BOOKS_VIEW", "BOOKS_CREATE", "BOOKS_EDIT", "BOOKS_DELETE", "FILES_VIEW", "FILES_UPLOAD", "FILES_DELETE"] });
+  await requireAdminCourseAccess(courseId, { anyOf: ["BOOKS_VIEW", "BOOKS_CREATE", "BOOKS_EDIT", "BOOKS_DELETE", "FILES_VIEW", "FILES_UPLOAD", "FILES_DELETE"] });
   const [{ q = "", availability = "all", visibility = "all" }, t, course, curricula] = await Promise.all([
     searchParams,
     getTranslations("Admin"),
     prisma.availableCourses.findUnique({ where: { id: courseId }, select: { id: true } }),
     prisma.curriculum.findMany({
-      where: { courseId },
+      where: { courseId, hasBooks: true },
       orderBy: [{ subject: "asc" }, { bookSortOrder: "asc" }, { createdAt: "asc" }],
+      take: 400,
       select: {
         id: true,
         name: true,
@@ -92,7 +93,6 @@ export default async function CourseBooksPage({
       <div className="grid gap-5 xl:grid-cols-2">
         {SUBJECTS.map(({ key, icon: Icon, color }) => {
           const rows = visibleRows.filter((item) => item.subject === key);
-          const allSubjectRows = curricula.filter((item) => item.subject === key);
           return (
             <section key={key} className="relative rounded-2xl border border-border bg-card shadow-sm">
               <div className="flex items-center gap-3 rounded-t-2xl border-b border-border bg-muted/35 px-5 py-4">
@@ -104,9 +104,8 @@ export default async function CourseBooksPage({
                   const book = curriculum.book ?? null;
                   const downloadUrl = book ? getProtectedBookUrl(book) : null;
                   const hasFile = Boolean(downloadUrl);
-                  const absoluteIndex = allSubjectRows.findIndex((item) => item.id === curriculum.id);
                   return (
-                    <article key={curriculum.id} className="p-4 sm:p-5">
+                    <AdminSortableRow key={curriculum.id} kind="book" itemId={curriculum.id} contextId={courseId} containerId={key} handleLabel={t("dragToReorder")} className="p-4 sm:p-5">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -118,50 +117,43 @@ export default async function CourseBooksPage({
                         </div>
 
                         <div className="flex items-center justify-end gap-1">
-                          <PermissionGuard permission="BOOKS_EDIT">
-                            <form action={moveCurriculumBook}><input type="hidden" name="curriculumId" value={curriculum.id} /><input type="hidden" name="direction" value="up" /><Button type="submit" size="icon" variant="ghost" disabled={absoluteIndex <= 0} title={t("moveUp")}><ArrowUp className="size-4" /></Button></form>
-                            <form action={moveCurriculumBook}><input type="hidden" name="curriculumId" value={curriculum.id} /><input type="hidden" name="direction" value="down" /><Button type="submit" size="icon" variant="ghost" disabled={absoluteIndex < 0 || absoluteIndex >= allSubjectRows.length - 1} title={t("moveDown")}><ArrowDown className="size-4" /></Button></form>
-                          </PermissionGuard>
-
-                          <AdminActionsMenu label={t("actionsColumn")}>
-                            <PermissionGuard anyOf={["BOOKS_CREATE", "BOOKS_EDIT", "FILES_UPLOAD"]}>
+                          <AdminActionsMenu label={t("actionsColumn")}><PermissionGuard anyOf={["BOOKS_CREATE", "BOOKS_EDIT", "FILES_UPLOAD"]}>
                               <AdminModal
-                                title={hasFile ? t("replaceBookFile") : t("uploadBookFile")}
+                                title={hasFile ? t("replaceBook") : t("uploadBook")}
                                 size="md"
-                                trigger={<Button variant="ghost" size="sm">{hasFile ? <RefreshCw className="size-4" /> : <FileUp className="size-4" />}{hasFile ? t("replaceFile") : t("uploadFile")}</Button>}
+                                trigger={<Button variant="ghost" size="sm">{hasFile ? t("replaceBook") : t("uploadBook")}</Button>}
                               >
                                 <form action={saveCurriculumBookFile} className="grid gap-4">
                                   <input type="hidden" name="curriculumId" value={curriculum.id} />
                                   <BookFilePicker required label={t("pdfFile")} />
-                                  <Button type="submit" color="brand">{hasFile ? t("replaceFile") : t("uploadFile")}</Button>
+                                  <Button type="submit" color="brand">{hasFile ? t("replaceBook") : t("uploadBook")}</Button>
                                 </form>
                               </AdminModal>
                             </PermissionGuard>
 
-                            {downloadUrl && <PermissionGuard anyOf={["BOOKS_VIEW", "FILES_VIEW"]}><Button asChild variant="ghost" size="sm"><Link href={downloadUrl}><BookOpenCheck className="size-4" />{t("download")}</Link></Button></PermissionGuard>}
-                            {book && permissions.can("USERS_VIEW") && <Button asChild variant="ghost" size="sm"><Link href={`/admin/courses/${course.id}/books/${book.id}/downloads`}>{t("downloadRecordsTitle")}</Link></Button>}
+                            {downloadUrl && <PermissionGuard anyOf={["BOOKS_VIEW", "FILES_VIEW"]}><Button asChild variant="ghost" size="sm"><Link href={downloadUrl}>{t("downloadBook")}</Link></Button></PermissionGuard>}
 
                             <PermissionGuard permission="BOOKS_EDIT">
                               <form action={setCurriculumBookVisibility}>
                                 <input type="hidden" name="curriculumId" value={curriculum.id} />
                                 <input type="hidden" name="visible" value={curriculum.bookVisible ? "false" : "true"} />
-                                <Button type="submit" variant="ghost" size="sm">{curriculum.bookVisible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}{curriculum.bookVisible ? t("hideBook") : t("showBook")}</Button>
+                                <Button type="submit" variant="ghost" size="sm">{curriculum.bookVisible ? t("hideBook") : t("showBook")}</Button>
                               </form>
                             </PermissionGuard>
 
                             {hasFile && <PermissionGuard anyOf={["BOOKS_DELETE", "FILES_DELETE"]}>
-                              <AdminModal title={t("removeBookFile")} size="md" trigger={<Button variant="ghost" color="destructive" size="sm"><Trash2 className="size-4" />{t("removeFile")}</Button>}>
+                              <AdminModal title={t("removeBook")} size="md" trigger={<Button variant="ghost" color="destructive" size="sm">{t("removeBook")}</Button>}>
                                 <form action={removeCurriculumBookFile} className="grid gap-4">
                                   <input type="hidden" name="curriculumId" value={curriculum.id} />
-                                  <p className="text-sm leading-6 text-muted-foreground">{t("removeBookFileWarning")}</p>
-                                  <HoldToConfirmButton label={t("holdToRemoveFile")} holdingLabel={t("keepHolding")} />
+                                  <p className="text-sm leading-6 text-muted-foreground">{t("removeBookWarning")}</p>
+                                  <HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} />
                                 </form>
                               </AdminModal>
                             </PermissionGuard>}
                           </AdminActionsMenu>
                         </div>
                       </div>
-                    </article>
+                    </AdminSortableRow>
                   );
                 })}
                 {rows.length === 0 && <div className="p-8 text-center"><BookOpenCheck className="mx-auto size-7 text-muted-foreground" /><p className="mt-2 text-sm text-muted-foreground">{t("noMatchingBooks")}</p></div>}

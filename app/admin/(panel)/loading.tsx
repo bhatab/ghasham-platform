@@ -1,6 +1,9 @@
-export default function AdminLoading() {
+import { getTranslations } from "next-intl/server";
+
+export default async function AdminLoading() {
+  const t = await getTranslations("Common");
   return (
-    <div className="animate-pulse" aria-busy="true" aria-label="Loading">
+    <div className="animate-pulse" aria-busy="true" aria-label={t("loading")}>
       <div className="flex items-end justify-between gap-4 border-b border-border pb-6">
         <div className="h-9 w-52 rounded-xl bg-muted" />
         <div className="h-10 w-28 rounded-xl bg-muted/70" />

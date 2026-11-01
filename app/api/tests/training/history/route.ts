@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
+import { apiError } from "@/lib/http/api";
 import { finalizeExpiredTrainingTests, normalizeSubjectKeys } from "@/lib/training-tests";
-import type { TestPrepSubjectKey } from "@/lib/test-prep";
+import type { TestPrepSubjectKey } from "@/features/test-prep/model/content-contract";
 
 const SUBJECTS = new Set<TestPrepSubjectKey>(["math", "physics", "chemistry", "biology"]);
 const SUBJECT_LABELS: Record<TestPrepSubjectKey, string> = {
@@ -14,18 +15,16 @@ const SUBJECT_LABELS: Record<TestPrepSubjectKey, string> = {
   biology: "الأحياء biology",
 };
 
-function jsonError(error: string, status: number) {
-  return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
-}
 
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  if (!user) return jsonError("UNAUTHORIZED", 401);
+  if (!user) return apiError("UNAUTHORIZED", 401);
 
   const { selectedCourse } = await getSelectedCourse(user);
   await finalizeExpiredTrainingTests(user.id, selectedCourse?.id ?? null);
 
   const params = request.nextUrl.searchParams;
+  const isMock = params.get("mode") === "mock";
   const status = params.get("status");
   const delivery = params.get("delivery");
   const subjectRaw = params.get("subject");
@@ -38,6 +37,7 @@ export async function GET(request: NextRequest) {
   const rows = await prisma.trainingTest.findMany({
     where: {
       userId: user.id,
+      generationMode: isMock ? "mock" : { not: "mock" },
       retryRootTestId: null,
       ...(selectedCourse ? { courseId: selectedCourse.id } : {}),
       ...(status === "active" || status === "completed" ? { status } : { status: { in: ["active", "completed"] } }),

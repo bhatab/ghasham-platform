@@ -39,13 +39,28 @@ function DropdownMenuContent({
   avoidCollisions = true,
   dir,
   style,
+  keepMounted = false,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
   dir?: "ltr" | "rtl";
+  keepMounted?: boolean;
 }) {
+  const [portalContainer, setPortalContainer] = React.useState<HTMLElement | null>(null);
+  React.useEffect(() => {
+    const update = () => {
+      const dialogs = Array.from(document.querySelectorAll<HTMLElement>("dialog.admin-modal[open]"));
+      setPortalContainer(dialogs.at(-1) ?? null);
+    };
+    update();
+    const observer = new MutationObserver(update);
+    document.querySelectorAll("dialog.admin-modal").forEach((dialog) => observer.observe(dialog, { attributes: true, attributeFilter: ["open"] }));
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal container={portalContainer ?? undefined} forceMount={keepMounted ? true : undefined}>
       <DropdownMenuPrimitive.Content
+        forceMount={keepMounted ? true : undefined}
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         align={align}
@@ -54,6 +69,7 @@ function DropdownMenuContent({
         style={{ ...style, direction: dir }}
         className={cn(
           "z-50 max-h-(--radix-dropdown-menu-content-available-height) w-(--radix-dropdown-menu-trigger-width) min-w-48 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:overflow-hidden dark:ring-foreground/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          keepMounted && "data-[state=closed]:hidden",
           className,
         )}
         {...props}

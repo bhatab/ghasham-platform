@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { lessonQuestionRateLimit } from "@/lib/ratelimit";
+import { validateLessonQuestionText } from "@/lib/lesson-question-text";
+import { awardXpOnce, XP_SOURCE } from "@/lib/xp";
+import { dispatchLessonQuestionToTelegram } from "@/lib/telegram-question-dispatch";
 
 async function getLessonForUser(lessonId: string) {
   const user = await getCurrentUser();
@@ -23,15 +27,22 @@ async function getLessonForUser(lessonId: string) {
   });
   if (!lesson) return null;
 
+  let canSubmitQuestions = true;
   if (!user.isAdmin) {
     const access = await prisma.activatedCourses.findUnique({
-      where: { userId_courseId: { userId: user.id, courseId: lesson.section.curriculum.courseId } },
-      select: { isActive: true },
+      where: {
+        userId_courseId: {
+          userId: user.id,
+          courseId: lesson.section.curriculum.courseId,
+        },
+      },
+      select: { isActive: true, canSubmitQuestions: true },
     });
     if (!access?.isActive) return null;
+    canSubmitQuestions = access.canSubmitQuestions;
   }
 
-  return { user, lesson };
+  return { user, lesson, canSubmitQuestions };
 }
 
 export async function updateLessonProgress(
@@ -42,7 +53,10 @@ export async function updateLessonProgress(
   const access = await getLessonForUser(lessonId);
   if (!access) return;
 
-  const seconds = Math.max(0, Math.min(Math.floor(Number(watchedSeconds) || 0), 24 * 60 * 60));
+  const seconds = Math.max(
+    0,
+    Math.min(Math.floor(Number(watchedSeconds) || 0), 24 * 60 * 60),
+  );
   await prisma.lessonProgress.upsert({
     where: { userId_lessonId: { userId: access.user.id, lessonId } },
     create: {
@@ -57,11 +71,25 @@ export async function updateLessonProgress(
       ...(completed ? { isCompleted: true, completedAt: new Date() } : {}),
     },
   });
+
+  if (completed) {
+    await awardXpOnce({
+      userId: access.user.id,
+      courseId: access.lesson.section.curriculum.courseId,
+      sourceType: XP_SOURCE.lessonCompletion,
+      sourceId: lessonId,
+      xp: 30,
+      metadata: { lessonId },
+    });
+  }
 }
 
-export async function setLessonCompletion(lessonId: string, completed: boolean): Promise<void> {
+export async function setLessonCompletion(
+  lessonId: string,
+  completed: boolean,
+): Promise<{ ok: boolean }> {
   const access = await getLessonForUser(lessonId);
-  if (!access) return;
+  if (!access) return { ok: false };
 
   await prisma.lessonProgress.upsert({
     where: { userId_lessonId: { userId: access.user.id, lessonId } },
@@ -77,23 +105,61 @@ export async function setLessonCompletion(lessonId: string, completed: boolean):
     },
   });
 
+  if (completed) {
+    await awardXpOnce({
+      userId: access.user.id,
+      courseId: access.lesson.section.curriculum.courseId,
+      sourceType: XP_SOURCE.lessonCompletion,
+      sourceId: lessonId,
+      xp: 30,
+      metadata: { lessonId },
+    });
+  }
+
   revalidatePath("/lessons");
+  return { ok: true };
 }
 
-export async function askLessonQuestion(lessonId: string, content: string): Promise<{ ok: boolean }> {
+export async function askLessonQuestion(
+  lessonId: string,
+  content: string,
+): Promise<{
+  ok: boolean;
+  error?: "RATE_LIMITED" | "INVALID_CONTENT" | "FORBIDDEN_CONTENT";
+}> {
   const access = await getLessonForUser(lessonId);
-  if (!access) return { ok: false };
+  if (!access) return { ok: false, error: "INVALID_CONTENT" };
+  if (!access.canSubmitQuestions)
+    return { ok: false, error: "FORBIDDEN_CONTENT" };
 
-  const clean = String(content ?? "").trim().slice(0, 1500);
-  if (clean.length < 3) return { ok: false };
+  const parsed = validateLessonQuestionText(content);
+  if (!parsed.ok) return { ok: false, error: parsed.reason };
 
-  await prisma.lessonQuestion.create({
+  const rate = await lessonQuestionRateLimit.limit(
+    `${access.user.id}:${lessonId}`,
+  );
+  if (!rate.success) return { ok: false, error: "RATE_LIMITED" };
+
+  const recentDuplicate = await prisma.lessonQuestion.findFirst({
+    where: {
+      userId: access.user.id,
+      lessonId,
+      content: parsed.clean,
+      createdAt: { gte: new Date(Date.now() - 10 * 60 * 1_000) },
+    },
+    select: { id: true },
+  });
+  if (recentDuplicate) return { ok: false, error: "RATE_LIMITED" };
+
+  const created = await prisma.lessonQuestion.create({
     data: {
       userId: access.user.id,
       lessonId,
-      content: clean,
+      content: parsed.clean,
     },
+    select: { id: true },
   });
+  void dispatchLessonQuestionToTelegram(created.id).catch(() => undefined);
   revalidatePath("/lessons");
   return { ok: true };
 }

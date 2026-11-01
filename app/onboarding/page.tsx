@@ -9,7 +9,7 @@ import prisma from "@/lib/prisma";
 import { getPageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return getPageMetadata({ page: "profile", path: "/onboarding", index: false });
+  return getPageMetadata({ page: "onboarding", path: "/onboarding", index: false });
 }
 
 function toDateInput(value: Date | null) {
@@ -19,6 +19,7 @@ function toDateInput(value: Date | null) {
 export default async function OnboardingPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (user.mustChangePassword) redirect("/change-password");
   if (user.isAdmin || user.permissions !== "0" || user.onboardingCompletedAt) redirect("/");
 
   const courseT = await getTranslations("MyContent");

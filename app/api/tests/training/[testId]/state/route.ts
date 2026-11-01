@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { getMockSectionBounds, getMockSectionIndex } from "@/features/test-prep/model/mock-test-contract";
+import { trainingStateSchema } from "@/features/test-prep/schemas/api";
 import { getCurrentUser } from "@/lib/auth";
+import { parseJsonBody } from "@/lib/http/api";
 import prisma from "@/lib/prisma";
+import { testMutationRateLimit } from "@/lib/ratelimit";
 import { finalizeTrainingTest } from "@/lib/training-tests";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ testId: string }> }) {
@@ -13,20 +17,38 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   const { testId } = await params;
+  const rateLimit = await testMutationRateLimit.limit(`${user.id}:state:${testId}`);
+  if (!rateLimit.success) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
-  }
+  const parsedBody = await parseJsonBody(request, trainingStateSchema);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.data;
 
   const test = await prisma.trainingTest.findFirst({
     where: { id: testId, userId: user.id },
-    select: { id: true, status: true, questionCount: true, expiresAt: true },
+    select: {
+      id: true,
+      status: true,
+      questionCount: true,
+      expiresAt: true,
+      generationMode: true,
+      deliveryMode: true,
+      currentPosition: true,
+    },
   });
   if (!test) return NextResponse.json({ error: "TEST_NOT_FOUND" }, { status: 404 });
+
+  const isElectronicMock = test.generationMode === "mock" && test.deliveryMode === "electronic";
+  const sectionBounds = isElectronicMock ? getMockSectionBounds(getMockSectionIndex(test.currentPosition)) : null;
+
+  if (isElectronicMock && test.status === "active" && !test.expiresAt) {
+    return NextResponse.json({ error: "SECTION_NOT_STARTED" }, { status: 409 });
+  }
+
   if (test.status === "active" && test.expiresAt && test.expiresAt.getTime() <= Date.now()) {
+    if (isElectronicMock) {
+      return NextResponse.json({ error: "SECTION_TIME_EXPIRED" }, { status: 409 });
+    }
     await finalizeTrainingTest({ testId: test.id, userId: user.id });
     return NextResponse.json({ error: "TEST_TIME_EXPIRED" }, { status: 409 });
   }
@@ -34,29 +56,26 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const data: { currentPosition?: number; title?: string; lastActivityAt: Date } = { lastActivityAt: new Date() };
   if (body.current_position !== undefined) {
-    const position = Number(body.current_position);
-    if (!Number.isInteger(position) || position < 0 || position >= test.questionCount) {
-      return NextResponse.json({ error: "INVALID_POSITION" }, { status: 422 });
+    const position = body.current_position;
+    if (position >= test.questionCount) return NextResponse.json({ error: "INVALID_POSITION" }, { status: 422 });
+    if (sectionBounds && (position < sectionBounds.startPosition || position > sectionBounds.endPosition)) {
+      return NextResponse.json({ error: "MOCK_SECTION_LOCKED" }, { status: 422 });
     }
     data.currentPosition = position;
   }
-  if (body.title !== undefined) {
-    if (typeof body.title !== "string") return NextResponse.json({ error: "INVALID_TITLE" }, { status: 422 });
-    const title = body.title.trim().replace(/\s+/g, " ").slice(0, 180);
-    if (!title) return NextResponse.json({ error: "INVALID_TITLE" }, { status: 422 });
-    data.title = title;
-  }
+  if (body.title !== undefined) data.title = body.title.replace(/\s+/g, " ");
 
-  if (typeof body.question_id === "string" && typeof body.flagged === "boolean") {
-    const questionId = body.question_id.trim();
-    if (!questionId || questionId.length > 191 || !/^[A-Za-z0-9_-]+$/.test(questionId)) {
-      return NextResponse.json({ error: "INVALID_QUESTION_ID" }, { status: 422 });
-    }
+  if (body.question_id !== undefined && body.flagged !== undefined) {
+    const questionId = body.question_id;
     const updated = await prisma.trainingTestQuestion.updateMany({
-      where: { testId: test.id, questionId },
+      where: {
+        testId: test.id,
+        questionId,
+        ...(sectionBounds ? { position: { gte: sectionBounds.startPosition, lte: sectionBounds.endPosition } } : {}),
+      },
       data: { isFlagged: body.flagged, visitedAt: new Date() },
     });
-    if (!updated.count) return NextResponse.json({ error: "QUESTION_NOT_IN_TEST" }, { status: 404 });
+    if (!updated.count) return NextResponse.json({ error: sectionBounds ? "MOCK_SECTION_LOCKED" : "QUESTION_NOT_IN_TEST" }, { status: 404 });
   }
 
   await prisma.trainingTest.update({ where: { id: test.id }, data });

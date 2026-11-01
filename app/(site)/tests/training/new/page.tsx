@@ -1,11 +1,18 @@
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 
 import TestBuilder from "@/components/tests/TestBuilder";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
+import { getPrivatePageMetadata } from "@/lib/seo";
 import prisma from "@/lib/prisma";
 import { getTestPrepContentGroups } from "@/lib/test-prep";
 import { finalizeExpiredTrainingTests, normalizeSubjectKeys } from "@/lib/training-tests";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ source?: string }> }) {
+  const [{ source }, t] = await Promise.all([searchParams, getTranslations("TestPrep")]);
+  return getPrivatePageMetadata(source === "review-boxes" ? t("ui.builder.reviewBuilderTitle") : t("builder.title"));
+}
 
 export default async function NewTrainingTestPage({ searchParams }: { searchParams: Promise<{ source?: string }> }) {
   const user = await getCurrentUser();
@@ -60,6 +67,7 @@ export default async function NewTrainingTestPage({ searchParams }: { searchPara
           where: {
             userId: user.id,
             courseId: selectedCourse.id,
+            generationMode: { not: "mock" },
             status: "completed",
           },
           orderBy: [{ completedAt: "desc" }, { createdAt: "desc" }],

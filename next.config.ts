@@ -1,7 +1,7 @@
-import type { NextConfig } from "next";
 import { networkInterfaces } from "node:os";
-import createNextIntlPlugin from "next-intl/plugin";
 
+import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 const configuredDevOrigins = (process.env.NEXT_ALLOWED_DEV_ORIGINS ?? "")
   .split(",")
@@ -13,17 +13,59 @@ const localNetworkOrigins = Object.values(networkInterfaces())
   .filter((entry) => entry.family === "IPv4" && !entry.internal)
   .map((entry) => entry.address);
 
-// Keep App Router navigation/prefetch working when the dev server is opened
-// through the machine's LAN IP (phone/tablet testing) instead of localhost.
 const allowedDevOrigins = Array.from(
   new Set(["localhost", "127.0.0.1", ...localNetworkOrigins, ...configuredDevOrigins]),
 );
+
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'self'",
+  "form-action 'self'",
+  "img-src 'self' data: blob: https://ghasham1.cc https://api.dicebear.com",
+  "font-src 'self' data: https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "connect-src 'self'",
+  "media-src 'self' blob:",
+  "worker-src 'self' blob:",
+].join("; ");
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+  ...(process.env.NODE_ENV === "production"
+    ? [
+        { key: "Content-Security-Policy", value: contentSecurityPolicy },
+        { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+      ]
+    : []),
+];
+
+const noIndexHeaders = [
+  { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+];
+
+const privateSeoSources = [
+  "/activate",
+  "/admin/:path*",
+  "/analytics",
+  "/books",
+  "/competition",
+  "/devices",
+  "/lessons",
+  "/lessons/:path*",
+  "/login",
+  "/my-content",
+  "/onboarding",
+  "/profile",
+  "/signup",
+  "/tests/:path*",
+  "/tools",
+  "/tools/:path*",
 ];
 
 const nextConfig: NextConfig = {
@@ -43,10 +85,8 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      {
-        source: "/:path*",
-        headers: securityHeaders,
-      },
+      { source: "/:path*", headers: securityHeaders },
+      ...privateSeoSources.map((source) => ({ source, headers: noIndexHeaders })),
     ];
   },
 };

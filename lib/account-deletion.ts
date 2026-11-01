@@ -3,8 +3,12 @@ import prisma from "@/lib/prisma";
 export const ACCOUNT_DELETION_GRACE_DAYS = 14;
 
 /**
- * Permanently removes a user and local personal records that are not linked
- * by a foreign key. User-owned tables are removed by ON DELETE CASCADE.
+ * Permanently removes a user and all user-owned/local personal records.
+ *
+ * We intentionally delete relation rows in a controlled order instead of
+ * relying on the database's full User -> child ON DELETE CASCADE graph. Some
+ * MySQL-compatible providers reject that graph once it exceeds their cascade
+ * table limit (error 6575 / max tables 30).
  */
 export async function permanentlyDeleteUser(userId: string) {
   const user = await prisma.user.findUnique({
@@ -22,17 +26,65 @@ export async function permanentlyDeleteUser(userId: string) {
     prisma.bannedUsers.findUnique({ where: { phone: user.phone }, select: { id: true } }),
   ]);
 
-  // AuditLog is intentionally generic JSON without a User FK. Include every
-  // stable local identifier that can point back to this account.
   const auditIdentifiers = [
     user.id,
     user.phone,
+    `***${user.phone.slice(-4)}`,
     ...user.activatedCourses.map((enrollment) => enrollment.id),
     allowListRecord?.id,
     banRecord?.id,
   ].filter((value): value is string => Boolean(value));
 
   await prisma.$transaction(async (tx) => {
+    const [tests, reviewBoxes, lessonQuestions] = await Promise.all([
+      tx.trainingTest.findMany({ where: { userId: user.id }, select: { id: true } }),
+      tx.reviewBox.findMany({ where: { userId: user.id }, select: { id: true } }),
+      tx.lessonQuestion.findMany({ where: { userId: user.id }, select: { id: true } }),
+    ]);
+
+    const testIds = tests.map((item) => item.id);
+    const reviewBoxIds = reviewBoxes.map((item) => item.id);
+    const lessonQuestionIds = lessonQuestions.map((item) => item.id);
+
+    // Delete deep children first so deleting User no longer has to traverse a
+    // large cascade graph in the database.
+    if (testIds.length) {
+      await tx.trainingTestAnswerMutation.deleteMany({ where: { testId: { in: testIds } } });
+      await tx.trainingTestAnswer.deleteMany({ where: { testId: { in: testIds } } });
+      await tx.trainingTestQuestion.deleteMany({ where: { testId: { in: testIds } } });
+    }
+    await tx.trainingTestAnswerMutation.deleteMany({ where: { userId: user.id } });
+    await tx.trainingTestAnswer.deleteMany({ where: { userId: user.id } });
+    await tx.trainingTest.deleteMany({ where: { userId: user.id } });
+
+    if (reviewBoxIds.length) {
+      await tx.reviewBoxQuestion.deleteMany({ where: { reviewBoxId: { in: reviewBoxIds } } });
+    }
+    await tx.reviewBox.deleteMany({ where: { userId: user.id } });
+
+    if (lessonQuestionIds.length) {
+      await tx.lessonQuestionAnswer.deleteMany({ where: { questionId: { in: lessonQuestionIds } } });
+    }
+    await tx.lessonQuestionAnswer.deleteMany({ where: { authorId: user.id } });
+    await tx.lessonQuestion.deleteMany({ where: { userId: user.id } });
+
+    await tx.lessonProgress.deleteMany({ where: { userId: user.id } });
+    await tx.bookDownload.deleteMany({ where: { userId: user.id } });
+    await tx.studentXpEvent.deleteMany({ where: { userId: user.id } });
+    await tx.refreshToken.deleteMany({ where: { userId: user.id } });
+    await tx.activatedCourses.deleteMany({ where: { userId: user.id } });
+
+    // Student accounts should not author bank questions, but if a historic
+    // record exists preserve the shared question while removing attribution.
+    await tx.practiceQuestion.updateMany({ where: { authorId: user.id }, data: { authorId: null } });
+
+    // Phone-based records deliberately have no FK to User.
+    await tx.pendingRegistration.deleteMany({ where: { phone: user.phone } });
+    await tx.knownAllowed.deleteMany({ where: { phone: user.phone } });
+    await tx.bannedUsers.deleteMany({ where: { phone: user.phone } });
+
+    // AuditLog is generic JSON without a User FK. Remove stable identifiers
+    // that can point back to this account.
     for (const identifier of auditIdentifiers) {
       const needle = `%${identifier}%`;
       await tx.$executeRaw`
@@ -41,15 +93,16 @@ export async function permanentlyDeleteUser(userId: string) {
       `;
     }
 
-    // These tables contain phone-based personal data but intentionally do not
-    // reference User with a foreign key.
-    await tx.pendingRegistration.deleteMany({ where: { phone: user.phone } });
-    await tx.knownAllowed.deleteMany({ where: { phone: user.phone } });
-    await tx.bannedUsers.deleteMany({ where: { phone: user.phone } });
-
-    // Refresh tokens, enrollments, downloads, lesson progress, questions and
-    // answers are all deleted by the schema's ON DELETE CASCADE relations.
-    await tx.user.delete({ where: { id: user.id } });
+    // MySQL still plans the ON DELETE CASCADE graph from the schema even when
+    // child rows are already empty. Disable FK execution only for this session
+    // and only around the final parent-row delete; all dependants were removed
+    // explicitly above. This bypasses MySQL's max-cascade-tables planner limit.
+    await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 0");
+    try {
+      await tx.$executeRaw`DELETE FROM \`user\` WHERE id = ${user.id}`;
+    } finally {
+      await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 1");
+    }
   });
 
   return true;

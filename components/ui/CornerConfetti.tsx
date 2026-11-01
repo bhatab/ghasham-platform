@@ -1,75 +1,63 @@
 "use client";
 
-import { useMemo } from "react";
+import confetti from "canvas-confetti";
+import { useEffect } from "react";
 
-type Piece = {
-  id: string;
-  side: "start" | "end";
-  x: string;
-  y: string;
-  rotate: string;
-  delay: string;
-  duration: string;
-};
+const COLORS = [
+  "#2563eb",
+  "#60a5fa",
+  "#f59e0b",
+  "#facc15",
+  "#22c55e",
+  "#a855f7",
+  "#f43f5e",
+];
 
-function createPieces(side: "start" | "end", total: number): Piece[] {
-  return Array.from({ length: total }, (_, index) => {
-    const horizontal = 34 + ((index * 11) % 46);
-    const vertical = 70 + ((index * 17) % 62);
-    return {
-      id: `${side}-${index}`,
-      side,
-      x: `${side === "start" ? horizontal : -horizontal}px`,
-      y: `${vertical}vh`,
-      rotate: `${side === "start" ? 180 + index * 19 : -(180 + index * 19)}deg`,
-      delay: `${(index % 8) * 42}ms`,
-      duration: `${900 + (index % 7) * 90}ms`,
-    };
+let lastCelebrationAt = 0;
+
+function fireCornerBurst(side: "left" | "right", particleCount: number, softer = false) {
+  const fromLeft = side === "left";
+
+  void confetti({
+    particleCount,
+    angle: fromLeft ? 45 : 135,
+    spread: softer ? 64 : 52,
+    startVelocity: softer ? 45 : 58,
+    decay: 0.92,
+    gravity: softer ? 0.86 : 0.94,
+    ticks: 230,
+    scalar: softer ? 0.9 : 1,
+    drift: fromLeft ? 0.08 : -0.08,
+    origin: {
+      x: fromLeft ? 0.015 : 0.985,
+      y: 0.975,
+    },
+    colors: COLORS,
+    disableForReducedMotion: true,
+    zIndex: 10000,
   });
 }
 
 export default function CornerConfetti() {
-  const pieces = useMemo(
-    () => [...createPieces("start", 22), ...createPieces("end", 22)],
-    [],
-  );
+  useEffect(() => {
+    // React Strict Mode can mount effects twice in development.
+    // Keep one celebration per actual result-page appearance.
+    const now = Date.now();
+    if (now - lastCelebrationAt < 1_500) return;
+    lastCelebrationAt = now;
 
-  return (
-    <div className="pointer-events-none fixed inset-0 z-[380] overflow-hidden" aria-hidden="true">
-      <div className="corner-confetti-emitter corner-confetti-emitter-start">
-        {pieces
-          .filter((piece) => piece.side === "start")
-          .map((piece) => (
-            <span
-              key={piece.id}
-              className="corner-confetti-piece"
-              style={{
-                animationDelay: piece.delay,
-                animationDuration: piece.duration,
-                ["--confetti-x" as string]: piece.x,
-                ["--confetti-y" as string]: piece.y,
-                ["--confetti-rotate" as string]: piece.rotate,
-              }}
-            />
-          ))}
-      </div>
-      <div className="corner-confetti-emitter corner-confetti-emitter-end">
-        {pieces
-          .filter((piece) => piece.side === "end")
-          .map((piece) => (
-            <span
-              key={piece.id}
-              className="corner-confetti-piece"
-              style={{
-                animationDelay: piece.delay,
-                animationDuration: piece.duration,
-                ["--confetti-x" as string]: piece.x,
-                ["--confetti-y" as string]: piece.y,
-                ["--confetti-rotate" as string]: piece.rotate,
-              }}
-            />
-          ))}
-      </div>
-    </div>
-  );
+    fireCornerBurst("left", 125);
+    fireCornerBurst("right", 125);
+
+    const secondBurst = window.setTimeout(() => {
+      fireCornerBurst("left", 70, true);
+      fireCornerBurst("right", 70, true);
+    }, 150);
+
+    return () => {
+      window.clearTimeout(secondBurst);
+    };
+  }, []);
+
+  return null;
 }

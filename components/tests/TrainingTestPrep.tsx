@@ -1,5 +1,5 @@
 import TestBuilder from "@/components/tests/TestBuilder";
-import type { TestPrepContentGroup } from "@/lib/test-prep";
+import type { TestPrepContentGroup } from "@/features/test-prep/model/content-contract";
 
 /**
  * Compatibility wrapper for the current training-test route.

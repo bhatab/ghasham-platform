@@ -1,8 +1,15 @@
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 
 import TrainingReviewBoxes from "@/components/tests/TrainingReviewBoxes";
 import { getCurrentUser } from "@/lib/auth";
+import { getPrivatePageMetadata } from "@/lib/seo";
 import prisma from "@/lib/prisma";
+
+export async function generateMetadata() {
+  const t = await getTranslations("TestPrep.ui.reviewBoxes");
+  return getPrivatePageMetadata(t("title"));
+}
 
 export default async function TrainingReviewBoxesPage() {
   const user = await getCurrentUser();

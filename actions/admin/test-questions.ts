@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getAdminCourseActor } from "@/lib/admin";
 import prisma from "@/lib/prisma";
+import { parseYoutubeVideoId } from "@/lib/youtube";
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -22,24 +23,24 @@ function parseDifficulty(value: FormDataEntryValue | null): "easy" | "medium" | 
   return difficulty === "easy" || difficulty === "hard" ? difficulty : "medium";
 }
 
-function parseYoutubeVideoId(value: string) {
-  const input = value.trim();
-  if (!input) return null;
-  if (/^[A-Za-z0-9_-]{6,32}$/.test(input)) return input;
-  try {
-    const url = new URL(input);
-    if (url.hostname === "youtu.be") return url.pathname.split("/").filter(Boolean)[0] ?? null;
-    if (url.hostname.includes("youtube.com")) {
-      const direct = url.searchParams.get("v");
-      if (direct) return direct;
-      const parts = url.pathname.split("/").filter(Boolean);
-      const marker = parts.findIndex((part) => ["embed", "shorts", "live"].includes(part));
-      if (marker >= 0) return parts[marker + 1] ?? null;
-    }
-  } catch {
-    return null;
-  }
-  return null;
+async function teacherExplanationPayload(formData: FormData, courseId: string) {
+  const candidates = Array.from(formData.entries()).flatMap(([key, value]) => {
+    if (!key.startsWith("teacherVideo_")) return [];
+    const instructorId = key.slice("teacherVideo_".length);
+    const youtubeVideoId = parseYoutubeVideoId(cleanText(value, 500));
+    return instructorId && youtubeVideoId ? [{ instructorId, youtubeVideoId }] : [];
+  });
+  if (!candidates.length) return [];
+  const allowed = await prisma.instructor.findMany({
+    where: { courseId, isActive: true, id: { in: candidates.map((item) => item.instructorId) } },
+    select: { id: true },
+  });
+  const allowedIds = new Set(allowed.map((item) => item.id));
+  return candidates.filter((item) => allowedIds.has(item.instructorId)).map((item, index) => ({
+    ...item,
+    isDefault: index === 0,
+    sortOrder: index * 10,
+  }));
 }
 
 async function getLessonContext(lessonId: string) {
@@ -115,7 +116,7 @@ export async function createPracticeQuestion(formData: FormData): Promise<void> 
     select: { sortOrder: true },
   });
   const image = await imagePayload(formData);
-  const youtube = parseYoutubeVideoId(cleanText(formData.get("youtube"), 500));
+  const teacherVideos = await teacherExplanationPayload(formData, context.courseId);
 
   await prisma.practiceQuestion.create({
     data: {
@@ -128,7 +129,7 @@ export async function createPracticeQuestion(formData: FormData): Promise<void> 
       optionD: options[3]!,
       correctOption,
       difficulty: parseDifficulty(formData.get("difficulty")),
-      explanationYoutubeVideoId: youtube,
+      ...(teacherVideos.length ? { explanationVideos: { create: teacherVideos } } : {}),
       sortOrder: (last?.sortOrder ?? 0) + 10,
       ...(image ?? {}),
     },
@@ -164,6 +165,7 @@ export async function updatePracticeQuestion(formData: FormData): Promise<void> 
 
   const image = await imagePayload(formData);
   const removeImage = String(formData.get("removeImage") ?? "") === "true";
+  const teacherVideos = await teacherExplanationPayload(formData, context.courseId);
   const sharedData = {
     prompt,
     optionA: options[0]!,
@@ -172,7 +174,6 @@ export async function updatePracticeQuestion(formData: FormData): Promise<void> 
     optionD: options[3]!,
     correctOption,
     difficulty: parseDifficulty(formData.get("difficulty")),
-    explanationYoutubeVideoId: parseYoutubeVideoId(cleanText(formData.get("youtube"), 500)),
   };
 
   if (context.question._count.testItems > 0) {
@@ -185,9 +186,9 @@ export async function updatePracticeQuestion(formData: FormData): Promise<void> 
           imageMimeType: existingVersion!.imageMimeType,
           imageFileName: existingVersion!.imageFileName,
         };
-    await prisma.$transaction([
-      prisma.practiceQuestion.update({ where: { id: questionId }, data: { isActive: false } }),
-      prisma.practiceQuestion.create({
+    await prisma.$transaction(async (tx) => {
+      await tx.practiceQuestion.update({ where: { id: questionId }, data: { isActive: false } });
+      await tx.practiceQuestion.create({
         data: {
           lessonId: existingVersion!.lessonId,
           authorId: context.access.user.id,
@@ -197,14 +198,16 @@ export async function updatePracticeQuestion(formData: FormData): Promise<void> 
           isActive: true,
           ...sharedData,
           ...nextImage,
+          ...(teacherVideos.length ? { explanationVideos: { create: teacherVideos } } : {}),
         },
-      }),
-    ]);
+      });
+    });
   } else {
     await prisma.practiceQuestion.update({
       where: { id: questionId },
       data: {
         ...sharedData,
+        explanationVideos: { deleteMany: {}, ...(teacherVideos.length ? { create: teacherVideos } : {}) },
         ...(removeImage ? { imageData: null, imageMimeType: null, imageFileName: null } : image ?? {}),
       },
     });

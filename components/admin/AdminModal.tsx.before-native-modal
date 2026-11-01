@@ -1,0 +1,74 @@
+"use client";
+
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/Dialog";
+
+interface AdminModalProps {
+  title: string;
+  trigger: ReactNode;
+  children: ReactNode;
+  size?: "sm" | "md" | "lg" | "xl";
+  autoCloseOnSubmit?: boolean;
+}
+
+const modalSizes = {
+  sm: "sm:max-w-[420px]",
+  md: "sm:max-w-[560px]",
+  lg: "sm:max-w-[800px]",
+  xl: "sm:max-w-[1140px]",
+} as const;
+
+export function AdminModal({
+  title,
+  trigger,
+  children,
+  size = "md",
+  autoCloseOnSubmit = true,
+}: AdminModalProps) {
+  const t = useTranslations("Common");
+  const [open, setOpen] = useState(false);
+
+  const handleSubmitCapture = (event: FormEvent<HTMLDivElement>) => {
+    if (!autoCloseOnSubmit) return;
+
+    const form = event.target as HTMLFormElement;
+
+    if (!(form instanceof HTMLFormElement) || !form.checkValidity()) return;
+
+    window.setTimeout(() => setOpen(false), 100);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <span className="contents">{trigger}</span>
+      </DialogTrigger>
+
+      <DialogContent
+        className={`admin-modal flex flex-col ${modalSizes[size]}`}
+        showClose
+        closeLabel={t("close")}
+        onSubmitCapture={handleSubmitCapture}
+      >
+        <DialogHeader className="pe-16">
+          <DialogTitle className="min-w-0 truncate">
+            {title}
+          </DialogTitle>
+        </DialogHeader>
+
+        <DialogBody className="admin-modal-body flex-1">
+          {children}
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  );
+}

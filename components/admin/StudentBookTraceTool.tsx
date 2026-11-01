@@ -1,50 +1,50 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
-import { FileSearch, Upload } from "lucide-react";
+import { CheckCircle2, FileText, UploadCloud } from "lucide-react";
 
+import { getDateLocale } from "@/i18n/format";
 import { traceStudentBookPdf, type BookTraceResult } from "@/actions/admin/book-trace";
 import { Button } from "@/components/ui/Button";
 import StableButtonContent from "@/components/ui/StableButtonContent";
 
 const initialState: BookTraceResult = { ok: false };
 
-export function StudentBookTraceTool({ labels }: { labels: Record<string, string> }) {
+export function StudentBookTraceTool({ labels, locale }: { labels: Record<string, string>; locale: string }) {
   const [state, action, pending] = useActionState(traceStudentBookPdf, initialState);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [selected, setSelected] = useState<{ name: string; size: string } | null>(null);
   const row = state.download;
 
-  return (
-    <div className="grid gap-5">
-      <div className="rounded-2xl border border-brand/15 bg-brand/5 p-4 text-sm leading-7 text-muted-foreground">{labels.description}</div>
-      <form action={action} className="grid gap-4">
-        <label className="grid cursor-pointer place-items-center gap-2 rounded-2xl border-2 border-dashed border-border bg-muted/20 p-7 text-center transition hover:border-brand/40 hover:bg-brand/5">
-          <Upload className="size-7 text-brand" />
-          <span className="font-black text-foreground">{labels.chooseFile}</span>
-          <span className="text-xs text-muted-foreground">PDF · 20 MB max</span>
-          <input name="file" type="file" accept="application/pdf,.pdf" required className="sr-only" />
-        </label>
-        <Button type="submit" color="brand" disabled={pending}><StableButtonContent loading={pending}><FileSearch className="size-4" /><span>{labels.analyze}</span></StableButtonContent></Button>
-      </form>
+  const pick = (file?: File) => {
+    if (!file || !inputRef.current) return setSelected(null);
+    const transfer = new DataTransfer(); transfer.items.add(file); inputRef.current.files = transfer.files;
+    setSelected({ name: file.name, size: `${(file.size / 1024 / 1024).toFixed(2)} MB` });
+  };
+  const handleDrop = (event: DragEvent<HTMLButtonElement>) => { event.preventDefault(); pick(event.dataTransfer.files?.[0]); };
+  const statusLabel = row ? row.documentType === "paper_test" ? labels.success : labels[row.status] ?? row.status : "";
 
-      {state.error && <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm font-bold text-destructive">{labels[state.error] ?? labels.unknownError}</div>}
-      {row && (
-        <div className="space-y-4 rounded-2xl border border-success/20 bg-success/5 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-success">{labels.matchFound}</p><h3 className="mt-1 text-lg font-black">{row.studentName}</h3></div><Button asChild size="sm" variant="outline"><Link href={`/admin/students?q=${encodeURIComponent(row.phone)}`}>{labels.openStudent}</Link></Button></div>
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            <Item label={labels.phone} value={row.phone} mono /><Item label={labels.studentId} value={row.studentId} mono />
-            <Item label={labels.book} value={row.bookTitle} /><Item label={labels.curriculum} value={row.curriculumName ?? "—"} />
-            <Item label={labels.course} value={row.courseCode} mono /><Item label={labels.downloadId} value={row.id} mono />
-            <Item label={labels.ip} value={row.ipAddress ?? "—"} mono /><Item label={labels.status} value={row.status} />
-            <Item label={labels.downloadTime} value={new Date(row.createdAt).toLocaleString()} /><Item label={labels.failureCode} value={row.failureCode ?? "—"} mono />
-          </dl>
-          {row.userAgent && <div><p className="mb-1 text-xs font-bold text-muted-foreground">{labels.userAgent}</p><code dir="ltr" className="block break-all rounded-xl bg-background/80 p-3 text-[11px] leading-6">{row.userAgent}</code></div>}
-        </div>
-      )}
-    </div>
-  );
+  return <div className="grid gap-5">
+    <form action={action} className="grid gap-4">
+      <div className="grid gap-2 text-sm font-bold">
+        <button type="button" onClick={() => inputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={handleDrop} className="group flex min-h-32 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted/20 px-5 py-6 text-center transition hover:border-brand/45 hover:bg-brand/[0.04]">
+          <span className="grid size-10 place-items-center rounded-2xl bg-brand/10 text-brand transition group-hover:scale-105"><UploadCloud className="size-5" /></span>
+          <span className="mt-3 text-sm font-black text-foreground">{labels.chooseFile}</span>
+          <span className="mt-1 text-xs font-medium text-muted-foreground">{labels.uploadDropHint}</span>
+          <span className="mt-1 text-xs font-medium text-muted-foreground">{labels.pdfLimit}</span>
+        </button>
+        <input ref={inputRef} name="file" type="file" accept="application/pdf,.pdf" required className="sr-only" onChange={(event) => pick(event.target.files?.[0])} />
+        {selected && <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-background px-3.5 py-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand"><FileText className="size-4" /></span><span className="min-w-0 flex-1 text-start"><span className="block truncate text-xs font-black text-foreground">{selected.name}</span><span className="mt-0.5 block text-[11px] text-muted-foreground">{selected.size}</span></span><CheckCircle2 className="size-5 shrink-0 text-success" /></div>}
+      </div>
+      <Button type="submit" color="brand" disabled={pending}><StableButtonContent loading={pending}><span>{labels.analyze}</span></StableButtonContent></Button>
+    </form>
+
+    {state.error && <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm font-bold text-destructive">{labels[state.error] ?? labels.unknownError}</div>}
+    {row && <div className="space-y-4 rounded-2xl border border-border bg-muted/15 p-4 sm:p-5"><dl className="grid gap-3 sm:grid-cols-2"><Item label={labels.documentType} value={row.documentType === "paper_test" ? labels.paperTestDocument : labels.bookDocument} /><Item label={labels.fileName} value={row.fileName} /><Item label={labels.studentName} value={row.studentName} /><Item label={labels.studentNumber} value={row.phone} mono /><Item label={labels.downloadDate} value={new Intl.DateTimeFormat(getDateLocale(locale), { dateStyle: "medium", timeStyle: "short" }).format(new Date(row.createdAt))} /><Item label={labels.downloadStatusLabel} value={statusLabel} /></dl><Button asChild color="brand" className="w-full"><Link href={`/admin/students/${row.studentId}`}>{labels.openStudent}</Link></Button></div>}
+  </div>;
 }
 
 function Item({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return <div className="rounded-xl bg-background/75 p-3"><dt className="text-xs font-bold text-muted-foreground">{label}</dt><dd dir={mono ? "ltr" : undefined} className={`mt-1 break-all font-bold text-foreground ${mono ? "font-mono text-xs" : ""}`}>{value}</dd></div>;
+  return <div className="rounded-xl border border-border bg-background/80 p-3"><dt className="text-xs font-bold text-muted-foreground">{label}</dt><dd dir={mono ? "ltr" : undefined} className={`mt-1 break-words font-bold leading-6 text-foreground ${mono ? "font-mono text-xs" : ""}`}>{value}</dd></div>;
 }

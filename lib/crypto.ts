@@ -1,80 +1,127 @@
-import crypto from "crypto";
+import crypto from "node:crypto";
+
 import { logEvent } from "@/lib/logger";
 
-const ALGORITHM = "aes-256-cbc";
-const IV_LENGTH = 16;
+const GCM_PREFIX = "v2";
+const GCM_IV_BYTES = 12;
+const GCM_TAG_BYTES = 16;
+const LEGACY_IV_BYTES = 16;
 
-const rawKey = process.env.ENCRYPTION_KEY || "";
-if (!rawKey && process.env.NODE_ENV === "production") {
-  throw new Error("ENCRYPTION_KEY is required in production");
-} else if (Buffer.from(rawKey, "utf-8").length !== 32) {
-  console.warn(
-    " ENCRYPTION_KEY should be exactly 32 bytes long for AES-256. It will be padded/truncated safely.",
-  );
+function parseEncryptionKey(rawKey: string): Buffer | null {
+  if (/^[0-9a-fA-F]{64}$/.test(rawKey)) {
+    return Buffer.from(rawKey, "hex");
+  }
+
+  if (Buffer.byteLength(rawKey, "utf8") === 32) {
+    return Buffer.from(rawKey, "utf8");
+  }
+
+  try {
+    const decoded = Buffer.from(rawKey, "base64");
+    if (decoded.length === 32 && decoded.toString("base64").replace(/=+$/u, "") === rawKey.replace(/=+$/u, "")) {
+      return decoded;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
 }
 
-const ENCRYPTION_KEY = Buffer.alloc(
-  32,
-  rawKey || "default_fallback_secret_key",
-  "utf-8",
-);
+function getAuthenticatedEncryptionKey(): Buffer {
+  const rawKey = process.env.ENCRYPTION_KEY_V2 ?? process.env.ENCRYPTION_KEY;
+  if (!rawKey) throw new Error("ENCRYPTION_KEY_V2 or ENCRYPTION_KEY is required");
 
-/**
- * Encrypts a plain text string using AES-256-CBC.
- *
- * @param {string} text - The plain text to encrypt.
- * @returns {string | null} The encrypted text in "iv:ciphertext" hex format, or null if encryption fails.
- */
+  const key = parseEncryptionKey(rawKey);
+  if (!key) {
+    throw new Error("Encryption key must be exactly 32 UTF-8 bytes, 64 hex characters, or base64-encoded 32 bytes");
+  }
+  return key;
+}
+
+function getLegacyEncryptionKey(): Buffer {
+  const rawKey = process.env.ENCRYPTION_KEY;
+  if (!rawKey) throw new Error("ENCRYPTION_KEY is required to decrypt legacy ciphertext");
+
+  // Compatibility only: this exactly matches the pre-refactor CBC key derivation.
+  return Buffer.alloc(32, rawKey, "utf8");
+}
+
 export function encrypt(text: string): string | null {
   if (!text) return null;
 
   try {
-    const iv = crypto.randomBytes(IV_LENGTH);
-    const cipher = crypto.createCipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
+    const iv = crypto.randomBytes(GCM_IV_BYTES);
+    const cipher = crypto.createCipheriv("aes-256-gcm", getAuthenticatedEncryptionKey(), iv, {
+      authTagLength: GCM_TAG_BYTES,
+    });
+    const ciphertext = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
+    const tag = cipher.getAuthTag();
 
-    let encrypted = cipher.update(text, "utf8", "hex");
-    encrypted += cipher.final("hex");
-
-    return iv.toString("hex") + ":" + encrypted;
+    return [
+      GCM_PREFIX,
+      iv.toString("base64url"),
+      tag.toString("base64url"),
+      ciphertext.toString("base64url"),
+    ].join(":");
   } catch (error: unknown) {
-    logEvent("ENCRYPTION_FAILED", { error: error instanceof Error ? error.message : String(error) }).catch(
-      console.error,
-    );
+    void logEvent("ENCRYPTION_FAILED", {
+      error: error instanceof Error ? error.message : String(error),
+    }).catch(console.error);
     return null;
   }
 }
 
-/**
- * Decrypts a cipher text string previously encrypted with AES-256-CBC.
- *
- * @param {string} text The encrypted text in "iv:ciphertext" hex format.
- * @returns {string | null} The decrypted plain text, or null if decryption fails (e.g., tampered text).
- */
-export function decrypt(text: string): string | null {
-  if (!text || typeof text !== "string" || !text.includes(":")) {
-    return null;
+function decryptV2(text: string): string {
+  const [prefix, ivValue, tagValue, ciphertextValue, ...rest] = text.split(":");
+  if (prefix !== GCM_PREFIX || rest.length || !ivValue || !tagValue || !ciphertextValue) {
+    throw new Error("Invalid authenticated ciphertext format");
   }
 
+  const iv = Buffer.from(ivValue, "base64url");
+  const tag = Buffer.from(tagValue, "base64url");
+  const ciphertext = Buffer.from(ciphertextValue, "base64url");
+  if (iv.length !== GCM_IV_BYTES || tag.length !== GCM_TAG_BYTES || !ciphertext.length) {
+    throw new Error("Invalid authenticated ciphertext lengths");
+  }
+
+  const decipher = crypto.createDecipheriv("aes-256-gcm", getAuthenticatedEncryptionKey(), iv, {
+    authTagLength: GCM_TAG_BYTES,
+  });
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+}
+
+function decryptLegacyCbc(text: string): string {
+  const [ivHex, ...cipherParts] = text.split(":");
+  const encryptedHex = cipherParts.join(":");
+  if (!ivHex || ivHex.length !== LEGACY_IV_BYTES * 2 || !encryptedHex) {
+    throw new Error("Invalid legacy ciphertext format");
+  }
+
+  const iv = Buffer.from(ivHex, "hex");
+  if (iv.length !== LEGACY_IV_BYTES) throw new Error("Invalid legacy IV");
+
+  const decipher = crypto.createDecipheriv("aes-256-cbc", getLegacyEncryptionKey(), iv);
+  let decrypted = decipher.update(encryptedHex, "hex", "utf8");
+  decrypted += decipher.final("utf8");
+  return decrypted;
+}
+
+/**
+ * Decrypts current AES-GCM ciphertext and legacy AES-CBC ciphertext. Legacy
+ * support exists only so stored integration tokens can migrate naturally the
+ * next time they are written.
+ */
+export function decrypt(text: string): string | null {
+  if (!text || typeof text !== "string") return null;
+
   try {
-    const textParts = text.split(":");
-    const ivHex = textParts.shift();
-    const encryptedText = textParts.join(":");
-
-    if (!ivHex || ivHex.length !== IV_LENGTH * 2) {
-      throw new Error("Invalid IV length or format");
-    }
-
-    const iv = Buffer.from(ivHex, "hex");
-    const decipher = crypto.createDecipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
-
-    let decrypted = decipher.update(encryptedText, "hex", "utf8");
-    decrypted += decipher.final("utf8");
-
-    return decrypted;
+    return text.startsWith(`${GCM_PREFIX}:`) ? decryptV2(text) : decryptLegacyCbc(text);
   } catch (error: unknown) {
-    logEvent("DECRYPTION_FAILED", { error: error instanceof Error ? error.message : String(error) }).catch(
-      console.error,
-    );
+    void logEvent("DECRYPTION_FAILED", {
+      error: error instanceof Error ? error.message : String(error),
+    }).catch(console.error);
     return null;
   }
 }

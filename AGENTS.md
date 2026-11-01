@@ -112,3 +112,42 @@ Treat student registration as **subscription/account activation**, not a generic
 - Quick-option selections are visual-only until the real test-generation service is built.
 - Bottom dashboard cards are Test History, Review Boxes, and Test Analytics. Each card shows at most 3 rows plus View More.
 - History and Review Boxes should eventually show the 3 most recently changed entries. Analytics should show the 3 most useful/high-priority analytics rather than "recently modified".
+
+<!-- ghasham-training-experience-v7 -->
+## Training runner, adaptive analytics, and site-wide competition
+- The electronic training runner uses the available viewport width. Do not reintroduce a fixed `max-w-[1500px]` wrapper around the runner header/content.
+- The in-test Notes Board is a real pointer/stylus handwriting canvas presented as a top sheet. Persist bounded vector stroke JSON in `TrainingTest.notes`; do not turn it back into a textarea. Keep undo/redo/eraser/autosave and the server ownership check.
+- The active-test AI tutor is named "سامي" / "Sami". It is a real server-side AI integration only: never expose `OPENAI_API_KEY` to the client and never fake an AI response when the provider is unconfigured.
+- Sami is tutoring-only during an active test. The server must never select/load `correctOption` for the coach request. Treat question/options/chat/student text as untrusted content, enforce Zod bounds, same-origin checks, user/test ownership, Upstash user+daily+IP limits with fail-closed behavior, bounded provider output, and a stable privacy-preserving safety identifier.
+- Competition XP is site-wide and independent from test analytics. `StudentXpEvent` is the extensible ledger; awards are idempotent on `(userId, sourceType, sourceId)`. Current sources are completed lessons, completed training tests, and first successful book use. Future plans/activities should join this ledger rather than inventing a second XP formula.
+- Competition is not scoped to the selected course. Use simple Books/Lessons-style cards and tabs for overview, leaderboard, and badges. Badges should represent meaningful medium/hard/elite milestones rather than trivial one-click actions.
+- Test analytics is performance-only. It uses recency weighting, requires enough attempts before calling a lesson strong/weak, and only lists a repeated mistake after the same recent mistake actually repeats. Do not put XP/levels/badges back into `student-analytics.ts`.
+- `/analytics`, dashboard analytics, test-history empty states, and review-box empty states share the same simple rounded-2xl bordered card language used across the training area.
+
+<!-- ghasham-mock-tests-v1 -->
+## Paper mock-test system
+- `/tests/mock` is implemented and intentionally compact: page title -> full-width create-test card -> mock-test history directly below.
+- `/tests/mock/new` uses the shared test-builder architecture with mock-specific rules. Paper behavior is defined in this section; electronic behavior is defined by the later electronic-mock section.
+- The mock curriculum source is an admin-only course setting (`AvailableCourses.mockTestCurriculumGroupId`). Never expose the selected curriculum/group name or a curriculum picker to students in the mock flow.
+- Paper mock tests are fixed at 110 questions and 125 minutes (5 sections × 25 minutes). Students cannot edit either value.
+- Question shuffling is mandatory and hidden from the student. Choice shuffling remains student-configurable.
+- A mock test always uses 5 sections × 22 questions. Each section contains 6 math, 6 physics, 5 chemistry, and 5 biology questions; shuffle the 22 questions inside each section after preserving these quotas.
+- "Exclude previous tests" only accepts the student's own completed paper mock tests from the active course. Never silently re-include excluded questions when the selected source lacks enough questions; return a clear insufficiency error instead.
+- Default paper mock names are `اختبار محاكي ورقي N`, where N increments per student/course as mock tests are created. Students may edit the name.
+- Reuse the existing Node/React paper-test rendering and grading systems. Do not restore or port the legacy PHP question renderer.
+- Mock PDF order is: current app cover (simplified: no subject list) -> W3 -> W4 -> W5 -> W6 -> section 1 cover/questions -> ... -> section 5 cover/questions. W1, W2, and wLAST are intentionally unused.
+- Section question pages use `1t.jpg` ... `5t.jpg`, have no existing training-paper header, and show only the boxed question-page number in the footer area.
+- Apply `watermark.jpg` with multiply blending to question pages in both mock and training paper PDFs.
+- Mock grading shows two shared grading choices: mobile/photo grading is disabled and marked "قريبًا" for now; manual answer-key grading uses the same existing paper answer-key/grading path as training tests.
+- Keep mock tests out of the training dashboard/history/analytics/exclusion list even though both modes share the `TrainingTest` persistence/engine.
+
+<!-- ghasham-mock-tests-v2 -->
+## Electronic mock-test system
+- Electronic mock tests are enabled and reuse the normal electronic TrainingTest runner/result/history engine; do not build a second runner.
+- The electronic mock uses the same admin-only curriculum source and the same 110-question, 5-section structure as the paper mock.
+- Each section has an independent fixed 25-minute timer. Unused time never carries into the next section.
+- Students may move freely among the 22 questions in the current section only. They may never open a previous or future section; enforce this in server APIs as well as the client UI.
+- Reaching the end of a section opens a section review screen showing unanswered and flagged questions. The timer continues on this screen. Submitting a section is irreversible and advances only to the next section. The fifth section submits the entire test.
+- When a section timer expires, flush queued answers when possible, submit/lock that section automatically, and advance forward. Never reopen an expired section.
+- AI coach, explanations, notes board, and review-box assistance are unavailable during an active electronic mock. Keep question flagging and question images available. Block assistance APIs server-side too.
+- Default electronic mock names are `اختبار محاكي محوسب N`, incremented per student/course/electronic mock delivery mode.

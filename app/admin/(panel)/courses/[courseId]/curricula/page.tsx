@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { ArrowDown, ArrowUp, Atom, Beaker, Calculator, ChevronLeft, FileQuestion, FlaskConical, Layers3, ListTree, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
-import { createCurriculum, deleteCurriculum, moveCurriculum, updateCurriculum } from "@/actions/admin/curricula";
-import type { BookSubject } from "@/app/generated/prisma/enums";
+import { createCurriculum, deleteCurriculum, updateCurriculum, updateCurriculumContentOptions } from "@/actions/admin/curricula";
 import { AdminModal } from "@/components/admin/AdminModal";
-import { CurriculumScopeFields } from "@/components/admin/CurriculumScopeFields";
+import { AdminSortableRow } from "@/components/admin/AdminSortableRow";
+import { AdminToggleField } from "@/components/admin/AdminToggleField";
+import { CurriculumIdentityFields, type CurriculumSubject } from "@/components/admin/CurriculumIdentityFields";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
@@ -16,12 +16,7 @@ import { requireAdminCourseAccess } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { getAdminMetadata } from "@/lib/seo";
 
-const SUBJECTS = [
-  { key: "math", icon: Calculator, color: "text-math bg-math/10" },
-  { key: "physics", icon: Atom, color: "text-physics bg-physics/10" },
-  { key: "chemistry", icon: Beaker, color: "text-chemistry bg-chemistry/10" },
-  { key: "biology", icon: FlaskConical, color: "text-biology bg-biology/10" },
-] as const;
+const SUBJECTS = ["math", "physics", "chemistry", "biology"] as const;
 
 export async function generateMetadata() { return getAdminMetadata("curriculaTitle"); }
 
@@ -30,25 +25,12 @@ export default async function CourseCurriculaPage({ params }: { params: Promise<
   await requireAdminCourseAccess(courseId, { permission: "COURSES_VIEW" });
   const [t, course, curricula] = await Promise.all([
     getTranslations("Admin"),
-    prisma.availableCourses.findUnique({
-      where: { id: courseId },
-      select: { id: true, shortCode: true, quickTestCurriculumGroupId: true },
-    }),
+    prisma.availableCourses.findUnique({ where: { id: courseId }, select: { id: true } }),
     prisma.curriculum.findMany({
       where: { courseId },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { subject: "asc" }],
-      select: {
-        id: true,
-        groupId: true,
-        name: true,
-        subject: true,
-        isUnified: true,
-        hasLessons: true,
-        hasOnlineTests: true,
-        isVisible: true,
-        sortOrder: true,
-        lessonsSourceId: true,
-      },
+      select: { id: true, groupId: true, groupName: true, name: true, subject: true, isUnified: true, sortOrder: true, isVisible: true, hasLessons: true, hasExplanations: true, hasBooks: true, hasOnlineTests: true },
+      take: 400,
     }),
   ]);
   if (!course) notFound();
@@ -56,196 +38,106 @@ export default async function CourseCurriculaPage({ params }: { params: Promise<
   type Member = (typeof curricula)[number];
   type Group = { key: string; representative: Member; members: Member[] };
   const groups: Group[] = [];
-  const groupMap = new Map<string, Group>();
+  const byKey = new Map<string, Group>();
   for (const item of curricula) {
     const key = item.isUnified ? item.groupId : item.id;
-    let group = groupMap.get(key);
+    let group = byKey.get(key);
     if (!group) {
       group = { key, representative: item, members: [] };
-      groupMap.set(key, group);
+      byKey.set(key, group);
       groups.push(group);
     }
     group.members.push(item);
   }
-  const subjectOrder = new Map(SUBJECTS.map((item, index) => [item.key, index]));
-  groups.forEach((group) => group.members.sort((a, b) => (subjectOrder.get(a.subject) ?? 99) - (subjectOrder.get(b.subject) ?? 99)));
+  const order = new Map(SUBJECTS.map((subject, index) => [subject, index]));
+  groups.forEach((group) => group.members.sort((a, b) => (order.get(a.subject) ?? 99) - (order.get(b.subject) ?? 99)));
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t("curriculaTitle")}
-        actions={
-          <PermissionGuard permission="COURSES_EDIT">
-            <CurriculumModal
-              title={t("addCurriculum")}
-              trigger={<Button color="brand"><Plus className="size-4" />{t("addCurriculum")}</Button>}
-              action={createCurriculum}
-              courseId={course.id}
-              t={t}
-            />
-          </PermissionGuard>
-        }
+        title={t("manageCurricula")}
+        actions={<PermissionGuard permission="COURSES_EDIT"><CurriculumModal title={t("addCurriculum")} trigger={<Button color="brand"><Plus className="size-4" />{t("addCurriculum")}</Button>} action={createCurriculum} courseId={course.id} t={t} /></PermissionGuard>}
       />
 
-      <div className="grid gap-4">
-        {groups.map((group, index) => {
-          const curriculum = group.representative;
-          const subjectCount = group.members.length;
-          const isMultiSubject = subjectCount > 1;
-          const isAllSubjects = subjectCount === SUBJECTS.length;
-          return (
-            <article key={group.key} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-              <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-black text-foreground">{curriculum.name}</h2>
-                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-black ${isMultiSubject ? "bg-brand/10 text-brand" : "bg-muted text-muted-foreground"}`}>
-                      <Layers3 className="size-3" />
-                      {isAllSubjects ? t("unifiedCurriculum") : isMultiSubject ? t("multiSubjectCurriculum") : t("subjectCurriculum")}
-                    </span>
-                    {!curriculum.isVisible && <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-black text-muted-foreground">{t("hidden")}</span>}
-                  </div>
-
-                  {(curriculum.hasLessons || curriculum.hasOnlineTests) && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {curriculum.hasLessons && <Feature icon={<ListTree className="size-3.5" />} label={t("lessons")} />}
-                      {curriculum.hasOnlineTests && <Feature icon={<FileQuestion className="size-3.5" />} label={t("onlineTests")} />}
-                      {course.quickTestCurriculumGroupId === curriculum.groupId && <Feature icon={<Sparkles className="size-3.5" />} label={t("curriculumQuickTestSourceBadge")} />}
+      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="divide-y divide-border">
+          {groups.map((group) => {
+            const names = Object.fromEntries(group.members.map((member) => [member.subject, member.name])) as Partial<Record<CurriculumSubject, string>>;
+            const selected = group.members.map((member) => member.subject as CurriculumSubject);
+            const baseName = group.representative.groupName ?? group.representative.name;
+            const content = group.representative;
+            return (
+              <AdminSortableRow key={group.key} kind="curriculum" itemId={group.representative.id} contextId={course.id} handleLabel={t("dragToReorder")} className="p-4 sm:p-5">
+                <article className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-base font-black text-foreground">{baseName}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {group.members.map((member) => <span key={member.id} className="rounded-lg bg-muted/55 px-2.5 py-1 text-xs font-bold text-muted-foreground">{t(member.subject)}</span>)}
                     </div>
-                  )}
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-1 self-end lg:self-start">
+                    <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-black">
+                      <FeatureBadge enabled={content.isVisible} label={t("curriculumVisibleFeature")} />
+                      <FeatureBadge enabled={content.hasLessons} label={t("curriculumLessonsFeature")} />
+                      <FeatureBadge enabled={content.hasExplanations} label={t("curriculumExplanationsFeature")} />
+                      <FeatureBadge enabled={content.hasBooks} label={t("curriculumBooksFeature")} />
+                      <FeatureBadge enabled={content.hasOnlineTests} label={t("curriculumTestsFeature")} />
+                    </div>
+                  </div>
                   <PermissionGuard permission="COURSES_EDIT">
-                    <form action={moveCurriculum}><input type="hidden" name="curriculumId" value={curriculum.id} /><input type="hidden" name="direction" value="up" /><Button type="submit" size="icon" variant="ghost" disabled={index === 0} title={t("moveUp")}><ArrowUp className="size-4" /></Button></form>
-                    <form action={moveCurriculum}><input type="hidden" name="curriculumId" value={curriculum.id} /><input type="hidden" name="direction" value="down" /><Button type="submit" size="icon" variant="ghost" disabled={index === groups.length - 1} title={t("moveDown")}><ArrowDown className="size-4" /></Button></form>
-                    <CurriculumModal
-                      title={t("manageCurriculum")}
-                      trigger={<Button size="icon" variant="ghost" title={t("editLabel")}><Pencil className="size-4" /></Button>}
-                      action={updateCurriculum}
-                      courseId={course.id}
-                      t={t}
-                      curriculum={{
-                        ...curriculum,
-                        subjects: group.members.map((member) => member.subject),
-                        isQuickTestSource: course.quickTestCurriculumGroupId === curriculum.groupId,
-                      }}
-                    />
-                    <AdminModal title={t("deleteCurriculum")} size="md" trigger={<Button size="icon" variant="ghost" color="destructive" title={t("delete")}><Trash2 className="size-4" /></Button>}>
-                      <form action={deleteCurriculum} className="grid gap-4">
-                        <input type="hidden" name="curriculumId" value={curriculum.id} />
-                        <p className="text-sm leading-6 text-muted-foreground">{t("deleteCurriculumWarning", { name: curriculum.name })}</p>
-                        <HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} />
-                      </form>
-                    </AdminModal>
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <CurriculumModal title={t("editCurriculumIdentity")} trigger={<Button variant="ghost" size="sm">{t("editLabel")}</Button>} action={updateCurriculum} courseId={course.id} t={t} curriculum={{ id: group.representative.id, subjects: selected, name: baseName, names }} />
+                      <ContentOptionsModal t={t} curriculumId={group.representative.id} content={content} />
+                      <AdminModal title={t("deleteCurriculum")} size="md" trigger={<Button variant="ghost" color="destructive" size="sm">{t("delete")}</Button>}>
+                        <form action={deleteCurriculum} className="grid gap-4"><input type="hidden" name="curriculumId" value={group.representative.id} /><p className="text-sm leading-6 text-muted-foreground">{t("deleteCurriculumGroupWarning")}</p><HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} showIcon={false} /></form>
+                      </AdminModal>
+                    </div>
                   </PermissionGuard>
-                </div>
-              </div>
-
-              <div className="grid border-t border-border bg-muted/15 sm:grid-cols-2 xl:grid-cols-4">
-                {group.members.map((member) => {
-                  const subject = SUBJECTS.find((item) => item.key === member.subject)!;
-                  const Icon = subject.icon;
-                  return (
-                    <Link
-                      key={member.id}
-                      href={`/admin/courses/${course.id}/curricula/${member.id}`}
-                      className="group flex min-h-20 min-w-0 items-center gap-3 border-b border-border px-4 py-4 transition-colors hover:bg-background xl:border-b-0 xl:border-e last:border-e-0"
-                    >
-                      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${subject.color}`}><Icon className="size-5" /></span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-black text-foreground">{t(member.subject)}</span>
-                        <span className="mt-1 block text-xs font-bold text-muted-foreground">{t("manageCurriculum")}</span>
-                      </span>
-                      <ChevronLeft className="size-4 shrink-0 text-muted-foreground rtl:rotate-0 ltr:rotate-180" />
-                    </Link>
-                  );
-                })}
-              </div>
-            </article>
-          );
-        })}
-        {groups.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-            <Layers3 className="mx-auto size-8 text-muted-foreground" />
-            <p className="mt-3 text-sm font-bold text-muted-foreground">{t("noCurricula")}</p>
-          </div>
-        )}
+                </article>
+              </AdminSortableRow>
+            );
+          })}
+          {groups.length === 0 && <p className="p-12 text-center text-sm font-bold text-muted-foreground">{t("noCurricula")}</p>}
+        </div>
       </div>
     </div>
   );
 }
 
-function Feature({ icon, label }: { icon: ReactNode; label: string }) {
-  return <span className="inline-flex items-center gap-1.5 rounded-lg bg-success/10 px-2.5 py-1.5 text-xs font-bold text-success">{icon}{label}</span>;
-}
-
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
-type CurriculumData = {
-  id: string;
-  name: string;
-  subject: BookSubject;
-  isUnified: boolean;
-  hasLessons: boolean;
-  hasOnlineTests: boolean;
-  isQuickTestSource: boolean;
-  isVisible: boolean;
-  subjects?: BookSubject[];
-};
+type CurriculumData = { id: string; subjects: CurriculumSubject[]; name: string; names: Partial<Record<CurriculumSubject, string>> };
 
-function CurriculumModal({
-  title,
-  trigger,
-  action,
-  courseId,
-  t,
-  curriculum,
-}: {
-  title: string;
-  trigger: ReactNode;
-  action: (data: FormData) => Promise<void>;
-  courseId: string;
-  t: Translator;
-  curriculum?: CurriculumData;
-}) {
-  const subjectOptions = SUBJECTS.map((item) => ({ value: item.key, label: t(item.key) }));
+function CurriculumModal({ title, trigger, action, courseId, t, curriculum }: { title: string; trigger: ReactNode; action: (data: FormData) => Promise<void>; courseId: string; t: Translator; curriculum?: CurriculumData }) {
+  const subjectOptions = SUBJECTS.map((subject) => ({ value: subject, label: t(subject) }));
   return (
     <AdminModal title={title} size="lg" trigger={trigger}>
-      <form action={action} className="grid gap-5 sm:grid-cols-2">
+      <form action={action} className="grid gap-5">
         <input type="hidden" name="courseId" value={courseId} />
         {curriculum && <input type="hidden" name="curriculumId" value={curriculum.id} />}
-        <label className="grid gap-2 text-sm font-bold sm:col-span-2">
-          {t("curriculumName")}
-          <input name="name" required maxLength={120} defaultValue={curriculum?.name ?? ""} placeholder={t("curriculumNamePlaceholder")} />
-        </label>
-
-        <CurriculumScopeFields
-          label={t("linkedSubjects")}
-          selectAllLabel={t("selectAllSubjects")}
-          subjects={subjectOptions}
-          defaultSelected={curriculum ? (curriculum.subjects?.length ? curriculum.subjects : [curriculum.subject]) : undefined}
-          lockDefault={Boolean(curriculum)}
-        />
-
-        <fieldset className="grid gap-2 sm:col-span-2">
-          <legend className="mb-1 text-sm font-black">{t("curriculumFeatures")}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Check name="hasLessons" label={t("curriculumHasLessons")} defaultChecked={curriculum?.hasLessons ?? true} />
-            <Check name="hasOnlineTests" label={t("curriculumHasOnlineTests")} defaultChecked={curriculum?.hasOnlineTests ?? false} />
-            <Check name="useForQuickTests" label={t("curriculumQuickTestSource")} defaultChecked={curriculum?.isQuickTestSource ?? false} />
-          </div>
-          <p className="text-xs font-bold leading-5 text-muted-foreground sm:col-span-2">{t("curriculumQuickTestSourceHint")}</p>
-        </fieldset>
-
-        <div className="sm:col-span-2">
-          <Check name="isVisible" label={t("visibleToStudents")} defaultChecked={curriculum?.isVisible ?? true} />
-        </div>
-        <Button type="submit" color="brand" className="sm:col-span-2 sm:w-fit">{curriculum ? t("saveChanges") : t("addCurriculum")}</Button>
+        <CurriculumIdentityFields subjects={subjectOptions} defaultSelected={curriculum?.subjects} defaultName={curriculum?.name} defaultNames={curriculum?.names} lockDefault={false} subjectLabel={t("linkedSubjects")} selectAllLabel={t("selectAllSubjects")} nameLabel={t("curriculumName")} customNameLabel={t("customSubjectName")} customNameHint={t("customSubjectNameHint")} />
+        <Button type="submit" color="brand" className="w-fit">{curriculum ? t("saveChanges") : t("addCurriculum")}</Button>
       </form>
     </AdminModal>
   );
 }
 
-function Check({ name, label, defaultChecked }: { name: string; label: string; defaultChecked: boolean }) {
-  return <label className="admin-choice-card"><input type="checkbox" name={name} defaultChecked={defaultChecked} /><span>{label}</span></label>;
+function ContentOptionsModal({ t, curriculumId, content }: { t: Translator; curriculumId: string; content: { isVisible: boolean; hasLessons: boolean; hasExplanations: boolean; hasBooks: boolean; hasOnlineTests: boolean } }) {
+  const options = [
+    ["isVisible", t("curriculumVisibleFeature"), content.isVisible],
+    ["hasLessons", t("curriculumLessonsFeature"), content.hasLessons],
+    ["hasExplanations", t("curriculumExplanationsFeature"), content.hasExplanations],
+    ["hasBooks", t("curriculumBooksFeature"), content.hasBooks],
+    ["hasOnlineTests", t("curriculumTestsFeature"), content.hasOnlineTests],
+  ] as const;
+  return <AdminModal title={t("curriculumContentSettings")} size="md" trigger={<Button variant="ghost" size="sm">{t("contentSettings")}</Button>}>
+    <form action={updateCurriculumContentOptions} className="grid gap-4">
+      <input type="hidden" name="curriculumId" value={curriculumId} />
+      <div className="grid gap-2">
+        {options.map(([name, label, checked]) => <AdminToggleField key={name} name={name} label={label} defaultChecked={checked} />)}
+      </div>
+      <Button type="submit" color="brand">{t("saveChanges")}</Button>
+    </form>
+  </AdminModal>;
+}
+
+function FeatureBadge({ enabled, label }: { enabled: boolean; label: string }) {
+  return <span className={`rounded-full px-2.5 py-1 ${enabled ? "bg-success/10 text-success" : "bg-muted text-muted-foreground line-through"}`}>{label}</span>;
 }

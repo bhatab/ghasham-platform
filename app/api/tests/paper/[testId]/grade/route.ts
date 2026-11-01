@@ -3,8 +3,9 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { finalizeTrainingTest, safeChoiceOrder } from "@/lib/training-tests";
-
-type OmrAnswer = { position?: unknown; displayIndex?: unknown };
+import { testMutationRateLimit } from "@/lib/ratelimit";
+import { parseJsonBody } from "@/lib/http/api";
+import { paperGradeSchema } from "@/features/test-prep/schemas/api";
 
 function asPositions(value: unknown, max: number) {
   if (!Array.isArray(value)) return [];
@@ -15,15 +16,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ tes
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   const { testId } = await params;
-  const body = await request.json().catch(() => ({})) as { method?: unknown; wrongPositions?: unknown; answers?: unknown; reviewCount?: unknown };
-  const method = body.method === "omr" ? "omr" : body.method === "manual_key" ? "manual_key" : null;
-  if (!method) return NextResponse.json({ error: "INVALID_METHOD" }, { status: 400 });
+  const rateLimit = await testMutationRateLimit.limit(`${user.id}:paper-grade:${testId}`);
+  if (!rateLimit.success) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+  const parsedBody = await parseJsonBody(request, paperGradeSchema);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.data;
+  const method = body.method;
 
   const test = await prisma.trainingTest.findFirst({
     where: { id: testId, userId: user.id, deliveryMode: "paper", status: "active" },
     select: {
       id: true,
       questionCount: true,
+      generationMode: true,
       items: {
         orderBy: { position: "asc" },
         select: {
@@ -36,7 +41,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tes
     },
   });
   if (!test) return NextResponse.json({ error: "TEST_NOT_AVAILABLE" }, { status: 404 });
-
   const now = new Date();
   const records: Array<{
     testId: string;
@@ -57,13 +61,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tes
       records.push({ testId, userId: user.id, questionId: item.questionId, selectedOption, selectedOptionExact: !isWrong, isCorrect: !isWrong, clientAnsweredAt: now });
     }
   } else {
-    if (!Array.isArray(body.answers)) return NextResponse.json({ error: "INVALID_ANSWERS" }, { status: 400 });
     const byPosition = new Map<number, number | null>();
-    for (const raw of body.answers as OmrAnswer[]) {
-      const position = Number(raw.position);
-      const displayIndex = raw.displayIndex === null ? null : Number(raw.displayIndex);
-      if (!Number.isInteger(position) || position < 0 || position >= test.questionCount) continue;
-      if (displayIndex !== null && (!Number.isInteger(displayIndex) || displayIndex < 0 || displayIndex > 3)) continue;
+    for (const raw of body.answers) {
+      const position = raw.position;
+      const displayIndex = raw.displayIndex;
+      if (position >= test.questionCount) continue;
       byPosition.set(position, displayIndex);
     }
     for (const item of test.items) {

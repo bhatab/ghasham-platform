@@ -43,11 +43,13 @@ function resilientLimiter({
   limit,
   window,
   windowMs,
+  fallback = "local",
 }: {
   prefix: string;
   limit: number;
   window: Parameters<typeof Ratelimit.slidingWindow>[1];
   windowMs: number;
+  fallback?: "local" | "deny";
 }) {
   const remote = new Ratelimit({
     redis: rateLimitRedis,
@@ -67,9 +69,20 @@ function resilientLimiter({
           reset: result.reset,
         };
       } catch (error) {
-        if (process.env.NODE_ENV === "development" && !warnedFallbacks.has(prefix)) {
+        if (!warnedFallbacks.has(prefix)) {
           warnedFallbacks.add(prefix);
-          console.warn(`[ratelimit] Redis unavailable for ${prefix}; using in-memory fallback.`, error instanceof Error ? error.message : error);
+          console.warn(
+            `[ratelimit] Redis unavailable for ${prefix}; ${fallback === "deny" ? "denying requests" : "using in-memory fallback"}.`,
+            error instanceof Error ? error.message : error,
+          );
+        }
+        if (fallback === "deny") {
+          return {
+            success: false,
+            limit,
+            remaining: 0,
+            reset: Date.now() + windowMs,
+          };
         }
         return localLimit(`${prefix}:${identifier}`, limit, windowMs);
       }
@@ -82,6 +95,7 @@ export const authRateLimit = resilientLimiter({
   limit: 20,
   window: "5 m",
   windowMs: 5 * 60 * 1_000,
+  fallback: "deny",
 });
 
 export const otpRateLimit = resilientLimiter({
@@ -89,6 +103,7 @@ export const otpRateLimit = resilientLimiter({
   limit: 1,
   window: "2 m",
   windowMs: 2 * 60 * 1_000,
+  fallback: "deny",
 });
 
 export const sallaRateLimit = resilientLimiter({
@@ -105,9 +120,128 @@ export const testCreateRateLimit = resilientLimiter({
   windowMs: 5 * 60 * 1_000,
 });
 
+export const freeTestRateLimit = resilientLimiter({
+  prefix: "ratelimit:free-test",
+  limit: 60,
+  window: "5 m",
+  windowMs: 5 * 60 * 1_000,
+});
+
 export const testAnswerRateLimit = resilientLimiter({
   prefix: "ratelimit:test-answer",
   limit: 120,
+  window: "1 m",
+  windowMs: 60 * 1_000,
+});
+export const errorReportRateLimit = resilientLimiter({
+  prefix: "ratelimit:error-report",
+  limit: 12,
+  window: "1 m",
+  windowMs: 60 * 1_000,
+});
+
+
+export const testMutationRateLimit = resilientLimiter({
+  prefix: "ratelimit:test-mutation",
+  limit: 60,
+  window: "1 m",
+  windowMs: 60 * 1_000,
+});
+
+export const reviewBoxRateLimit = resilientLimiter({
+  prefix: "ratelimit:review-box",
+  limit: 60,
+  window: "1 m",
+  windowMs: 60 * 1_000,
+});
+
+export const bookDownloadRateLimit = resilientLimiter({
+  prefix: "ratelimit:book-download",
+  limit: 30,
+  window: "5 m",
+  windowMs: 5 * 60 * 1_000,
+});
+
+export const paperPdfDownloadRateLimit = resilientLimiter({
+  prefix: "ratelimit:paper-pdf-download",
+  limit: 30,
+  window: "5 m",
+  windowMs: 5 * 60 * 1_000,
+});
+
+export const webhookRateLimit = resilientLimiter({
+  prefix: "ratelimit:webhook",
+  limit: 180,
+  window: "1 m",
+  windowMs: 60 * 1_000,
+});
+
+function boundedEnvLimit(name: string, fallback: number, min: number, max: number) {
+  const parsed = Number(process.env[name]);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+
+export const testCoachRateLimit = resilientLimiter({
+  prefix: "ratelimit:test-coach",
+  limit: boundedEnvLimit("AI_TEST_COACH_PER_MINUTE", 8, 1, 30),
+  window: "1 m",
+  windowMs: 60 * 1_000,
+  fallback: "deny",
+});
+
+export const testCoachIpRateLimit = resilientLimiter({
+  prefix: "ratelimit:test-coach-ip",
+  limit: boundedEnvLimit("AI_TEST_COACH_IP_PER_MINUTE", 30, 5, 120),
+  window: "1 m",
+  windowMs: 60 * 1_000,
+  fallback: "deny",
+});
+
+export const testCoachDailyRateLimit = resilientLimiter({
+  prefix: "ratelimit:test-coach-daily",
+  limit: boundedEnvLimit("AI_TEST_COACH_PER_DAY", 80, 10, 300),
+  window: "24 h",
+  windowMs: 24 * 60 * 60 * 1_000,
+  fallback: "deny",
+});
+
+
+export const toolsAiRateLimit = resilientLimiter({
+  prefix: "ratelimit:tools-ai",
+  limit: boundedEnvLimit("AI_TOOLS_PER_MINUTE", 4, 1, 12),
+  window: "1 m",
+  windowMs: 60 * 1_000,
+  fallback: "deny",
+});
+
+export const toolsAiDailyRateLimit = resilientLimiter({
+  prefix: "ratelimit:tools-ai-daily",
+  limit: boundedEnvLimit("AI_TOOLS_PER_DAY", 30, 5, 120),
+  window: "24 h",
+  windowMs: 24 * 60 * 60 * 1_000,
+  fallback: "deny",
+});
+
+export const toolsAiIpRateLimit = resilientLimiter({
+  prefix: "ratelimit:tools-ai-ip",
+  limit: boundedEnvLimit("AI_TOOLS_IP_PER_MINUTE", 18, 4, 60),
+  window: "1 m",
+  windowMs: 60 * 1_000,
+  fallback: "deny",
+});
+
+
+export const lessonQuestionRateLimit = resilientLimiter({
+  prefix: "ratelimit:lesson-question",
+  limit: 5,
+  window: "10 m",
+  windowMs: 10 * 60 * 1_000,
+});
+
+export const toolsSearchRateLimit = resilientLimiter({
+  prefix: "ratelimit:tools-search",
+  limit: boundedEnvLimit("TOOLS_SEARCH_PER_MINUTE", 45, 10, 120),
   window: "1 m",
   windowMs: 60 * 1_000,
 });

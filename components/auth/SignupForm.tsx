@@ -13,9 +13,9 @@ import StableButtonContent from "@/components/ui/StableButtonContent";
 import {
   PasswordMatchStatus,
   PasswordRequirements,
-  passwordRuleState,
 } from "@/components/auth/PasswordRequirements";
 import { useToast } from "@/components/ui/Toast";
+import { passwordRuleState } from "@/lib/password";
 import {
   completeRegistration,
   initiateRegistration,
@@ -61,7 +61,6 @@ export default function SignupForm() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordFocused, setPasswordFocused] = useState(false);
-  const [confirmFocused, setConfirmFocused] = useState(false);
   const [resendAvailableAt, setResendAvailableAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [isPending, startTransition] = useTransition();
@@ -298,13 +297,11 @@ export default function SignupForm() {
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                onFocus={() => setConfirmFocused(true)}
-                onBlur={() => setConfirmFocused(false)}
                 required
                 disabled={isPending}
                 className="h-12 rounded-2xl border border-border bg-background px-4 outline-none transition focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:opacity-60"
               />
-              <PasswordMatchStatus password={password} confirmation={confirmPassword} focused={confirmFocused} labels={passwordLabels} />
+              <PasswordMatchStatus password={password} confirmation={confirmPassword} labels={passwordLabels} />
             </label>
 
             <SubmitButton pending={isPending}>{t("completeRegistration")}</SubmitButton>

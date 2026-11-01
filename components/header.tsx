@@ -25,6 +25,8 @@ import {
 import { logout } from "@/actions/auth";
 import { updatePreferredLocale } from "@/actions/preferences";
 import type { CurrentUser } from "@/lib/auth";
+import { setClientCookie } from "@/lib/browser/cookies";
+import { getAddressingGender } from "@/i18n/gender";
 import { Avatar } from "@/components/ui/Avatar";
 import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
 import StableButtonContent from "@/components/ui/StableButtonContent";
@@ -36,12 +38,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/DropdownMenu";
 
+
+
 const futureLinks = {
   lessons: "/lessons",
   plans: "/#plans",
-  tools: "/#tools",
-  freeContent: "/#free-content",
+  tools: "/tools",
+  freeContent: "/free-content",
   trainingTests: "/tests/training",
+  mockTests: "/tests/mock",
+  competition: "/competition",
 } as const;
 
 export default function Header({ user }: { user: CurrentUser | null }) {
@@ -56,13 +62,13 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [pendingLocale, setPendingLocale] = useState<"ar" | "en" | null>(null);
   const [logoutPending, setLogoutPending] = useState(false);
+  const toolsActive = pathname === futureLinks.tools || pathname.startsWith(`${futureLinks.tools}/`);
+  const freeContentActive = pathname === futureLinks.freeContent || pathname.startsWith(`${futureLinks.freeContent}/`);
 
   const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
-  const welcomeLabel = user?.gender === "female"
-    ? t("welcomeFemale")
-    : user?.gender === "male"
-      ? t("welcomeMale")
-      : t("welcome");
+  const welcomeLabel = t("welcomeAddress", {
+    gender: getAddressingGender(user?.gender),
+  });
 
   const selectLanguage = (nextLocale: "ar" | "en") => {
     setPendingLocale(nextLocale);
@@ -75,7 +81,7 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   };
 
   const selectTheme = (nextTheme: "light" | "dark" | "system") => {
-    document.cookie = `theme=${nextTheme}; path=/; max-age=31536000; samesite=lax`;
+    setClientCookie("theme", nextTheme);
     setTheme(nextTheme);
     setAccountMenuOpen(false);
   };
@@ -111,13 +117,13 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/85 backdrop-blur-md">
       <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-8">
-        <Link href="/" aria-label={t("brandName")} data-tour="brand">
+        <Link href="/" aria-label={t("brandName")} data-tour="brand" className="relative block h-11 w-24 shrink-0">
           <Image
-            src="https://ghasham1.cc/assets/logo-Chx_waP3.avif"
+            src="/brand/logo.svg"
             alt={t("logoAlt")}
-            width={100}
-            height={44}
-            className="h-auto w-auto rounded-lg object-cover"
+            fill
+            sizes="96px"
+            className="object-contain"
             priority
           />
         </Link>
@@ -139,16 +145,16 @@ export default function Header({ user }: { user: CurrentUser | null }) {
                 <ClipboardCheck className="h-4 w-4 text-physics" />
                 <span>{t("trainingTests")}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem disabled className="flex items-center gap-3 rounded-lg p-2.5 opacity-55">
-
+              <DropdownMenuItem onSelect={() => router.push(futureLinks.mockTests)} className="flex items-center gap-3 rounded-lg p-2.5">
                 <FileCode className="h-4 w-4 text-chemistry" />
                 <span>{t("simulatedTests")}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Link href={futureLinks.tools} className={desktopNavClass()}>{t("tools")}</Link>
-          <Link href={futureLinks.freeContent} className={`${desktopNavClass()} font-bold text-brand`}>{t("freeContent")}</Link>
+          <Link prefetch href={futureLinks.competition} className={desktopNavClass(pathname.startsWith("/competition"))} aria-current={pathname.startsWith("/competition") ? "page" : undefined}><span className="inline-flex items-center gap-1.5">{t("competition")}</span></Link>
+          <Link href={futureLinks.tools} className={desktopNavClass(toolsActive)} aria-current={toolsActive ? "page" : undefined}>{t("tools")}</Link>
+          <Link href={futureLinks.freeContent} className={`${desktopNavClass(freeContentActive)} font-bold text-brand`} aria-current={freeContentActive ? "page" : undefined}>{t("freeContent")}</Link>
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -224,10 +230,10 @@ export default function Header({ user }: { user: CurrentUser | null }) {
                   <span className="mb-2 block text-xs font-semibold text-muted-foreground">{t("language")}</span>
                   <div className="grid grid-cols-2 gap-1 rounded-xl border border-border/40 bg-muted/10 p-1">
                     <button type="button" onClick={() => selectLanguage("ar")} disabled={isPending} aria-pressed={locale === "ar"} className="rounded-lg px-2 py-2 text-sm transition-colors hover:bg-muted/30 aria-pressed:bg-muted/40 disabled:opacity-50">
-                      <StableButtonContent loading={pendingLocale === "ar"}>العربية</StableButtonContent>
+                      <StableButtonContent loading={pendingLocale === "ar"}>{t("arabicLanguage")}</StableButtonContent>
                     </button>
                     <button type="button" onClick={() => selectLanguage("en")} disabled={isPending} aria-pressed={locale === "en"} className="rounded-lg px-2 py-2 text-sm transition-colors hover:bg-muted/30 aria-pressed:bg-muted/40 disabled:opacity-50">
-                      <StableButtonContent loading={pendingLocale === "en"}>English</StableButtonContent>
+                      <StableButtonContent loading={pendingLocale === "en"}>{t("englishLanguage")}</StableButtonContent>
                     </button>
                   </div>
                 </div>
@@ -273,16 +279,16 @@ export default function Header({ user }: { user: CurrentUser | null }) {
                   <ClipboardCheck className="h-4 w-4 text-physics" />
                   <span>{t("trainingTests")}</span>
                 </Link>
-                <button type="button" disabled className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start text-muted-foreground opacity-55">
-
+                <Link href={futureLinks.mockTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
                   <FileCode className="h-4 w-4 text-chemistry" />
                   <span>{t("simulatedTests")}</span>
-                </button>
+                </Link>
               </div>
             )}
 
-            <Link href={futureLinks.tools} onClick={closeMobileMenu} className={mobileNavClass()}>{t("tools")}</Link>
-            <Link href={futureLinks.freeContent} onClick={closeMobileMenu} className={`${mobileNavClass()} font-bold text-brand`}>{t("freeContent")}</Link>
+            <Link prefetch href={futureLinks.competition} onClick={closeMobileMenu} className={mobileNavClass(pathname.startsWith("/competition"))}><span className="flex items-center gap-2">{t("competition")}</span></Link>
+            <Link href={futureLinks.tools} onClick={closeMobileMenu} className={mobileNavClass(toolsActive)} aria-current={toolsActive ? "page" : undefined}>{t("tools")}</Link>
+            <Link href={futureLinks.freeContent} onClick={closeMobileMenu} className={`${mobileNavClass(freeContentActive)} font-bold text-brand`} aria-current={freeContentActive ? "page" : undefined}>{t("freeContent")}</Link>
           </div>
         </nav>
       )}

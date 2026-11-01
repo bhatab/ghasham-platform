@@ -1,18 +1,13 @@
 import { NextResponse } from "next/server";
+import { getTranslations } from "next-intl/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
+import { apiError } from "@/lib/http/api";
 import { normalizeSubjectKeys, safeChoiceOrder, shuffled } from "@/lib/training-tests";
 import { testCreateRateLimit } from "@/lib/ratelimit";
 
-function jsonError(error: string, status: number, extra?: Record<string, unknown>) {
-  return NextResponse.json({ error, ...extra }, { status, headers: { "Cache-Control": "no-store" } });
-}
-
-function isArabicLocale(locale: string | null | undefined) {
-  return (locale ?? "ar").toLowerCase().startsWith("ar");
-}
 
 async function resolveRetryContext(userId: string, courseId: string, testId: string) {
   const clicked = await prisma.trainingTest.findFirst({
@@ -63,13 +58,13 @@ async function resolveRetryContext(userId: string, courseId: string, testId: str
 
 export async function GET(_request: Request, { params }: { params: Promise<{ testId: string }> }) {
   const user = await getCurrentUser();
-  if (!user) return jsonError("UNAUTHORIZED", 401);
+  if (!user) return apiError("UNAUTHORIZED", 401);
   const { testId } = await params;
   const { selectedCourse } = await getSelectedCourse(user);
-  if (!selectedCourse) return jsonError("NO_ACTIVE_COURSE", 403);
+  if (!selectedCourse) return apiError("NO_ACTIVE_COURSE", 403);
 
   const context = await resolveRetryContext(user.id, selectedCourse.id, testId);
-  if (!context) return jsonError("TEST_NOT_FOUND", 404);
+  if (!context) return apiError("TEST_NOT_FOUND", 404);
   const { root, retries, activeRetry, source } = context;
 
   const wrongCount = source.status === "completed" && source.deliveryMode === "electronic"
@@ -106,33 +101,33 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tes
 
 export async function POST(_request: Request, { params }: { params: Promise<{ testId: string }> }) {
   const user = await getCurrentUser();
-  if (!user) return jsonError("UNAUTHORIZED", 401);
+  if (!user) return apiError("UNAUTHORIZED", 401);
   const rate = await testCreateRateLimit.limit(user.id);
-  if (!rate.success) return jsonError("RATE_LIMITED", 429);
+  if (!rate.success) return apiError("RATE_LIMITED", 429);
 
   const { testId } = await params;
   const { selectedCourse } = await getSelectedCourse(user);
-  if (!selectedCourse) return jsonError("NO_ACTIVE_COURSE", 403);
+  if (!selectedCourse) return apiError("NO_ACTIVE_COURSE", 403);
 
   const context = await resolveRetryContext(user.id, selectedCourse.id, testId);
-  if (!context) return jsonError("TEST_NOT_FOUND", 404);
+  if (!context) return apiError("TEST_NOT_FOUND", 404);
   const { root, rootId, retries, activeRetry, source } = context;
 
-  if (activeRetry) return jsonError("ACTIVE_RETRY_EXISTS", 409, { id: activeRetry.id, href: `/tests/run/${activeRetry.id}` });
-  if (source.status !== "completed" || source.deliveryMode !== "electronic") return jsonError("RETRY_SOURCE_NOT_AVAILABLE", 422);
+  if (activeRetry) return apiError("ACTIVE_RETRY_EXISTS", 409, { id: activeRetry.id, href: `/tests/run/${activeRetry.id}` });
+  if (source.status !== "completed" || source.deliveryMode !== "electronic") return apiError("RETRY_SOURCE_NOT_AVAILABLE", 422);
 
   const sourceDetails = await prisma.trainingTest.findFirst({
     where: { id: source.id, userId: user.id, courseId: selectedCourse.id },
     select: { id: true, revealMode: true, contentGroupId: true },
   });
-  if (!sourceDetails) return jsonError("RETRY_SOURCE_NOT_AVAILABLE", 422);
+  if (!sourceDetails) return apiError("RETRY_SOURCE_NOT_AVAILABLE", 422);
 
   const wrongAnswers = await prisma.trainingTestAnswer.findMany({
     where: { testId: source.id, userId: user.id, isCorrect: false },
     select: { questionId: true },
   });
   const wrongIds = Array.from(new Set(wrongAnswers.map((answer) => answer.questionId)));
-  if (!wrongIds.length) return jsonError("NO_WRONG_ANSWERS", 422);
+  if (!wrongIds.length) return apiError("NO_WRONG_ANSWERS", 422);
 
   const items = await prisma.trainingTestQuestion.findMany({
     where: { testId: source.id, questionId: { in: wrongIds } },
@@ -147,12 +142,12 @@ export async function POST(_request: Request, { params }: { params: Promise<{ te
       },
     },
   });
-  if (!items.length) return jsonError("NO_WRONG_ANSWERS", 422);
+  if (!items.length) return apiError("NO_WRONG_ANSWERS", 422);
 
   const maxAttempt = retries.reduce((max, retry) => Math.max(max, retry.retryAttemptNumber ?? 0), 0);
   const attemptNumber = maxAttempt + 1;
-  const isArabic = isArabicLocale(user.preferredLocale);
-  const title = `${isArabic ? "إعادة أخطاء" : "Retry mistakes"}: ${root.title} — ${isArabic ? `المحاولة ${attemptNumber}` : `Attempt ${attemptNumber}`}`.slice(0, 180);
+  const retryT = await getTranslations({ locale: user.preferredLocale === "en" ? "en" : "ar", namespace: "TestPrep.ui.history" });
+  const title = retryT("retryTitle", { title: root.title, attempt: attemptNumber }).slice(0, 180);
   const lessonIds = Array.from(new Set(items.map((item) => item.question.lessonId)));
   const subjects = normalizeSubjectKeys(Array.from(new Set(items.map((item) => item.question.lesson.section.curriculum.subject))));
   const ordered = shuffled(items);
@@ -201,7 +196,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ te
     return NextResponse.json({ id: retry.id, title: retry.title, href: `/tests/run/${retry.id}`, attemptNumber }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (typeof error === "object" && error && "code" in error && (error as { code?: string }).code === "P2002") {
-      return jsonError("RETRY_CONFLICT", 409);
+      return apiError("RETRY_CONFLICT", 409);
     }
     throw error;
   }
