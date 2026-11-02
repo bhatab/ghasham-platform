@@ -2,6 +2,8 @@
 
 Ghasham is a bilingual Arabic/English educational platform built with Next.js. It provides student authentication, protected course content, training and paper tests, review boxes, tracked book downloads, onboarding, device/session management, and a permission-scoped administration area. Purchasing and payment remain external to this repository.
 
+For self-hosting with **one Docker image/service** (web, MariaDB, Redis and maintenance), see [Docker deployment](docker/README.md). Launch with `docker compose up --build -d`; data persists in the `ghasham-data` volume.
+
 ## Stack
 
 - **Runtime:** Node.js 22 LTS

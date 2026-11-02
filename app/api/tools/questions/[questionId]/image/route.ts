@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
+import { privateImageResponse } from "@/lib/http/private-image";
 import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
 
@@ -19,8 +20,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ que
     },
     select: { imageData: true, imageMimeType: true },
   });
-  if (!question?.imageData || !question.imageMimeType) return new NextResponse(null, { status: 404 });
-  return new NextResponse(question.imageData, {
-    headers: { "Content-Type": question.imageMimeType, "Cache-Control": "private, max-age=3600" },
-  });
+  return privateImageResponse(question);
 }

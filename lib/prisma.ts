@@ -21,17 +21,25 @@ const createPrismaClient = (): PrismaClient => {
     console.warn("Database environment variables are missing!");
   }
 
+  const host = process.env.DATABASE_HOST;
+  const localDatabase = host === "127.0.0.1" || host === "localhost" || host === "::1";
+  const useTls = process.env.DATABASE_SSL === "true" ||
+    (process.env.DATABASE_SSL !== "false" && process.env.ENVIRONMENT === "production" && !localDatabase);
+  const configuredPool = Number(process.env.DB_POOL_SIZE);
+  const connectionLimit = Number.isFinite(configuredPool) && configuredPool > 0
+    ? Math.max(1, Math.min(30, Math.trunc(configuredPool)))
+    : process.env.NODE_ENV === "production" ? 10 : 5;
+
   const adapter = new PrismaMariaDb({
-    host: process.env.DATABASE_HOST,
+    host,
     port: parseInt(process.env.DATABASE_PORT || "3306", 10),
     user: process.env.DATABASE_USER,
     password: process.env.DATABASE_PASSWORD,
     database: process.env.DATABASE_NAME,
-    ssl:
-      process.env.ENVIRONMENT === "production"
-        ? { rejectUnauthorized: true }
-        : false,
-    connectionLimit: process.env.ENVIRONMENT === "production" ? 15 : 5,
+    // Local Docker MariaDB is accessed over loopback; do not attempt TLS to it.
+    // External databases must explicitly opt into verified TLS.
+    ssl: useTls ? { rejectUnauthorized: true } : false,
+    connectionLimit,
   });
 
   return new PrismaClient({

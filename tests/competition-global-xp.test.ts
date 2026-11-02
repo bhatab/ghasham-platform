@@ -45,7 +45,7 @@ test("competition is scoped to the selected course", () => {
 
 test("badge catalog is substantial and has no easy tier", () => {
   const xp = source("lib/xp.ts");
-  const count = [...xp.matchAll(/badge\("/g)].length;
+  const count = [...xp.matchAll(/\bbadge\(\s*"/g)].length;
   assert.ok(count >= 24, `expected at least 24 badges, found ${count}`);
   assert.match(xp, /"medium"/);
   assert.match(xp, /"hard"/);

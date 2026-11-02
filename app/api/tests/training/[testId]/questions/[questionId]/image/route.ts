@@ -1,5 +1,6 @@
 import { getMockSectionBounds, getMockSectionIndex } from "@/features/test-prep/model/mock-test-contract";
 import { getCurrentUser } from "@/lib/auth";
+import { privateImageResponse } from "@/lib/http/private-image";
 import prisma from "@/lib/prisma";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ testId: string; questionId: string }> }) {
@@ -23,13 +24,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tes
     if (item.position < bounds.startPosition || item.position > bounds.endPosition) return new Response(null, { status: 404 });
   }
 
-  return new Response(item.question.imageData, {
-    status: 200,
-    headers: {
-      "Content-Type": item.question.imageMimeType,
-      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(item.question.imageFileName || "question-image")}`,
-      "Cache-Control": "private, max-age=3600",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  return privateImageResponse(item.question, "question-image");
 }

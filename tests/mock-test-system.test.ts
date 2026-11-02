@@ -59,7 +59,7 @@ test("electronic mock is section-locked, timed per section, and disables active-
   assert.match(sectionRoute, /MOCK_TEST_SECTION_SECONDS/);
   assert.match(sectionRoute, /currentPosition: nextBounds\.startPosition/);
   assert.match(questions, /expiresAt: null/);
-  assert.match(questions, /expiresAt: new Date\(sectionStartedAt\.getTime\(\) \+ MOCK_TEST_SECTION_SECONDS \* 1000\)/);
+  assert.match(questions, /expiresAt: new Date\(\s*sectionStartedAt\.getTime\(\) \+ MOCK_TEST_SECTION_SECONDS \* 1000,?\s*\)/);
   assert.match(stateRoute, /MOCK_SECTION_LOCKED/);
   assert.match(questions, /visibleItems = bounds/);
   assert.match(coach, /generationMode: \{ not: "mock" \}/);

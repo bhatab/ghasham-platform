@@ -8,6 +8,7 @@ import { banPendingStudent, removePendingStudent } from "@/actions/admin/access/
 import { AdminModal } from "@/components/admin/AdminModal";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { RecordDetail as Detail } from "@/components/admin/RecordDetail";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { Button } from "@/components/ui/Button";
 import { PendingStudentModal } from "@/features/admin/students/components/StudentTables";
@@ -93,8 +94,4 @@ export default async function PendingStudentDetailsPage({ params }: { params: Pr
       </section>
     </div>
   );
-}
-
-function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return <div><dt className="text-xs font-bold text-muted-foreground">{label}</dt><dd dir={mono ? "ltr" : undefined} className={`mt-1 break-all font-bold ${mono ? "font-mono text-xs" : ""}`}>{value}</dd></div>;
 }

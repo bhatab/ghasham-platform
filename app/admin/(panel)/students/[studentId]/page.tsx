@@ -14,6 +14,7 @@ import { StudentRecordsLazy } from "@/components/admin/StudentRecordsLazy";
 import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { RecordDetail as Detail } from "@/components/admin/RecordDetail";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { Button } from "@/components/ui/Button";
 import { getDateLocale } from "@/i18n/format";
@@ -313,9 +314,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   return <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="mb-4 text-base font-black">{title}</h2>{children}</section>;
 }
 
-function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return <div className="min-w-0"><dt className="text-xs font-bold text-muted-foreground">{label}</dt><dd dir={mono ? "ltr" : undefined} className={`mt-1 font-bold text-foreground ${mono ? "break-all font-mono text-xs" : "break-words leading-6"}`}>{value}</dd></div>;
-}
 
 function Metric({ label, value }: { label: string; value: number }) {
   return <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-xs font-bold text-muted-foreground">{label}</p><strong className="mt-2 block text-2xl font-black">{value}</strong></div>;

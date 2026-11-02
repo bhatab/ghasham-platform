@@ -1,0 +1,17 @@
+.git
+.gitignore
+.next
+node_modules
+*.tsbuildinfo
+.env
+.env.*
+!.env.docker.example
+**/.DS_Store
+**/._*
+__MACOSX
+storage/**
+public/uploads/**
+.cache
+coverage
+tests
+*.patch

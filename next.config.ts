@@ -70,6 +70,7 @@ const privateSeoSources = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  output: "standalone",
   allowedDevOrigins,
   experimental: {
     serverActions: {

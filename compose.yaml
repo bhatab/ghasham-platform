@@ -1,0 +1,22 @@
+services:
+  ghasham:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
+    image: ghasham-platform:local
+    ports:
+      - "${GHASHAM_HTTP_PORT:-3000}:3000"
+    restart: unless-stopped
+    shm_size: "256mb"
+    environment:
+      # Limits are read inside the container to size Node, MariaDB and Redis.
+      GHASHAM_MEMORY_BUDGET_MB: ${GHASHAM_MEMORY_BUDGET_MB:-}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
+      AUTHENTICA_API_KEY: ${AUTHENTICA_API_KEY:-}
+      WEBHOOK_SECRET_SALLA: ${WEBHOOK_SECRET_SALLA:-}
+    volumes:
+      - ghasham-data:/data
+
+volumes:
+  ghasham-data:

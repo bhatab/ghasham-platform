@@ -104,6 +104,9 @@ async function getBrowser() {
 
   const browserPromise = chromium.launch({
     headless: true,
+    ...(process.env.CHROMIUM_EXECUTABLE_PATH
+      ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }
+      : {}),
     args: [
       "--disable-dev-shm-usage",
       "--disable-background-networking",

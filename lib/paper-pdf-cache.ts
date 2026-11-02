@@ -29,7 +29,9 @@ type CacheEntry = {
   mtimeMs: number;
 };
 
+const CACHE_CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 let cleanupPromise: Promise<void> | null = null;
+let lastCleanupAt = 0;
 
 function cacheFileName(cacheKey: string) {
   const hash = createHash("sha256")
@@ -155,12 +157,15 @@ async function runCleanup() {
   }
 }
 
-export async function cleanupPaperPdfCache() {
-  if (cleanupPromise) {
-    return cleanupPromise;
-  }
+export async function cleanupPaperPdfCache(force = false) {
+  if (cleanupPromise) return cleanupPromise;
+  // Cache hits only need to validate their own TTL. A full directory scan for
+  // every hit becomes expensive as the number of cached PDFs grows.
+  if (!force && Date.now() - lastCleanupAt < CACHE_CLEANUP_INTERVAL_MS) return;
 
-  cleanupPromise = runCleanup().finally(() => {
+  cleanupPromise = runCleanup().then(() => {
+    lastCleanupAt = Date.now();
+  }).finally(() => {
     cleanupPromise = null;
   });
 
@@ -196,7 +201,6 @@ export async function writePaperPdfCache(
   pdf: Buffer,
 ) {
   await ensureCacheDirectory();
-  await cleanupPaperPdfCache();
 
   const destination = cachePath(cacheKey);
   const temporary = `${destination}.${process.pid}.${Date.now()}.tmp`;
@@ -205,7 +209,7 @@ export async function writePaperPdfCache(
   await rename(temporary, destination);
 
   // The new file may have pushed the cache above 5 GiB.
-  await cleanupPaperPdfCache();
+  await cleanupPaperPdfCache(true);
 
   // If the new file itself was evicted because the cache limit was hit,
   // the caller still has the generated Buffer and can return it.

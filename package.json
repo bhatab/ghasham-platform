@@ -14,7 +14,7 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "check": "pnpm lint && pnpm typecheck",
     "dev:user": "bash scripts/dev-user-tools.sh",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs"
   },
   "dependencies": {
     "@dicebear/core": "10.6.1",

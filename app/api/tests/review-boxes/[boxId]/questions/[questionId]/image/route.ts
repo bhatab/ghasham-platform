@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
+import { privateImageResponse } from "@/lib/http/private-image";
 import prisma from "@/lib/prisma";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ boxId: string; questionId: string }> }) {
@@ -12,12 +13,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ box
     where: { reviewBoxId: boxId, questionId, reviewBox: { userId: user.id } },
     select: { question: { select: { imageData: true, imageMimeType: true } } },
   });
-  if (!item?.question.imageData || !item.question.imageMimeType) return new NextResponse(null, { status: 404 });
-
-  return new NextResponse(item.question.imageData, {
-    headers: {
-      "Content-Type": item.question.imageMimeType,
-      "Cache-Control": "private, max-age=3600",
-    },
-  });
+  return privateImageResponse(item?.question);
 }
