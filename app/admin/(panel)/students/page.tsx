@@ -11,7 +11,7 @@ import { AdminModal } from "@/components/admin/AdminModal";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { StudentBookTraceTool } from "@/components/admin/StudentBookTraceTool";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminUser } from "@/lib/admin";
 import { getCourseDisplayName } from "@/lib/course-code";
 import prisma from "@/lib/prisma";

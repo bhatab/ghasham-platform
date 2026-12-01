@@ -13,7 +13,7 @@ import TiptapSubscript from "@tiptap/extension-subscript";
 import TiptapSuperscript from "@tiptap/extension-superscript";
 import "katex/dist/katex.min.css";
 import { AlignLeft, AlignRight, Bold, ImagePlus, Italic, List, ListOrdered, Redo2, Sigma, Subscript, Superscript, Table as TableIcon, Underline, Undo2 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/Card";
 import { QuestionContent } from "@/components/questions/QuestionContent";
 import { parseQuestionContent, plainTextFromQuestionContent, questionContentFromText, type QuestionContentDocument, type QuestionInlineNode } from "@/features/question-content/model/content";

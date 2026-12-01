@@ -33,7 +33,7 @@ import { setClientCookie } from "@/lib/browser/cookies";
 import { siteConfig } from "@/lib/site-config";
 import { OfflineAwareLink } from "@/components/OfflineAwareLink";
 import { getAddressingGender } from "@/i18n/gender";
-import { Avatar } from "@/components/ui/Avatar";
+import { Avatar } from "@/components/ui/avatar";
 import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
 import StableButtonContent from "@/components/ui/StableButtonContent";
 import {

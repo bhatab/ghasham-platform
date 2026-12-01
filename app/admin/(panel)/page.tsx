@@ -6,7 +6,7 @@ import { getTranslations } from "next-intl/server";
 import type { Prisma } from "@/app/generated/prisma/client";
 
 import { PageHeader } from "@/components/admin/PageHeader";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminUser } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 

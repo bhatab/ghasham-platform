@@ -5,7 +5,7 @@ import { ExternalLink } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { createTelegramBot } from "@/actions/admin/telegram";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import SelectMenu from "@/components/ui/SelectMenu";
 
 type Course = { id: string; label: string };

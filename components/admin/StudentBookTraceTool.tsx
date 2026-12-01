@@ -6,7 +6,7 @@ import { CheckCircle2, FileText, UploadCloud } from "lucide-react";
 
 import { getDateLocale } from "@/i18n/format";
 import { traceStudentBookPdf, type BookTraceResult } from "@/actions/admin/book-trace";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import StableButtonContent from "@/components/ui/StableButtonContent";
 
 const initialState: BookTraceResult = { ok: false };

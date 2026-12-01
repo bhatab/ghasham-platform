@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useMemo, useRef, useState, useTransition } from "react";
 
 import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import SelectMenu from "@/components/ui/SelectMenu";
 
 export type CompetitionSnapshotEntry = { rank: number; userId: string; name: string; avatar: string | null; xp: number };

@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 
 import { saveFreeBook, saveFreeTestSource } from "@/actions/admin/free-content";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import SelectMenu from "@/components/ui/SelectMenu";
 
 export type FreeBookFormCopy = {

@@ -10,7 +10,7 @@ import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RecordDetail as Detail } from "@/components/admin/RecordDetail";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { PendingStudentModal } from "@/features/admin/students/components/StudentTables";
 import { getDateLocale } from "@/i18n/format";
 import { getAdminMetadata } from "@/lib/seo";

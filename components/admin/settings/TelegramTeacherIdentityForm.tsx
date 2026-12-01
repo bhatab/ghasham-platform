@@ -3,7 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { createTelegramTeacherIdentity } from "@/actions/admin/telegram";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import SelectMenu from "@/components/ui/SelectMenu";
 
 export function TelegramTeacherIdentityForm({ botId, scopeChildren, copy }: { botId:string; scopeChildren:ReactNode; copy:{name:string;role:string;teacher:string;admin:string;create:string;code:string;copyCode:string;invalid:string} }) {

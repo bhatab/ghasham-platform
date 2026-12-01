@@ -8,7 +8,7 @@ import { AdminModal } from "@/components/admin/AdminModal";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import SelectMenu from "@/components/ui/SelectMenu";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { parseQuestionContent, type QuestionContentDocument, type QuestionInlineNode } from "@/features/question-content/model/content";
 import { cn } from "@/lib/utils";
 

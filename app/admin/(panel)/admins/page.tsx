@@ -13,7 +13,7 @@ import { AdminModal } from "@/components/admin/AdminModal";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PhoneField } from "@/components/admin/PhoneField";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminUser } from "@/lib/admin";
 import { getCourseDisplayName } from "@/lib/course-code";
 import { PermissionSet, PERMISSION_GROUPS, getGroupPermissions, type PermissionKey } from "@/lib/permissions";

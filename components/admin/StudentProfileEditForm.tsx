@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { updateStudentDetails } from "@/actions/admin/users/write";
 import { PhoneField } from "@/components/admin/PhoneField";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import SelectMenu from "@/components/ui/SelectMenu";
 import type { SupportedPhoneCountry } from "@/lib/phone";
 

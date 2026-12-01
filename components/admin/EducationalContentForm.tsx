@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { AdminDateField } from "@/components/admin/AdminDateField";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { cn } from "@/lib/utils";
 

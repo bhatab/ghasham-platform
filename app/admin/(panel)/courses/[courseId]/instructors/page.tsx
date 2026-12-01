@@ -8,7 +8,7 @@ import { AdminToggleField } from "@/components/admin/AdminToggleField";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminCourseAccess } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { getAdminMetadata } from "@/lib/seo";

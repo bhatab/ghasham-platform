@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { createTelegramJoinGrant } from "@/actions/admin/telegram";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 
 export function TelegramGrantForm({ botId, label, button, success, invalid }: { botId: string; label: string; button: string; success: string; invalid: string }) {
   const [message,setMessage]=useState<string|null>(null); const [pending,startTransition]=useTransition();

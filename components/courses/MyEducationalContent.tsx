@@ -7,7 +7,7 @@ import { BookLock, BookOpenText, Check, ShoppingCart } from "lucide-react";
 
 import { selectActiveCourse } from "@/actions/courses";
 import type { CourseAccessOption } from "@/lib/courses";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import StableButtonContent from "@/components/ui/StableButtonContent";
 import CourseExamDateDialog from "@/components/courses/CourseExamDateDialog";
 import { getCourseDisplayName } from "@/lib/course-code";

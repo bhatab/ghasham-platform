@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/admin/PageHeader";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminCourseAccess } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { getAdminMetadata } from "@/lib/seo";

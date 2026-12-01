@@ -5,7 +5,7 @@ import { useLocale } from "next-intl";
 import { isArabicLocale } from "@/i18n/format";
 import { MoreHorizontal } from "lucide-react";
 
-import { buttonVariants } from "@/components/ui/Button";
+import { buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/DropdownMenu";
 
 export function AdminActionsMenu({

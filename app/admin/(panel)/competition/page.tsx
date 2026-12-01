@@ -13,7 +13,7 @@ import { AdminModal } from "@/components/admin/AdminModal";
 import { CompetitionSnapshot } from "@/components/admin/competition/CompetitionSnapshot";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminUser } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { getAdminMetadata } from "@/lib/seo";

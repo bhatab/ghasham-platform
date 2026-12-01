@@ -7,7 +7,7 @@ import { AdminSelectField } from "@/components/admin/AdminSelectField";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { WordQuestionImporter } from "@/components/admin/WordQuestionImporter";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminCourseAccess } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { getAdminMetadata } from "@/lib/seo";

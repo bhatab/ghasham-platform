@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { ImagePlus, Trash2, UploadCloud } from "lucide-react";
 import Image from "next/image";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/Card";
 
 const MAX_BYTES = 8 * 1024 * 1024;

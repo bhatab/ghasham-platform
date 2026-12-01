@@ -14,7 +14,7 @@ import { AdminModal } from "@/components/admin/AdminModal";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { PendingStudentFormClient } from "@/components/admin/students/PendingStudentFormClient";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { getPhoneFieldDefaults } from "@/lib/phone";
 import type { AdminContentOption, PendingStudentForm, StudentListItem, StudentListStatus } from "@/features/admin/students/types";
 

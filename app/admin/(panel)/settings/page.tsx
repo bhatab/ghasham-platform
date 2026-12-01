@@ -13,7 +13,7 @@ import { AdminPagination } from "@/components/admin/AdminPagination";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { TelegramBotCreateForm } from "@/components/admin/settings/TelegramBotCreateForm";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminUser } from "@/lib/admin";
 import { getCourseDisplayName } from "@/lib/course-code";
 import prisma from "@/lib/prisma";

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
-import Header from "@/components/Header";
+import Header from "@/components/header";
 import Footer from "@/components/Footer";
 import { PageTransition } from "@/components/PageTransition";
 import ProductTour from "@/components/onboarding/ProductTour";

@@ -13,7 +13,7 @@ import { AdminModal } from "@/components/admin/AdminModal";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { PhoneField } from "@/components/admin/PhoneField";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminUser } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 

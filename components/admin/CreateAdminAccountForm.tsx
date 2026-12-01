@@ -4,7 +4,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 
 import { createAdminAccount, type CreateAdminAccountResult } from "@/actions/admin/admins/write";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 
 type CopyText = {
   submit: string;

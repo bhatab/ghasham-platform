@@ -12,7 +12,7 @@ import { AdminPagination } from "@/components/admin/AdminPagination";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { getDateLocale } from "@/i18n/format";
 import { requireAdminCourseAccess } from "@/lib/admin";
 import prisma from "@/lib/prisma";

@@ -15,7 +15,7 @@ import { AdminModal } from "@/components/admin/AdminModal";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminUser } from "@/lib/admin";
 import { getCourseDisplayName } from "@/lib/course-code";
 import prisma from "@/lib/prisma";

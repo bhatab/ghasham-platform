@@ -11,7 +11,7 @@ import { AdminPagination } from "@/components/admin/AdminPagination";
 import { AdminSelectField } from "@/components/admin/AdminSelectField";
 import { FreeBookAdminForm, FreeTestSourceAdminForm, type FreeTestCourseOption } from "@/components/admin/free-content/FreeContentForms";
 import { PageHeader } from "@/components/admin/PageHeader";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { requireAdminUser } from "@/lib/admin";
 import { getCourseDisplayName } from "@/lib/course-code";
 import prisma from "@/lib/prisma";

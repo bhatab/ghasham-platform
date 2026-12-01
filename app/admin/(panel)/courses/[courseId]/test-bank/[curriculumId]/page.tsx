@@ -19,7 +19,7 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { QuestionImagePicker } from "@/components/admin/QuestionImagePicker";
 import { PracticeQuestionForm } from "@/components/admin/PracticeQuestionForm";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { TiptapQuestionTextEditor } from "@/components/admin/TiptapQuestionTextEditor";
 import { QuestionEditorTabs } from "@/components/admin/QuestionEditorTabs";
 import { QuestionContent } from "@/components/questions/QuestionContent";

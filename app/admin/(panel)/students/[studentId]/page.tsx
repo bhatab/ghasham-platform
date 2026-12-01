@@ -16,7 +16,7 @@ import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RecordDetail as Detail } from "@/components/admin/RecordDetail";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { getDateLocale } from "@/i18n/format";
 import { getPhoneFieldDefaults } from "@/lib/phone";
 import { getAdminMetadata } from "@/lib/seo";

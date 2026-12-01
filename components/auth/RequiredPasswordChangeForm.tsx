@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { changeRequiredPassword } from "@/features/auth/actions/profile-actions";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 
 type Copy = {
   currentPassword: string;

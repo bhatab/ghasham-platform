@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { upsertPendingStudent } from "@/actions/admin/access/write";
 import { PhoneField } from "@/components/admin/PhoneField";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import type { SupportedPhoneCountry } from "@/lib/phone";
 
 type Content = { id: string; shortCode: string; label: string };

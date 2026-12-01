@@ -2,7 +2,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { setGlobalAiEnabled, setStudentAiBlocked } from "@/actions/admin/ai-governance";
 import { PageHeader } from "@/components/admin/PageHeader";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { getAiGovernanceSettings } from "@/lib/ai/governance";
 import { requireAdminUser } from "@/lib/admin";
 import prisma from "@/lib/prisma";
