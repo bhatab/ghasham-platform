@@ -13,7 +13,7 @@ function New-RandomHex([int]$bytes = 32) {
   $buffer = [byte[]]::new($bytes)
   $generator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
   try { $generator.GetBytes($buffer) } finally { $generator.Dispose() }
-  return [Convert]::ToHexString($buffer).ToLowerInvariant()
+  return [BitConverter]::ToString($buffer).Replace('-', '').ToLowerInvariant()
 }
 
 $gatewaySecret = New-RandomHex 32
