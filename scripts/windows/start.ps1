@@ -21,15 +21,23 @@ Write-Host 'Starting the Opencast 21.0 distributed stack…' -ForegroundColor Cy
 docker compose --env-file .env --project-name ghasham -f media/compose.yaml up --build -d
 if ($LASTEXITCODE -ne 0) { throw 'Opencast failed to start. Check: docker compose --env-file .env -p ghasham -f media/compose.yaml logs --tail 120' }
 
-Write-Host 'Waiting for the platform health endpoint…'
+Write-Host 'Waiting for the platform health endpoint (up to 10 minutes on first startup)…'
 $ready = $false
-for ($attempt = 0; $attempt -lt 90; $attempt++) {
+$healthWait = [System.Diagnostics.Stopwatch]::StartNew()
+$nextHealthNoticeSeconds = 30
+while ($healthWait.Elapsed.TotalMinutes -lt 10) {
   try {
     $response = Invoke-WebRequest -Uri 'http://localhost:3000/api/health' -TimeoutSec 3 -UseBasicParsing
     if ($response.StatusCode -eq 200) { $ready = $true; break }
-  } catch { Start-Sleep -Seconds 2 }
+  } catch { }
+
+  if ($healthWait.Elapsed.TotalSeconds -ge $nextHealthNoticeSeconds) {
+    Write-Host "Still waiting for platform health ($([int]$healthWait.Elapsed.TotalSeconds)s elapsed)…"
+    $nextHealthNoticeSeconds += 30
+  }
+  Start-Sleep -Seconds 2
 }
-if (-not $ready) { throw 'The app did not become healthy in 3 minutes. Inspect logs before retrying.' }
+if (-not $ready) { throw 'The app did not become healthy in 10 minutes. Inspect logs before retrying.' }
 
 Write-Host 'Stack is running.' -ForegroundColor Green
 Write-Host 'Ghasham:       http://localhost:3000'
