@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
-import { approveOpenCastLessonVideo, approveTeacherExplanation, deleteLessonVideo, rejectTeacherExplanation, saveOpenCastLessonVideo } from "@/actions/admin/lessons";
+import { approveOpenCastLessonVideo, approveTeacherExplanation, deleteLessonVideo, rejectTeacherExplanation, saveOpenCastLessonVideo, syncOpenCastLessonVideoStatus } from "@/actions/admin/lessons";
 import { AdminBackButton } from "@/components/admin/AdminBackButton";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
@@ -92,11 +92,12 @@ function ExplanationReviewModal({
                 </form>
                 <form action={saveOpenCastLessonVideo} className="mt-3 flex items-center gap-2">
                   <input type="hidden" name="lessonId" value={lesson.id} /><input type="hidden" name="instructorId" value={instructor.id} />
-                  <input name="opencastEventId" required dir="ltr" defaultValue={video?.provider === "opencast" ? video.opencastEventId ?? "" : ""} placeholder="OpenCast event ID" aria-label="OpenCast event ID" className="min-w-0 flex-1" />
+                  <input name="opencastEventId" required dir="ltr" defaultValue={video?.provider === "opencast" ? video.opencastEventId ?? "" : ""} placeholder="OpenCast event UUID (not workflow ID)" aria-label="OpenCast event UUID, not workflow ID" className="min-w-0 flex-1" />
                   <Button type="submit" variant="outline" size="sm">ربط OpenCast</Button>
                 </form>
                 {video?.provider === "opencast" && <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground" dir="ltr">
                   <span>{video.status}</span>
+                  {video.status !== "ready" && <form action={syncOpenCastLessonVideoStatus}><input type="hidden" name="videoId" value={video.id} /><Button type="submit" size="sm" variant="outline">تحديث الحالة</Button></form>}
                   {video.status === "waiting_approval" && <form action={approveOpenCastLessonVideo}><input type="hidden" name="videoId" value={video.id} /><Button type="submit" size="sm" color="brand">اعتماد</Button></form>}
                 </div>}
               </td>

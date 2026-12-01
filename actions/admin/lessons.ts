@@ -109,6 +109,37 @@ async function getLessonAdminContext(lessonId: string) {
   return guard ? { lesson, guard } : null;
 }
 
+async function getOpenCastWorkflowStatus(eventId: string): Promise<"processing" | "failed" | "waiting_approval" | null> {
+  const apiBase = process.env.OPENCAST_API_URL?.trim();
+  const username = process.env.OPENCAST_API_USERNAME;
+  const password = process.env.OPENCAST_API_PASSWORD;
+  if (!apiBase || !username || !password) return null;
+
+  let endpoint: URL;
+  try {
+    endpoint = new URL(`api/events/${encodeURIComponent(eventId)}`, apiBase.endsWith("/") ? apiBase : `${apiBase}/`);
+  } catch { return null; }
+  endpoint.searchParams.set("withpublications", "true");
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(endpoint, {
+      headers: { Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`, Accept: "application/json" },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const event = await response.json() as { workflow_state?: unknown; workflowState?: unknown };
+    const state = String(event.workflow_state ?? event.workflowState ?? "").toUpperCase();
+    if (["SUCCEEDED", "SUCCEEDED_WITH_WARNINGS"].includes(state)) return "waiting_approval";
+    if (["FAILED", "FAILING", "STOPPED"].includes(state)) return "failed";
+    if (["RUNNING", "INSTANTIATED", "PAUSED"].includes(state)) return "processing";
+    return null;
+  } catch { return null; }
+  finally { clearTimeout(timeout); }
+}
+
 export async function saveLessonVideo(formData: FormData): Promise<void> {
   const lessonId = String(formData.get("lessonId") ?? "");
   const instructorId = String(formData.get("instructorId") ?? "");
@@ -142,12 +173,50 @@ export async function saveOpenCastLessonVideo(formData: FormData): Promise<void>
   });
   if (!instructor) return;
   const existingCount = await prisma.lessonVideo.count({ where: { lessonId } });
+  const existingVideo = await prisma.lessonVideo.findUnique({
+    where: { lessonId_instructorId: { lessonId, instructorId } },
+    select: { provider: true, opencastEventId: true, status: true, processedAt: true, approvedAt: true },
+  });
+  const workflowStatus = await getOpenCastWorkflowStatus(eventId);
+  const sameEvent = existingVideo?.provider === "opencast" && existingVideo.opencastEventId === eventId;
+  const nextStatus = workflowStatus ?? (sameEvent ? existingVideo?.status ?? "uploaded" : "uploaded");
   await prisma.lessonVideo.upsert({
     where: { lessonId_instructorId: { lessonId, instructorId } },
-    create: { lessonId, instructorId, youtubeVideoId: null, provider: "opencast", opencastEventId: eventId, status: "uploaded", isDefault: false, sortOrder: (existingCount + 1) * 10 },
-    update: { youtubeVideoId: null, provider: "opencast", opencastEventId: eventId, streamingFlavor: null, durationSeconds: null, status: "uploaded", processedAt: null, approvedAt: null, isDefault: false },
+    create: { lessonId, instructorId, youtubeVideoId: null, provider: "opencast", opencastEventId: eventId, status: workflowStatus ?? "uploaded", processedAt: workflowStatus === "waiting_approval" ? new Date() : null, approvedAt: null, isDefault: false, sortOrder: (existingCount + 1) * 10 },
+    update: {
+      youtubeVideoId: null,
+      provider: "opencast",
+      opencastEventId: eventId,
+      streamingFlavor: null,
+      durationSeconds: null,
+      ...((workflowStatus || !sameEvent) ? {
+        status: nextStatus,
+        processedAt: workflowStatus === "waiting_approval" ? new Date() : null,
+        approvedAt: null,
+      } : {}),
+      isDefault: false,
+    },
   });
   refreshCourseLessonAdmin(context.lesson.section.curriculum.courseId, context.lesson.section.curriculumId);
+}
+
+export async function syncOpenCastLessonVideoStatus(formData: FormData): Promise<void> {
+  const videoId = String(formData.get("videoId") ?? "");
+  const video = await prisma.lessonVideo.findUnique({
+    where: { id: videoId },
+    select: { provider: true, status: true, opencastEventId: true, lesson: { select: { section: { select: { curriculumId: true, curriculum: { select: { courseId: true } } } } } } },
+  });
+  if (!video || video.provider !== "opencast" || !video.opencastEventId || video.status === "ready") return;
+  const courseId = video.lesson.section.curriculum.courseId;
+  const guard = await getAdminCourseActor(courseId, { permission: "COURSES_EDIT" });
+  if (!guard) return;
+  const workflowStatus = await getOpenCastWorkflowStatus(video.opencastEventId);
+  if (!workflowStatus) return;
+  await prisma.lessonVideo.updateMany({
+    where: { id: videoId, provider: "opencast", opencastEventId: video.opencastEventId, status: { in: ["uploaded", "processing", "failed", "waiting_approval"] } },
+    data: { status: workflowStatus, ...(workflowStatus === "waiting_approval" ? { processedAt: new Date(), approvedAt: null } : {}) },
+  });
+  refreshCourseLessonAdmin(courseId, video.lesson.section.curriculumId);
 }
 
 export async function approveOpenCastLessonVideo(formData: FormData): Promise<void> {
