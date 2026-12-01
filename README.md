@@ -92,6 +92,20 @@ Use the smallest reusable layer that actually removes repeated behavior:
 
 Do not create wrappers around every element. Extract components when they centralize behavior, accessibility, state, styling, or a repeated domain concept.
 
+Phone entry stays in the shared auth/admin `PhoneField` components. Both accept
+Arabic-Indic (`٠١٢...`) and Eastern Arabic-Indic (`۰۱۲...`) digits, normalize
+them to ASCII before validation/submission, and keep `type="tel"` with
+`inputMode="numeric"` so mobile devices continue to show a number keypad.
+The active-test tutor entry point uses `components/ai/AiAssistantButton` so its
+action label and animated assistant-name treatment stay consistent.
+
+Exam question explanations use the shared `QuestionExplanationModal` shell and
+`LessonPlayerPanel` playback component. The modal must compose the shared
+`components/ui/Dialog` primitive so it inherits the common accessible behavior
+and entrance/exit animation; do not build a second portal or dialog shell for
+this flow. Player playback feedback is part of `LessonPlayerPanel` and honors
+the device's reduced-motion preference.
+
 Public component props and exported server interfaces should be explicitly typed. Keep comments for security invariants, compatibility behavior and non-obvious algorithms; do not restate obvious code in comments.
 
 ## Localization
@@ -247,6 +261,11 @@ Permission bit positions are persisted in `User.permissions` and **must never be
 
 Use centralized helpers such as `requireAdminUser` and course-scoped admin guards. Do not infer authorization from UI visibility alone.
 
+For student identity, use `getCurrentUser()` or the `getAuthenticatedUserId()`
+wrapper. These reload account state and reject inactive, deletion-pending, or
+banned accounts for both access-token and refresh-token sessions. Do not treat a
+valid JWT alone as proof that the account is still authorized.
+
 ## Rate limiting
 
 Distributed limits use Upstash Ratelimit. Current limiter classes include:
@@ -366,6 +385,32 @@ Important private settings:
 Public settings are prefixed with `NEXT_PUBLIC_` and must never contain secrets.
 
 `ENVIRONMENT=production` controls the production database pool sizing in addition to normal `NODE_ENV` behavior.
+
+## AI provider operation plan
+
+`lib/ai/provider.ts` routes student AI requests through OpenRouter by default.
+Set `OPENROUTER_API_KEY` as a server-only secret. `AI_MODEL` selects the shared
+upstream model; `AI_MODEL_TOOLS` and `AI_MODEL_TEST_COACH` can override it per
+feature. `AI_FALLBACK_MODELS` (or the per-feature variants) accepts up to four
+comma-separated OpenRouter model IDs to try if the primary model fails.
+
+The admin AI controls page provides a server-enforced kill switch, bilingual
+student banner, monthly global/per-student token ceilings, context/output caps,
+and aggregate usage by feature and exam question. Request-rate limits continue
+to use the existing Upstash Ratelimit integration, shared across AI features.
+Token reservations are atomic and durable in MariaDB; raw prompts/images are
+not written to the usage ledger. OpenRouter-reported cost is stored when
+available; set `AI_INPUT_PRICE_PER_MILLION_USD` and
+`AI_OUTPUT_PRICE_PER_MILLION_USD` to estimate cost when a provider omits it.
+
+## Later international support (deferred)
+
+The product may expand beyond Saudi Arabia, potentially to a worldwide audience.
+This is a future requirement, not part of the current implementation. When it
+is prioritized, review country-aware phone entry and E.164 storage, locale and
+RTL behavior, time zones and calendar formats, currencies and payment flows,
+and country-specific privacy, retention, and data-transfer requirements. Avoid
+adding new Saudi-only assumptions to shared components in the meantime.
 
 ## Commands
 

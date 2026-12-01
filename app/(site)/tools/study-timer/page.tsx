@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import StudyTimer from "@/components/tools/StudyTimer";
 import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import { getCurrentUser } from "@/lib/auth";
+import { getSelectedCourse } from "@/lib/courses";
 import { getPrivatePageMetadata } from "@/lib/seo";
 
 export async function generateMetadata() {
@@ -14,6 +15,8 @@ export async function generateMetadata() {
 export default async function StudyTimerPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  const { selectedCourse } = await getSelectedCourse(user);
+  if (!selectedCourse) redirect("/my-content");
   const t = await getTranslations("Tools");
 
   return (

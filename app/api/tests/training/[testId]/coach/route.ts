@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { completeAiChat, getAiAssistantIdentity, getAiProviderConfig } from "@/lib/ai/provider";
+import { completeAiChat, getAiAssistantIdentity, getAiProviderConfig, getAiRoutingInfo } from "@/lib/ai/provider";
+import { completionTokenCounts, estimateAiTokens, getAiGovernanceSettings, recordAiUsage, reserveAiTokens, settleAiTokens } from "@/lib/ai/governance";
 import {
   appendTahsiliRepairInstruction,
   buildTahsiliCoachMessages,
@@ -14,11 +16,12 @@ import {
 } from "@/lib/ai/profiles/tahsili-test-coach";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { testCoachDailyRateLimit, testCoachIpRateLimit, testCoachRateLimit } from "@/lib/ratelimit";
+import { aiAccountDailyRateLimit, aiAccountRateLimit, testCoachDailyRateLimit, testCoachIpRateLimit, testCoachRateLimit } from "@/lib/ratelimit";
 import { readClientIp } from "@/lib/security/client-ip";
 
 const coachSchema = z.object({
   questionId: z.string().trim().min(1).max(191).regex(/^[A-Za-z0-9_-]+$/),
+  selectedDisplayIndex: z.number().int().min(0).max(3).nullable().optional(),
   message: z.string().trim().min(1).max(650),
   history: z.array(z.object({
     role: z.enum(["user", "assistant"]),
@@ -107,7 +110,7 @@ function readChoiceOrder(value: unknown) {
 
 function configuredMaxOutputTokens() {
   const raw = Number(process.env.AI_TEST_COACH_MAX_OUTPUT_TOKENS ?? 240);
-  return Number.isFinite(raw) ? Math.min(320, Math.max(120, Math.trunc(raw))) : 240;
+  return Number.isFinite(raw) ? Math.min(320, Math.max(64, Math.trunc(raw))) : 240;
 }
 
 function assistantNameForLocale(locale: string | null | undefined) {
@@ -132,15 +135,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (user.aiBlocked) return NextResponse.json({ error: "AI_DISABLED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  const governance = await getAiGovernanceSettings();
+  if (!governance.enabled) return NextResponse.json({ error: "AI_DISABLED" }, { status: 503, headers: { "Cache-Control": "no-store" } });
 
   const { testId } = await params;
   const clientIp = readClientIp(request.headers) || "unknown";
-  const [burstLimit, dailyLimit, ipLimit] = await Promise.all([
+  const [accountBurst, accountDaily, burstLimit, dailyLimit, ipLimit] = await Promise.all([
+    aiAccountRateLimit.limit(user.id),
+    aiAccountDailyRateLimit.limit(user.id),
     testCoachRateLimit.limit(`${user.id}:${testId}`),
     testCoachDailyRateLimit.limit(user.id),
     testCoachIpRateLimit.limit(clientIp),
   ]);
-  if (!burstLimit.success || !dailyLimit.success || !ipLimit.success) {
+  if (!accountBurst.success || !accountDaily.success || !burstLimit.success || !dailyLimit.success || !ipLimit.success) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": "60" } });
   }
 
@@ -157,11 +165,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const language = detectCoachLanguage(message, user.preferredLocale);
   const identity = getAiAssistantIdentity();
   const assistantName = language === "ar" ? identity.ar : identity.en;
-  const remaining = Math.min(burstLimit.remaining, dailyLimit.remaining);
+  const remaining = Math.min(accountBurst.remaining, accountDaily.remaining, burstLimit.remaining, dailyLimit.remaining);
 
   // Common injection attempts are rejected before an AI call, saving tokens and
   // keeping hidden application policy away from untrusted requests.
   if (PROMPT_ATTACK_PATTERN.test(message)) {
+    const route = getAiRoutingInfo("test_coach");
+    await recordAiUsage({ requestId: randomUUID(), userId: user.id, feature: "test_coach", examId: testId, questionId: parsed.data.questionId, provider: route.provider, model: route.model, status: "guardrail" });
     return NextResponse.json({
       reply: safeTahsiliFallback(language, assistantName),
       mode: "guardrail",
@@ -171,7 +181,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   try {
-    if (!getAiProviderConfig()) {
+    if (!getAiProviderConfig("test_coach")) {
       return NextResponse.json({
         error: "AI_NOT_CONFIGURED",
         assistantName: assistantNameForLocale(user.preferredLocale),
@@ -244,6 +254,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const options = choiceOrder.map((canonicalIndex) => canonicalOptions[canonicalIndex] ?? "");
   const correctOptionIndex = choiceOrder.indexOf(canonicalCorrectIndex);
   if (correctOptionIndex < 0) return NextResponse.json({ error: "INVALID_CHOICE_ORDER" }, { status: 500 });
+  const studentSelectedDisplayIndex = parsed.data.selectedDisplayIndex ?? null;
+  const studentSelectedOption = studentSelectedDisplayIndex === null ? null : options[studentSelectedDisplayIndex] ?? null;
+  const studentAnswerCorrect = studentSelectedDisplayIndex === null ? null : studentSelectedDisplayIndex === correctOptionIndex;
 
   const studentName = cleanStudentName(user.firstName, language === "ar" ? "الطالب" : "Student");
   const history = parsed.data.history.map((entry) => ({
@@ -261,66 +274,97 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     options,
     correctOptionIndex,
     correctOptionText: options[correctOptionIndex] ?? "",
+    studentSelectedOption,
+    studentAnswerCorrect,
     history,
     message,
     skillsEnabled,
   });
 
+  const maxOutputTokens = Math.min(configuredMaxOutputTokens(), governance.maxOutputTokens);
+  const promptEstimate = estimateAiTokens(messages);
+  if (promptEstimate + maxOutputTokens > governance.maxContextTokens) return NextResponse.json({ error: "AI_CONTEXT_LIMIT", assistantName }, { status: 413 });
+
+  let providerConfig;
+  try { providerConfig = getAiProviderConfig("test_coach"); }
+  catch { return NextResponse.json({ error: "AI_NOT_CONFIGURED", assistantName }, { status: 503 }); }
+  if (!providerConfig) return NextResponse.json({ error: "AI_NOT_CONFIGURED", assistantName }, { status: 503 });
+
+  let reservation;
+  try { reservation = await reserveAiTokens(user.id, promptEstimate + maxOutputTokens, governance); }
+  catch (error) {
+    if (error instanceof Error && error.message.includes("MONTHLY_LIMIT")) return NextResponse.json({ error: "AI_LIMIT_REACHED", assistantName }, { status: 429 });
+    return NextResponse.json({ error: "AI_LIMIT_SERVICE_UNAVAILABLE", assistantName }, { status: 503 });
+  }
+
+  const requestId = randomUUID();
+  const startedAt = Date.now();
+  let firstCounts: ReturnType<typeof completionTokenCounts> | null = null;
+  let repairCounts: ReturnType<typeof completionTokenCounts> | null = null;
+  let repairReservation: Awaited<ReturnType<typeof reserveAiTokens>> | null = null;
+  const safeReply = safeTahsiliFallback(language, assistantName);
   try {
     const completion = await completeAiChat({
       messages,
       safetyUserId: user.id,
-      maxOutputTokens: configuredMaxOutputTokens(),
+      feature: "test_coach",
+      maxOutputTokens,
       temperature: 0.2,
+      signal: request.signal,
     });
+    firstCounts = completionTokenCounts(completion, promptEstimate);
+    let validation = validateTahsiliCoachOutput({ text: completion.text, correctOptionIndex, correctOptionText: options[correctOptionIndex] ?? "", allowAnswerDisclosure: true });
 
-    let validation = validateTahsiliCoachOutput({
-      text: completion.text,
-      correctOptionIndex,
-      correctOptionText: options[correctOptionIndex] ?? "",
-    });
-
-    // The prompt carries the primary active-test policy. This validator is only
-    // a last-resort safety net for an explicit answer leak. Instead of replacing
-    // a useful reply with a generic canned message, ask the model to rewrite it
-    // once. This keeps neutral option explanations and two-option elimination
-    // working naturally while still preventing direct answer disclosure.
+    // Repair explicit answer leaks once, after reserving the second model call.
     if (!validation.safe && (validation.reason === "label_leak" || validation.reason === "direct_answer_leak")) {
-      console.warn(`[test-coach] repairing explicit model answer leak (${validation.reason})`);
-      const repaired = await completeAiChat({
-        messages: appendTahsiliRepairInstruction(messages),
-        safetyUserId: user.id,
-        maxOutputTokens: configuredMaxOutputTokens(),
-        temperature: 0.1,
-      });
-      validation = validateTahsiliCoachOutput({
-        text: repaired.text,
-        correctOptionIndex,
-        correctOptionText: options[correctOptionIndex] ?? "",
-      });
+      const repairMessages = appendTahsiliRepairInstruction(messages);
+      const repairPromptEstimate = estimateAiTokens(repairMessages);
+      if (repairPromptEstimate + maxOutputTokens <= governance.maxContextTokens) {
+        try {
+          repairReservation = await reserveAiTokens(user.id, repairPromptEstimate + maxOutputTokens, governance);
+          const repaired = await completeAiChat({ messages: repairMessages, safetyUserId: user.id, feature: "test_coach", maxOutputTokens, temperature: 0.1, signal: request.signal });
+          repairCounts = completionTokenCounts(repaired, repairPromptEstimate);
+          validation = validateTahsiliCoachOutput({ text: repaired.text, correctOptionIndex, correctOptionText: options[correctOptionIndex] ?? "", allowAnswerDisclosure: true });
+        } catch (repairError) {
+          if (request.signal.aborted || (repairError instanceof Error && repairError.name === "AbortError")) throw repairError;
+          if (repairReservation) await settleAiTokens(repairReservation, 0).catch(() => undefined);
+          repairReservation = null;
+          console.warn("[test-coach] output repair unavailable", repairError instanceof Error ? repairError.message : repairError);
+        }
+      }
     }
+
+    const promptTokens = (firstCounts?.promptTokens ?? 0) + (repairCounts?.promptTokens ?? 0);
+    const completionTokens = (firstCounts?.completionTokens ?? 0) + (repairCounts?.completionTokens ?? 0);
+    const totalTokens = (firstCounts?.totalTokens ?? 0) + (repairCounts?.totalTokens ?? 0);
+    const costUsd = firstCounts?.costUsd != null && (!repairCounts || repairCounts.costUsd != null)
+      ? firstCounts.costUsd + (repairCounts?.costUsd ?? 0)
+      : null;
+    await settleAiTokens(reservation, firstCounts?.totalTokens ?? 0).catch((error) => console.error("[ai-governance] token settlement failed", error instanceof Error ? error.message : error));
+    if (repairReservation) await settleAiTokens(repairReservation, repairCounts?.totalTokens ?? 0).catch((error) => console.error("[ai-governance] repair settlement failed", error instanceof Error ? error.message : error));
+    const status = validation.safe ? "success" : "guardrail";
+    await recordAiUsage({
+      requestId, userId: user.id, feature: "test_coach", examId: testId, questionId: parsed.data.questionId,
+      provider: completion.provider, model: completion.model, status,
+      promptTokens, completionTokens, totalTokens,
+      estimatedUsage: Boolean(firstCounts?.estimatedUsage || repairCounts?.estimatedUsage),
+      costUsd,
+      latencyMs: Date.now() - startedAt,
+    });
 
     if (!validation.safe) {
       console.warn(`[test-coach] blocked model output (${validation.reason})`);
-      return NextResponse.json({
-        reply: safeTahsiliFallback(language, assistantName),
-        mode: "guardrail",
-        remaining,
-        assistantName,
-      }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ reply: safeReply, mode: "guardrail", remaining, assistantName }, { headers: { "Cache-Control": "no-store" } });
     }
-
-    return NextResponse.json({
-      reply: validation.text,
-      mode: "ai",
-      remaining,
-      assistantName,
-    }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ reply: validation.text, mode: "ai", remaining, assistantName }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    const aborted = request.signal.aborted || (error instanceof Error && error.name === "AbortError");
+    await settleAiTokens(reservation, aborted ? promptEstimate : 0).catch((settleError) => console.error("[ai-governance] token settlement failed", settleError instanceof Error ? settleError.message : settleError));
+    if (repairReservation) await settleAiTokens(repairReservation, repairCounts?.totalTokens ?? 0).catch((settleError) => console.error("[ai-governance] repair settlement failed", settleError instanceof Error ? settleError.message : settleError));
+    await recordAiUsage({ requestId, userId: user.id, feature: "test_coach", examId: testId, questionId: parsed.data.questionId, provider: providerConfig.provider, model: providerConfig.model, status: aborted ? "aborted" : "failed", promptTokens: aborted ? promptEstimate : 0, totalTokens: aborted ? promptEstimate : 0, estimatedUsage: aborted, latencyMs: Date.now() - startedAt });
+    if (aborted) return new Response(null, { status: 499 });
     const code = error instanceof Error ? error.message : "AI_UPSTREAM";
-    if (code === "AI_NOT_CONFIGURED") {
-      return NextResponse.json({ error: "AI_NOT_CONFIGURED", assistantName }, { status: 503 });
-    }
+    if (code === "AI_NOT_CONFIGURED") return NextResponse.json({ error: "AI_NOT_CONFIGURED", assistantName }, { status: 503 });
     console.warn("[test-coach] provider request failed", code);
     return NextResponse.json({ error: "AI_UPSTREAM", assistantName }, { status: 502 });
   }

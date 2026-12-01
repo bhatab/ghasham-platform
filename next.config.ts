@@ -17,6 +17,16 @@ const allowedDevOrigins = Array.from(
   new Set(["localhost", "127.0.0.1", ...localNetworkOrigins, ...configuredDevOrigins]),
 );
 
+const openCastMediaOrigins = (process.env.OPENCAST_MEDIA_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => {
+    try {
+      const url = new URL(origin.trim());
+      return url.protocol === "https:" || url.protocol === "http:" ? url.origin : "";
+    } catch { return ""; }
+  })
+  .filter(Boolean);
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -27,8 +37,8 @@ const contentSecurityPolicy = [
   "font-src 'self' data: https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
   "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
-  "connect-src 'self'",
-  "media-src 'self' blob:",
+  `connect-src 'self' ${openCastMediaOrigins.join(" ")}`,
+  `media-src 'self' blob: ${openCastMediaOrigins.join(" ")}`,
   "worker-src 'self' blob:",
 ].join("; ");
 
@@ -61,6 +71,7 @@ const privateSeoSources = [
   "/login",
   "/my-content",
   "/onboarding",
+  "/offline",
   "/profile",
   "/signup",
   "/tests/:path*",

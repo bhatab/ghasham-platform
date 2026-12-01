@@ -1,26 +1,24 @@
 import { cookies } from "next/headers";
 
-import { verifyToken } from "@/lib/jwt";
+import { getCurrentUser } from "@/lib/auth";
 import { hashRefreshToken } from "@/lib/security/refresh-token";
 import prisma from "@/lib/prisma";
 
 export async function getCurrentUserDevices() {
   const cookieStore = await cookies();
-  const token = cookieStore.get("access_token")?.value;
   const currentRefreshToken = cookieStore.get("refresh_token")?.value;
-  const payload = token ? await verifyToken(token) : null;
-
-  if (!payload?.userId) return null;
+  const user = await getCurrentUser();
+  if (!user) return null;
 
   const [currentDevice, devices] = await Promise.all([
     currentRefreshToken
       ? prisma.refreshToken.findUnique({
-          where: { token: hashRefreshToken(currentRefreshToken), userId: payload.userId },
+          where: { token: hashRefreshToken(currentRefreshToken), userId: user.id },
           select: { id: true },
         })
       : Promise.resolve(null),
     prisma.refreshToken.findMany({
-      where: { userId: payload.userId },
+      where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,

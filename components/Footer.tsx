@@ -23,7 +23,8 @@ export default async function Footer() {
           <div className="flex flex-col items-start gap-4">
             <Link href="/" aria-label={t("platformTitle")} className="inline-flex">
               <span className="relative block h-12 w-28">
-                <Image src="/brand/logo.svg" alt={t("logoAlt")} fill sizes="112px" className="object-contain" />
+                <Image src="/brand/logo.svg" alt={t("logoAlt")} fill sizes="112px" className="object-contain dark:hidden" />
+                <Image src="/brand/logo-white.svg" alt={t("logoAlt")} fill sizes="112px" className="hidden object-contain dark:block" />
               </span>
             </Link>
 

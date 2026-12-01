@@ -6,7 +6,7 @@ import test from "node:test";
 const root = process.cwd();
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
-test("tools dashboard exposes four native subpages without noisy card descriptions", () => {
+test("tools dashboard exposes course tools and free content without noisy card descriptions", () => {
   for (const path of [
     "app/(site)/tools/page.tsx",
     "app/(site)/tools/question-search/page.tsx",
@@ -19,13 +19,15 @@ test("tools dashboard exposes four native subpages without noisy card descriptio
   assert.match(dashboard, /\/tools\/explanations/);
   assert.match(dashboard, /\/tools\/ai/);
   assert.match(dashboard, /\/tools\/weighted-grade/);
+  assert.match(dashboard, /"\/free-content"/);
+  assert.match(dashboard, /key === "freeContent"/);
   assert.doesNotMatch(dashboard, /cardDescription/);
   assert.match(dashboard, /assistantName/);
   const header = read("components/Header.tsx");
   assert.match(header, /tools: "\/tools"/);
   assert.match(header, /const toolsActive = pathname === futureLinks\.tools/);
   assert.match(header, /desktopNavClass\(toolsActive\)/);
-  assert.match(header, /mobileNavClass\(toolsActive\)/);
+  assert.match(header, /<OfflineAwareLink href=\{futureLinks\.tools\}[\s\S]*?<Wrench className="size-5"/);
   assert.doesNotMatch(dashboard, / — \$\{assistantName\}/);
 });
 
@@ -44,8 +46,8 @@ test("question search is bounded math-aware and exports with a local brand mark"
   assert.match(card, /ExportBrandHeader/);
   assert.doesNotMatch(card, /logo-Chx_waP3\.avif/);
   assert.match(read("features/test-prep/components/runner/HandwritingBoard.tsx"), /ExportBrandHeader/);
-  assert.match(modal, /createPortal/);
-  assert.match(modal, /z-\[260\]/);
+  assert.match(modal, /<Dialog open=\{open\} onOpenChange=\{onOpenChange\}/);
+  assert.doesNotMatch(modal, /createPortal|z-\[260\]/);
 });
 
 test("tools AI is image-limited strictly scoped and lesson player contains no AI", () => {
@@ -56,8 +58,9 @@ test("tools AI is image-limited strictly scoped and lesson player contains no AI
   assert.match(route, /IMAGE_TYPES/);
   assert.match(route, /detail: "low"/);
   assert.match(route, /toolsAiDailyRateLimit/);
-  assert.match(route, /STRICTLY SCOPED/);
-  assert.match(route, /ONLY mathematics, physics, chemistry, biology/);
+  const profile = read("lib/ai/profiles/study-assistant.ts");
+  assert.match(route, /buildStudyAssistantSystemPrompt/);
+  assert.match(profile, /Help only with mathematics, physics, chemistry, biology/);
   assert.match(rates, /AI_TOOLS_PER_DAY/);
   assert.doesNotMatch(player, /LessonAiDrawer/);
   assert.doesNotMatch(player, /lessonAiAssistantName/);

@@ -18,7 +18,6 @@ type TourStep = {
   selector: string;
   title: string;
   description: string;
-  mobileMenu?: "open" | "closed";
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -80,13 +79,14 @@ export default function ProductTour({
 
   const mobileSteps = useMemo<TourStep[]>(
     () => [
-      { key: "welcome", selector: "[data-tour='brand']", title: welcomeTitle, description: t("welcomeDescription"), mobileMenu: "closed" },
-      { key: "menu", selector: "[data-tour='mobile-menu']", title: t("mobileMenuTitle"), description: t("mobileMenuDescription"), mobileMenu: "closed" },
-      { key: "books", selector: "[data-tour-mobile='books']", title: t("booksTitle"), description: t("booksDescription"), mobileMenu: "open" },
-      { key: "lessons", selector: "[data-tour-mobile='lessons']", title: t("lessonsTitle"), description: t("lessonsDescription"), mobileMenu: "open" },
-      { key: "plans", selector: "[data-tour-mobile='plans']", title: t("plansTitle"), description: t("plansDescription"), mobileMenu: "open" },
-      { key: "tests", selector: "[data-tour-mobile='tests']", title: t("testsTitle"), description: t("testsDescription"), mobileMenu: "open" },
-      { key: "account", selector: "[data-tour='account']", title: t("accountTitle"), description: t("accountDescription"), mobileMenu: "closed" },
+      { key: "welcome", selector: "[data-tour='brand']", title: welcomeTitle, description: t("welcomeDescription") },
+      { key: "books", selector: "[data-tour-mobile='books']", title: t("booksTitle"), description: t("booksDescription") },
+      { key: "lessons", selector: "[data-tour-mobile='lessons']", title: t("lessonsTitle"), description: t("lessonsDescription") },
+      { key: "tests", selector: "[data-tour-mobile='tests']", title: t("testsTitle"), description: t("testsDescription") },
+      { key: "progress", selector: "[data-tour-mobile='progress']", title: t("progressTitle"), description: t("progressDescription") },
+      { key: "tools", selector: "[data-tour-mobile='tools']", title: t("toolsTitle"), description: t("toolsDescription") },
+      { key: "more", selector: "[data-tour-mobile='more']", title: t("moreTitle"), description: t("moreDescription") },
+      { key: "account", selector: "[data-tour='account']", title: t("accountTitle"), description: t("accountDescription") },
     ],
     [t, welcomeTitle],
   );
@@ -94,14 +94,6 @@ export default function ProductTour({
   const steps = mobile ? mobileSteps : desktopSteps;
   const step = steps[Math.min(index, steps.length - 1)];
 
-
-  const syncMobileMenu = useCallback((mode?: "open" | "closed") => {
-    if (!mobile || !mode) return;
-    const button = document.querySelector("[data-tour='mobile-menu']") as HTMLButtonElement | null;
-    if (!button) return;
-    const isOpen = button.getAttribute("aria-expanded") === "true";
-    if ((mode === "open" && !isOpen) || (mode === "closed" && isOpen)) button.click();
-  }, [mobile]);
 
   const measure = useCallback(() => {
     if (!step) return;
@@ -126,8 +118,6 @@ export default function ProductTour({
 
   useEffect(() => {
     if (!mounted || !step) return;
-    syncMobileMenu(step.mobileMenu);
-
     const prepare = window.setTimeout(() => {
       setRect(null);
       const target = document.querySelector(step.selector) as HTMLElement | null;
@@ -143,13 +133,12 @@ export default function ProductTour({
       window.removeEventListener("resize", onMove);
       window.removeEventListener("scroll", onMove, true);
     };
-  }, [mounted, mobile, step, measure, syncMobileMenu]);
+  }, [mounted, mobile, step, measure]);
 
   const finish = (withCelebration: boolean) => {
     startTransition(async () => {
       const result = await completeProductTour();
       if (!result.success) return;
-      syncMobileMenu("closed");
       if (!withCelebration) {
         setDismissed(true);
         return;

@@ -2,6 +2,8 @@
 
 import type { ChangeEvent } from "react";
 
+import { normalizePhoneDigits } from "@/lib/phone-digits";
+
 export type PhoneCountry = "SA" | "AE" | "KW";
 
 const dialCodes: Record<PhoneCountry, string> = {
@@ -41,7 +43,7 @@ export function PhoneField({
   name,
 }: PhoneFieldProps) {
   const handleNumberChange = (event: ChangeEvent<HTMLInputElement>) => {
-    onChange(event.target.value.replace(/\D/g, "").slice(0, 10));
+    onChange(normalizePhoneDigits(event.target.value));
   };
 
   return (

@@ -64,11 +64,19 @@ export default async function LessonViewerPage({
             select: { watchedSeconds: true, isCompleted: true },
           },
           videos: {
-            where: { instructor: { isActive: true } },
+            where: {
+              instructor: { isActive: true },
+              OR: [
+                { provider: "youtube", youtubeVideoId: { not: null } },
+                { provider: "opencast", status: "ready", approvedAt: { not: null }, opencastEventId: { not: null } },
+              ],
+            },
             orderBy: [{ isDefault: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
             select: {
               id: true,
               youtubeVideoId: true,
+              provider: true,
+              durationSeconds: true,
               instructorId: true,
               isDefault: true,
               instructor: { select: { name: true } },
@@ -150,6 +158,9 @@ export default async function LessonViewerPage({
                 videos={(curriculum.hasExplanations ? selectedLesson.videos : []).map((video) => ({
                   id: video.id,
                   youtubeVideoId: video.youtubeVideoId,
+                  provider: video.provider,
+                  mediaVideoId: video.provider === "opencast" ? video.id : null,
+                  durationSeconds: video.durationSeconds,
                   instructorId: video.instructorId,
                   instructorName: video.instructor.name,
                   isDefault: video.isDefault,

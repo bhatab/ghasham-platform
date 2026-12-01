@@ -1,5 +1,6 @@
 "use client";
 
+import { Eye, EyeOff } from "lucide-react";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,6 +17,8 @@ export function LoginForm() {
   const toast = useToast();
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>("SA");
   const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const handleSubmit = (formData: FormData) => {
@@ -50,7 +53,12 @@ export function LoginForm() {
 
       <label className="grid gap-2 text-sm font-bold text-foreground">
         <span>{t("passwordLabel")}</span>
-        <input type="password" name="password" autoComplete="current-password" placeholder={t("passwordPlaceholder")} required disabled={isPending} className="h-12 rounded-xl border border-border bg-background px-4 outline-none transition focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:opacity-60" />
+        <span className="relative block">
+          <input type={showPassword ? "text" : "password"} name="password" autoComplete="current-password" placeholder={t("passwordPlaceholder")} value={password} onChange={(event) => setPassword(event.target.value)} required disabled={isPending} className="h-12 w-full rounded-xl border border-border bg-background px-4 pe-12 outline-none transition focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:opacity-60" />
+          <button type="button" onClick={() => setShowPassword((visible) => !visible)} disabled={isPending} aria-label={t(showPassword ? "hidePassword" : "showPassword")} aria-pressed={showPassword} className="absolute inset-y-0 end-2 grid w-10 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-50">
+            {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+          </button>
+        </span>
       </label>
 
       <button type="submit" disabled={isPending} className="mt-1 h-12 rounded-xl bg-brand px-5 text-sm font-bold text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60">

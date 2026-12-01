@@ -3,8 +3,18 @@ services:
     build:
       context: .
       args:
+        # NEXT_PUBLIC_ values are embedded into the browser bundle at build time.
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
-    image: ghasham-platform:local
+        NEXT_PUBLIC_STORE_URL: ${NEXT_PUBLIC_STORE_URL:-}
+        NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
+        NEXT_PUBLIC_TELEGRAM_URL: ${NEXT_PUBLIC_TELEGRAM_URL:-}
+        NEXT_PUBLIC_WHATSAPP_URL: ${NEXT_PUBLIC_WHATSAPP_URL:-}
+        NEXT_PUBLIC_X_URL: ${NEXT_PUBLIC_X_URL:-}
+        NEXT_PUBLIC_SNAPCHAT_URL: ${NEXT_PUBLIC_SNAPCHAT_URL:-}
+        NEXT_PUBLIC_TWITTER_URL: ${NEXT_PUBLIC_TWITTER_URL:-}
+        # Public media origins are included in CSP at build time (never a secret).
+        OPENCAST_MEDIA_ORIGINS: ${OPENCAST_MEDIA_ORIGINS:-}
+    image: ${GHASHAM_IMAGE:-ghasham-platform:local}
     ports:
       - "${GHASHAM_HTTP_PORT:-3000}:3000"
     restart: unless-stopped
@@ -12,9 +22,50 @@ services:
     environment:
       # Limits are read inside the container to size Node, MariaDB and Redis.
       GHASHAM_MEMORY_BUDGET_MB: ${GHASHAM_MEMORY_BUDGET_MB:-}
+      GHASHAM_QA_INSTANCE: ${GHASHAM_QA_INSTANCE:-}
+      # Also pass public settings at runtime for server-rendered routes.
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
+      NEXT_PUBLIC_STORE_URL: ${NEXT_PUBLIC_STORE_URL:-}
+      NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
+      NEXT_PUBLIC_TELEGRAM_URL: ${NEXT_PUBLIC_TELEGRAM_URL:-}
+      NEXT_PUBLIC_WHATSAPP_URL: ${NEXT_PUBLIC_WHATSAPP_URL:-}
+      NEXT_PUBLIC_X_URL: ${NEXT_PUBLIC_X_URL:-}
+      NEXT_PUBLIC_SNAPCHAT_URL: ${NEXT_PUBLIC_SNAPCHAT_URL:-}
+      NEXT_PUBLIC_TWITTER_URL: ${NEXT_PUBLIC_TWITTER_URL:-}
+      NEXT_ALLOWED_DEV_ORIGINS: ${NEXT_ALLOWED_DEV_ORIGINS:-localhost,127.0.0.1}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
       AUTHENTICA_API_KEY: ${AUTHENTICA_API_KEY:-}
-      WEBHOOK_SECRET_SALLA: ${WEBHOOK_SECRET_SALLA:-}
+      # OpenCast's management API credentials stay server-side. Only approved,
+      # short-lived signed media URLs are returned to authenticated students.
+      OPENCAST_API_URL: ${OPENCAST_API_URL:-}
+      OPENCAST_API_USERNAME: ${OPENCAST_API_USERNAME:-}
+      OPENCAST_API_PASSWORD: ${OPENCAST_API_PASSWORD:-}
+      OPENCAST_WEBHOOK_SECRET: ${OPENCAST_WEBHOOK_SECRET:-}
+      OPENCAST_MEDIA_ORIGINS: ${OPENCAST_MEDIA_ORIGINS:-}
+      # The existing Salla handler reads WEBHOOK_SECRET_SALLA, not WEBHOOK_SECRET.
+      WEBHOOK_SECRET_SALLA: ${WEBHOOK_SECRET_SALLA:-${WEBHOOK_SECRET:-}}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      # Legacy encrypted records still need the original legacy key.
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      # Optional stable overrides. By default these are generated once on /data.
+      JWT_SECRET: ${JWT_SECRET:-}
+      ENCRYPTION_KEY_V2: ${ENCRYPTION_KEY_V2:-}
+      CRON_SECRET: ${CRON_SECRET:-}
+      # OpenRouter is the default production gateway. Keep provider keys server-side.
+      AI_PROVIDER: ${AI_PROVIDER:-openrouter}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-openrouter/auto}
+      AI_MODEL_TOOLS: ${AI_MODEL_TOOLS:-}
+      AI_MODEL_TEST_COACH: ${AI_MODEL_TEST_COACH:-}
+      AI_FALLBACK_MODELS: ${AI_FALLBACK_MODELS:-}
+      AI_FALLBACK_MODELS_TOOLS: ${AI_FALLBACK_MODELS_TOOLS:-}
+      AI_FALLBACK_MODELS_TEST_COACH: ${AI_FALLBACK_MODELS_TEST_COACH:-}
+      AI_OPENROUTER_SITE_URL: ${AI_OPENROUTER_SITE_URL:-}
+      AI_OPENROUTER_APP_NAME: ${AI_OPENROUTER_APP_NAME:-Ghasham Educational Platform}
+      AI_ACCOUNT_PER_MINUTE: ${AI_ACCOUNT_PER_MINUTE:-8}
+      AI_ACCOUNT_PER_DAY: ${AI_ACCOUNT_PER_DAY:-100}
+      AI_INPUT_PRICE_PER_MILLION_USD: ${AI_INPUT_PRICE_PER_MILLION_USD:-}
+      AI_OUTPUT_PRICE_PER_MILLION_USD: ${AI_OUTPUT_PRICE_PER_MILLION_USD:-}
     volumes:
       - ghasham-data:/data
 

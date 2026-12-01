@@ -1,15 +1,19 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 
 import { LessonPlayerPanel } from "@/components/lessons/LessonPlayerPanel";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
 
 type ExplanationVideo = {
   id: string;
-  youtubeVideoId: string;
+  youtubeVideoId: string | null;
+  provider?: string;
+  mediaVideoId?: string | null;
+  durationSeconds?: number | null;
+  startSeconds?: number | null;
+  endSeconds?: number | null;
   instructorId: string;
   instructorName: string;
   isDefault: boolean;
@@ -56,25 +60,25 @@ export default function QuestionExplanationModal({
     return () => { document.body.style.overflow = previous; };
   }, [open]);
 
-  if (!open || !questionId || typeof document === "undefined") return null;
+  if (!questionId) return null;
   const videos = state.key === key ? state.videos : null;
 
-  return createPortal(
-    <div className="fixed inset-0 z-[260] grid place-items-center bg-slate-950/80 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-label={t("explanation")} onClick={() => onOpenChange(false)}>
-      <section className="max-h-[94dvh] w-full max-w-5xl overflow-auto rounded-3xl border border-white/10 bg-background p-3 shadow-2xl sm:p-5" onClick={(event) => event.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-base font-black sm:text-lg">{t("explanation")}</h2>
-          <button type="button" onClick={() => onOpenChange(false)} className="grid size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label={t("closeExplanation")}><X className="size-4" /></button>
-        </div>
-        {videos === null ? (
-          <div className="grid min-h-72 place-items-center rounded-2xl border border-border bg-card text-sm font-bold text-muted-foreground">{t("loadingExplanation")}</div>
-        ) : videos.length ? (
-          <LessonPlayerPanel lessonId={`question-${questionId}`} curriculumName={t("explanation")} sectionName="" lessonName="" videos={videos} initialWatchedSeconds={0} initiallyCompleted={false} trackProgress={false} showLessonTest={false} />
-        ) : (
-          <div className="grid min-h-72 place-items-center rounded-2xl border border-border bg-card text-sm font-bold text-muted-foreground">{t("explanationUnavailable")}</div>
-        )}
-      </section>
-    </div>,
-    document.body,
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-5xl sm:max-h-[94dvh]" showClose closeLabel={t("closeExplanation")}>
+        <DialogHeader>
+          <DialogTitle>{t("explanation")}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="p-3 sm:p-5">
+          {open && (videos === null ? (
+            <div className="grid min-h-72 place-items-center rounded-2xl border border-border bg-card text-sm font-bold text-muted-foreground">{t("loadingExplanation")}</div>
+          ) : videos.length ? (
+            <LessonPlayerPanel lessonId={`question-${questionId}`} curriculumName={t("explanation")} sectionName="" lessonName="" videos={videos} initialWatchedSeconds={0} initiallyCompleted={false} trackProgress={false} showLessonTest={false} />
+          ) : (
+            <div className="grid min-h-72 place-items-center rounded-2xl border border-border bg-card text-sm font-bold text-muted-foreground">{t("explanationUnavailable")}</div>
+          ))}
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
   );
 }

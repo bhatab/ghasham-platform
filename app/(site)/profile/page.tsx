@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
 import ProfileAvatarSettings from "@/components/profile/ProfileAvatarSettings";
 import ProfileForm from "@/components/profile/ProfileForm";
+import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 import { getCurrentUser } from "@/lib/auth";
 import { getPageMetadata } from "@/lib/seo";
 
@@ -47,6 +48,7 @@ export default async function ProfilePage() {
   };
 
   return (
+    <OfflinePageGuard policy="profile" userId={user.id}>
     <main className="min-h-screen bg-background">
       <section className="container mx-auto max-w-4xl px-5 py-12 md:px-8">
         <div className="grid gap-6">
@@ -113,5 +115,6 @@ export default async function ProfilePage() {
         </div>
       </section>
     </main>
+    </OfflinePageGuard>
   );
 }

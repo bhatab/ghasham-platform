@@ -16,8 +16,10 @@ export type AiChatMessage = {
 export type AiCompletionRequest = {
   messages: AiChatMessage[];
   safetyUserId: string;
+  feature?: "tools" | "test_coach";
   maxOutputTokens?: number;
   temperature?: number;
+  signal?: AbortSignal;
 };
 
 export type AiCompletionResult = {
@@ -28,6 +30,7 @@ export type AiCompletionResult = {
     promptTokens?: number;
     completionTokens?: number;
     totalTokens?: number;
+    costUsd?: number;
   };
 };
 
@@ -36,6 +39,7 @@ type ProviderConfig = {
   apiKey: string;
   baseUrl: string;
   model: string;
+  fallbackModels: string[];
   timeoutMs: number;
 };
 
@@ -95,8 +99,8 @@ function configuredKey(provider: AiProviderName) {
   return envText(PROVIDER_DEFAULTS[provider].keyEnv);
 }
 
-export function getAiProviderConfig(): ProviderConfig | null {
-  const provider = parseProvider(envText("AI_PROVIDER") || "openai");
+export function getAiProviderConfig(feature?: AiCompletionRequest["feature"]): ProviderConfig | null {
+  const provider = parseProvider(envText("AI_PROVIDER") || "openrouter");
   const apiKey = configuredKey(provider);
   if (!apiKey) return null;
 
@@ -104,7 +108,8 @@ export function getAiProviderConfig(): ProviderConfig | null {
   const baseUrlRaw = envText("AI_BASE_URL") || defaults?.baseUrl || "";
   if (!baseUrlRaw) throw new Error("AI_BASE_URL is required for AI_PROVIDER=custom");
 
-  const model = envText("AI_MODEL") || defaults?.model || "";
+  const featureKey = feature === "test_coach" ? "AI_MODEL_TEST_COACH" : feature === "tools" ? "AI_MODEL_TOOLS" : "";
+  const model = (featureKey ? envText(featureKey) : "") || envText("AI_MODEL") || defaults?.model || "";
   if (!model) throw new Error("AI_MODEL is required for AI_PROVIDER=custom");
 
   const timeoutRaw = Number(envText("AI_REQUEST_TIMEOUT_MS") || 18_000);
@@ -115,8 +120,26 @@ export function getAiProviderConfig(): ProviderConfig | null {
     apiKey,
     baseUrl: normalizeBaseUrl(baseUrlRaw),
     model,
+    fallbackModels: provider === "openrouter"
+      ? (envText(feature === "test_coach" ? "AI_FALLBACK_MODELS_TEST_COACH" : "AI_FALLBACK_MODELS_TOOLS") || envText("AI_FALLBACK_MODELS"))
+          .split(",").map((item) => item.trim()).filter(Boolean).slice(0, 4)
+      : [],
     timeoutMs,
   };
+}
+
+export function getAiRoutingInfo(feature: "tools" | "test_coach") {
+  const provider = parseProvider(envText("AI_PROVIDER") || "openrouter");
+  const defaults = provider === "custom" ? null : PROVIDER_DEFAULTS[provider];
+  const featureModel = envText(feature === "test_coach" ? "AI_MODEL_TEST_COACH" : "AI_MODEL_TOOLS");
+  const model = featureModel || envText("AI_MODEL") || defaults?.model || "custom";
+  const fallbackModels = provider === "openrouter"
+    ? (envText(feature === "test_coach" ? "AI_FALLBACK_MODELS_TEST_COACH" : "AI_FALLBACK_MODELS_TOOLS") || envText("AI_FALLBACK_MODELS"))
+        .split(",").map((item) => item.trim()).filter(Boolean).slice(0, 4)
+    : [];
+  let configured = false;
+  try { configured = Boolean(getAiProviderConfig(feature)); } catch { configured = false; }
+  return { provider, model, fallbackModels, configured };
 }
 
 function assistantDisplayName(name: string, fallback: string) {
@@ -166,23 +189,28 @@ function readUsage(payload: unknown): AiCompletionResult["usage"] | undefined {
     promptTokens: number(data.prompt_tokens ?? data.input_tokens),
     completionTokens: number(data.completion_tokens ?? data.output_tokens),
     totalTokens: number(data.total_tokens),
+    costUsd: number(data.cost) ?? (typeof data.cost_details === "object" && data.cost_details !== null
+      ? number((data.cost_details as Record<string, unknown>).upstream_inference_cost)
+      : undefined),
   };
 }
 
 function buildProviderBody(config: ProviderConfig, request: AiCompletionRequest) {
-  const maxTokens = Math.min(420, Math.max(80, request.maxOutputTokens ?? 240));
+  const maxTokens = Math.min(4_096, Math.max(1, request.maxOutputTokens ?? 240));
   const body: Record<string, unknown> = {
     model: config.model,
     messages: request.messages,
     stream: false,
     temperature: Math.min(0.7, Math.max(0, request.temperature ?? 0.2)),
   };
+  if (config.provider === "openrouter" && config.fallbackModels.length) body.models = [config.model, ...config.fallbackModels];
 
   if (config.provider === "openai") {
     body.max_completion_tokens = maxTokens;
     body.user = safetyUserId(request.safetyUserId);
   } else {
     body.max_tokens = maxTokens;
+    if (config.provider === "openrouter") body.user = safetyUserId(request.safetyUserId);
   }
 
   // Gemini 3.x reasoning cannot be fully disabled. For this short tutoring flow,
@@ -209,7 +237,7 @@ function buildProviderBody(config: ProviderConfig, request: AiCompletionRequest)
 }
 
 export async function completeAiChat(request: AiCompletionRequest): Promise<AiCompletionResult> {
-  const config = getAiProviderConfig();
+  const config = getAiProviderConfig(request.feature);
   if (!config) throw new Error("AI_NOT_CONFIGURED");
 
   const response = await fetch(chatEndpoint(config.baseUrl), {
@@ -225,7 +253,7 @@ export async function completeAiChat(request: AiCompletionRequest): Promise<AiCo
         : {}),
     },
     body: JSON.stringify(buildProviderBody(config, request)),
-    signal: AbortSignal.timeout(config.timeoutMs),
+    signal: request.signal ? AbortSignal.any([request.signal, AbortSignal.timeout(config.timeoutMs)]) : AbortSignal.timeout(config.timeoutMs),
     cache: "no-store",
   });
 

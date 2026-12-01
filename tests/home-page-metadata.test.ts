@@ -24,10 +24,12 @@ test("homepage is calm, telegram-forward, and uses content-first cards", () => {
   assert.match(source, /id="platform-content"/);
 });
 
-test("header always renders the colored brand logo", () => {
+test("header switches to the white brand logo in dark mode", () => {
   const source = read("components/Header.tsx");
   assert.match(source, /src="\/brand\/logo\.svg"/);
-  assert.doesNotMatch(source, /logo-white\.svg/);
+  assert.match(source, /src="\/brand\/logo-white\.svg"/);
+  assert.match(source, /dark:hidden/);
+  assert.match(source, /dark:block/);
 });
 
 test("page titles keep the platform suffix while the homepage stays the platform name", () => {
@@ -50,8 +52,8 @@ test("every app page declares page metadata", () => {
 test("Arabic SEO titles match the visible navigation/page names", () => {
   const messages = JSON.parse(read("messages/ar.json"));
   assert.equal(messages.Seo.home.title, "منصة أ. غشام التعليمية");
-  assert.equal(messages.Seo.books.title, "الكتب");
-  assert.equal(messages.Seo.lessons.title, "الشروحات");
+  assert.equal(messages.Seo.books.title, "صندوقي");
+  assert.equal(messages.Seo.lessons.title, "شروحاتي");
   assert.equal(messages.Home.foundationTitle, "كتب التأسيس");
   assert.equal(messages.Home.collectionsTitle, "كتب التجميعات");
   assert.equal(messages.Home.standardizedTitle, "كتب الاختبار المقنن وبحر الأسئلة");

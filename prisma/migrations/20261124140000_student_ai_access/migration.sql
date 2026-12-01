@@ -1,0 +1,2 @@
+ALTER TABLE `user`
+  ADD COLUMN `aiBlocked` BOOLEAN NOT NULL DEFAULT false;

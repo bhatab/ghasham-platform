@@ -124,10 +124,44 @@ export async function saveLessonVideo(formData: FormData): Promise<void> {
   const existingCount = await prisma.lessonVideo.count({ where: { lessonId } });
   await prisma.lessonVideo.upsert({
     where: { lessonId_instructorId: { lessonId, instructorId } },
-    create: { lessonId, instructorId, youtubeVideoId, isDefault: false, sortOrder: (existingCount + 1) * 10 },
-    update: { youtubeVideoId, isDefault: false },
+    create: { lessonId, instructorId, youtubeVideoId, provider: "youtube", status: "ready", approvedAt: new Date(), isDefault: false, sortOrder: (existingCount + 1) * 10 },
+    update: { youtubeVideoId, provider: "youtube", opencastEventId: null, streamingFlavor: null, durationSeconds: null, status: "ready", approvedAt: new Date(), processedAt: null, isDefault: false },
   });
   refreshCourseLessonAdmin(context.lesson.section.curriculum.courseId, context.lesson.section.curriculumId);
+}
+
+export async function saveOpenCastLessonVideo(formData: FormData): Promise<void> {
+  const lessonId = String(formData.get("lessonId") ?? "");
+  const instructorId = String(formData.get("instructorId") ?? "");
+  const eventId = String(formData.get("opencastEventId") ?? "").trim();
+  const context = await getLessonAdminContext(lessonId);
+  if (!context || !instructorId || !/^[a-zA-Z0-9_-]{1,191}$/.test(eventId)) return;
+  const instructor = await prisma.instructor.findFirst({
+    where: { id: instructorId, courseId: context.lesson.section.curriculum.courseId, subject: context.lesson.section.curriculum.subject, isActive: true },
+    select: { id: true },
+  });
+  if (!instructor) return;
+  const existingCount = await prisma.lessonVideo.count({ where: { lessonId } });
+  await prisma.lessonVideo.upsert({
+    where: { lessonId_instructorId: { lessonId, instructorId } },
+    create: { lessonId, instructorId, youtubeVideoId: null, provider: "opencast", opencastEventId: eventId, status: "uploaded", isDefault: false, sortOrder: (existingCount + 1) * 10 },
+    update: { youtubeVideoId: null, provider: "opencast", opencastEventId: eventId, streamingFlavor: null, durationSeconds: null, status: "uploaded", processedAt: null, approvedAt: null, isDefault: false },
+  });
+  refreshCourseLessonAdmin(context.lesson.section.curriculum.courseId, context.lesson.section.curriculumId);
+}
+
+export async function approveOpenCastLessonVideo(formData: FormData): Promise<void> {
+  const videoId = String(formData.get("videoId") ?? "");
+  const video = await prisma.lessonVideo.findUnique({
+    where: { id: videoId },
+    select: { provider: true, status: true, opencastEventId: true, lesson: { select: { id: true, section: { select: { curriculumId: true, curriculum: { select: { courseId: true } } } } } } },
+  });
+  if (!video || video.provider !== "opencast" || video.status !== "waiting_approval" || !video.opencastEventId) return;
+  const courseId = video.lesson.section.curriculum.courseId;
+  const guard = await getAdminCourseActor(courseId, { permission: "COURSES_EDIT" });
+  if (!guard) return;
+  await prisma.lessonVideo.updateMany({ where: { id: videoId, provider: "opencast", status: "waiting_approval", opencastEventId: video.opencastEventId }, data: { status: "ready", approvedAt: new Date() } });
+  refreshCourseLessonAdmin(courseId, video.lesson.section.curriculumId);
 }
 
 export async function approveTeacherExplanation(formData: FormData): Promise<void> {
@@ -143,8 +177,8 @@ export async function approveTeacherExplanation(formData: FormData): Promise<voi
   await prisma.$transaction(async (tx) => {
     await tx.lessonVideo.upsert({
       where: { lessonId_instructorId: { lessonId, instructorId } },
-      create: { lessonId, instructorId, youtubeVideoId, isDefault: false, sortOrder: (existingCount + 1) * 10 },
-      update: { youtubeVideoId, isDefault: false },
+      create: { lessonId, instructorId, youtubeVideoId, provider: "youtube", status: "ready", approvedAt: new Date(), isDefault: false, sortOrder: (existingCount + 1) * 10 },
+      update: { youtubeVideoId, provider: "youtube", opencastEventId: null, streamingFlavor: null, durationSeconds: null, status: "ready", approvedAt: new Date(), processedAt: null, isDefault: false },
     });
     if (submissionId) await tx.telegramTeacherSubmission.updateMany({ where: { id: submissionId, lessonId, status: "pending" }, data: { status: "approved", rejectionReason: null } });
   });

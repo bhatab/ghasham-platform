@@ -231,6 +231,24 @@ export const toolsAiIpRateLimit = resilientLimiter({
   fallback: "deny",
 });
 
+// These shared limits apply across every AI surface, so moving between the
+// exam tutor and study tools cannot multiply a student's request allowance.
+export const aiAccountRateLimit = resilientLimiter({
+  prefix: "ratelimit:ai-account",
+  limit: boundedEnvLimit("AI_ACCOUNT_PER_MINUTE", 8, 1, 30),
+  window: "1 m",
+  windowMs: 60 * 1_000,
+  fallback: "deny",
+});
+
+export const aiAccountDailyRateLimit = resilientLimiter({
+  prefix: "ratelimit:ai-account-daily",
+  limit: boundedEnvLimit("AI_ACCOUNT_PER_DAY", 100, 10, 500),
+  window: "24 h",
+  windowMs: 24 * 60 * 60 * 1_000,
+  fallback: "deny",
+});
+
 
 export const lessonQuestionRateLimit = resilientLimiter({
   prefix: "ratelimit:lesson-question",

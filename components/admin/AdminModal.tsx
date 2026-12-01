@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useRef, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -13,6 +13,7 @@ interface AdminModalProps {
   children: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
   autoCloseOnSubmit?: boolean;
+  closeOnInteractOutside?: boolean;
 }
 
 const subscribeNoop = () => () => undefined;
@@ -26,9 +27,10 @@ const modalSizes = {
   xl: "sm:max-w-[1140px]",
 } as const;
 
-export function AdminModal({ title, trigger, children, size = "md", autoCloseOnSubmit = true }: AdminModalProps) {
+export function AdminModal({ title, trigger, children, size = "md", autoCloseOnSubmit = true, closeOnInteractOutside = true }: AdminModalProps) {
   const t = useTranslations("Common");
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const titleId = useId();
   const portalReady = useSyncExternalStore(subscribeNoop, getClientSnapshot, getServerSnapshot);
 
@@ -39,9 +41,18 @@ export function AdminModal({ title, trigger, children, size = "md", autoCloseOnS
     window.setTimeout(() => {
       dialog.close();
       delete dialog.dataset.closing;
+      setIsOpen(false);
       document.dispatchEvent(new CustomEvent("admin-modal-closed"));
     }, 150);
   }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const onSuccessfulSubmit = () => closeModal();
+    dialog.addEventListener("admin-modal-submit-success", onSuccessfulSubmit);
+    return () => dialog.removeEventListener("admin-modal-submit-success", onSuccessfulSubmit);
+  }, [closeModal]);
 
   const openModal = (event?: MouseEvent<HTMLSpanElement>) => {
     const dialog = dialogRef.current;
@@ -50,6 +61,7 @@ export function AdminModal({ title, trigger, children, size = "md", autoCloseOnS
       if (!dialogRef.current || dialogRef.current.open) return;
       delete dialogRef.current.dataset.closing;
       dialogRef.current.showModal();
+      setIsOpen(true);
     };
     if (event?.currentTarget.closest("[data-admin-actions-menu-content=true]")) {
       window.setTimeout(show, 0);
@@ -71,11 +83,11 @@ export function AdminModal({ title, trigger, children, size = "md", autoCloseOnS
       aria-labelledby={titleId}
       onSubmitCapture={handleSubmitCapture}
       onClick={(event) => {
-        if (event.target === event.currentTarget) closeModal();
+        if (closeOnInteractOutside && event.target === event.currentTarget) closeModal();
       }}
       onCancel={(event) => {
         event.preventDefault();
-        closeModal();
+        if (closeOnInteractOutside) closeModal();
       }}
       className={cn(
         "admin-modal fixed inset-0 m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] overflow-visible rounded-2xl border border-border bg-card p-0 text-card-foreground shadow-2xl backdrop:bg-slate-950/55 backdrop:backdrop-blur-[2px] open:flex open:flex-col sm:max-h-[min(86dvh,820px)]",
@@ -95,7 +107,7 @@ export function AdminModal({ title, trigger, children, size = "md", autoCloseOnS
           <X className="size-5" />
         </button>
       </div>
-      <div className="admin-modal-body min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
+      {isOpen && <div className="admin-modal-body min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>}
     </dialog>
   );
 

@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import { updateLessonProgress } from "@/actions/lessons";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { useToast } from "@/components/ui/Toast";
+import { OpenCastPlayer } from "@/components/media/OpenCastPlayer";
 
 interface YoutubePlayer {
   playVideo(): void;
@@ -50,7 +51,13 @@ declare global {
 
 type VideoOption = {
   id: string;
-  youtubeVideoId: string;
+  youtubeVideoId: string | null;
+  provider?: string;
+  mediaVideoId?: string | null;
+  durationSeconds?: number | null;
+  status?: string;
+  startSeconds?: number | null;
+  endSeconds?: number | null;
   instructorId: string;
   instructorName: string;
   isDefault: boolean;
@@ -124,17 +131,21 @@ export function LessonPlayerPanel(props: Props) {
 
   return (
     <div className="space-y-3">
-      <CustomYoutubePlayer
-        key={selectedVideo?.youtubeVideoId ?? "empty"}
-        lessonId={props.lessonId}
-        youtubeVideoId={selectedVideo?.youtubeVideoId ?? null}
-        curriculumName={props.curriculumName}
-        sectionName={props.sectionName}
-        lessonName={props.lessonName}
-        initialWatchedSeconds={props.initialWatchedSeconds}
-        initiallyCompleted={props.initiallyCompleted}
-        trackProgress={trackProgress}
-      />
+      {selectedVideo?.provider === "opencast" && selectedVideo.mediaVideoId ? (
+        <OpenCastPlayer key={`${selectedVideo.mediaVideoId}:${selectedVideo.startSeconds ?? 0}:${selectedVideo.endSeconds ?? "end"}`} videoId={selectedVideo.mediaVideoId} startSeconds={selectedVideo.startSeconds ?? 0} endSeconds={selectedVideo.endSeconds ?? null} lessonId={props.lessonId} initialWatchedSeconds={props.initialWatchedSeconds} initiallyCompleted={props.initiallyCompleted} trackProgress={trackProgress} />
+      ) : (
+        <CustomYoutubePlayer
+          key={selectedVideo?.youtubeVideoId ?? "empty"}
+          lessonId={props.lessonId}
+          youtubeVideoId={selectedVideo?.youtubeVideoId ?? null}
+          curriculumName={props.curriculumName}
+          sectionName={props.sectionName}
+          lessonName={props.lessonName}
+          initialWatchedSeconds={props.initialWatchedSeconds}
+          initiallyCompleted={props.initiallyCompleted}
+          trackProgress={trackProgress}
+        />
+      )}
 
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -464,17 +475,17 @@ function CustomYoutubePlayer({
       )}
 
       {(!started || !youtubeVideoId) && (
-        <div className="absolute inset-0 z-10 grid place-items-center bg-gradient-to-br from-background via-card to-muted p-6 text-center text-foreground">
-          <div className="max-w-xl">
-            <Image src="/brand/logo.svg" alt="Ghasham" width={160} height={72} className="mx-auto h-16 w-auto object-contain sm:h-20" priority />
-            <p className="mt-4 text-lg font-black sm:text-2xl">{curriculumName}</p>
-            <p className="mt-2 text-sm font-bold text-muted-foreground sm:text-base">{sectionName}: {lessonName}</p>
+        <div className="absolute inset-0 z-10 grid place-items-center bg-gradient-to-br from-background via-card to-muted p-4 text-center text-foreground sm:p-6">
+          <div className="w-full max-w-xl">
+            <Image src="/brand/logo.svg" alt="Ghasham" width={160} height={72} className="mx-auto h-12 w-auto object-contain sm:h-16 md:h-20" priority />
+            <p className="mt-2 line-clamp-2 text-base font-black sm:mt-4 sm:text-2xl">{curriculumName}</p>
+            <p className="mt-1 line-clamp-2 text-xs font-bold text-muted-foreground sm:mt-2 sm:text-base">{sectionName}: {lessonName}</p>
             {youtubeVideoId ? (
-              <button type="button" disabled={!ready} onClick={playPause} className="mx-auto mt-6 grid size-14 cursor-pointer place-items-center rounded-full bg-brand text-white shadow-lg hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 sm:size-16">
-                <Play className="size-6 fill-current sm:size-7" />
+              <button type="button" disabled={!ready} onClick={playPause} className="mx-auto mt-3 grid size-12 cursor-pointer place-items-center rounded-full bg-brand text-white shadow-lg hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 sm:mt-6 sm:size-16">
+                <Play className="size-5 fill-current sm:size-7" />
               </button>
             ) : (
-              <div className="mt-6 rounded-2xl border border-dashed border-border bg-background/70 p-4">
+              <div className="mx-auto mt-4 max-w-xs rounded-2xl border border-dashed border-border bg-background/70 p-3 sm:mt-6 sm:p-4">
                 <p className="font-black">{t("videoUnavailable")}</p>
               </div>
             )}

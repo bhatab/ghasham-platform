@@ -15,11 +15,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tes
       question: {
         select: {
           explanationVideos: {
-            where: { instructor: { isActive: true } },
+            where: {
+              instructor: { isActive: true },
+              OR: [
+                { youtubeVideoId: { not: null } },
+                { lessonVideo: { is: { provider: "opencast", status: "ready", approvedAt: { not: null }, opencastEventId: { not: null } } } },
+              ],
+            },
             orderBy: [{ isDefault: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
             select: {
               id: true,
               youtubeVideoId: true,
+              startSeconds: true,
+              endSeconds: true,
+              lessonVideoId: true,
+              lessonVideo: { select: { provider: true, durationSeconds: true } },
               instructorId: true,
               isDefault: true,
               instructor: { select: { name: true } },
@@ -34,6 +44,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tes
   const videos = item.question.explanationVideos.map((video) => ({
     id: video.id,
     youtubeVideoId: video.youtubeVideoId,
+    provider: video.lessonVideoId ? (video.lessonVideo?.provider ?? "opencast") : "youtube",
+    mediaVideoId: video.lessonVideoId,
+    durationSeconds: video.lessonVideo?.durationSeconds ?? null,
+    startSeconds: video.startSeconds,
+    endSeconds: video.endSeconds,
     instructorId: video.instructorId,
     instructorName: video.instructor.name,
     isDefault: video.isDefault,

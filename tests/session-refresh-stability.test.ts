@@ -22,7 +22,16 @@ test("successful background refresh does not refresh the full React tree", () =>
 
 test("server auth can bridge an expired access cookie with a valid opaque refresh session", () => {
   const auth = source("lib/auth.ts");
+  const profileActions = source("features/auth/server/current-user.ts");
+  const devices = source("lib/devices.ts");
   assert.match(auth, /hashRefreshToken\(refreshToken\)/);
   assert.match(auth, /session\.isRevoked \|\| session\.expiresAt <= new Date\(\)/);
+  assert.match(auth, /async function mapUnbannedCurrentUser/);
+  assert.match(auth, /if \(payload\?\.userId\)[\s\S]*?return mapUnbannedCurrentUser\(user\)/);
+  assert.match(auth, /return mapUnbannedCurrentUser\(session\.user\)/);
   assert.match(auth, /const banned = await prisma\.bannedUsers\.findUnique/);
+  assert.match(profileActions, /const user = await getCurrentUser\(\)/);
+  assert.match(devices, /const user = await getCurrentUser\(\)/);
+  assert.doesNotMatch(profileActions, /verifyToken/);
+  assert.doesNotMatch(devices, /verifyToken/);
 });

@@ -65,30 +65,48 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
   if (body.title !== undefined) data.title = body.title.replace(/\s+/g, " ");
 
-  if (body.question_id !== undefined && body.flagged !== undefined) {
-    const questionId = body.question_id;
-    const updated = await prisma.trainingTestQuestion.updateMany({
+  const result = await prisma.$transaction(async (tx) => {
+    const updated = await tx.trainingTest.updateMany({
       where: {
-        testId: test.id,
-        questionId,
-        ...(sectionBounds ? { position: { gte: sectionBounds.startPosition, lte: sectionBounds.endPosition } } : {}),
+        id: test.id,
+        status: "active",
+        ...(sectionBounds ? {
+          currentPosition: { gte: sectionBounds.startPosition, lte: sectionBounds.endPosition },
+          expiresAt: { gt: new Date() },
+        } : {}),
       },
-      data: { isFlagged: body.flagged, visitedAt: new Date() },
+      data: { lastActivityAt: data.lastActivityAt },
     });
-    if (!updated.count) return NextResponse.json({ error: sectionBounds ? "MOCK_SECTION_LOCKED" : "QUESTION_NOT_IN_TEST" }, { status: 404 });
-  }
+    if (!updated.count) return { error: "TEST_STATE_CHANGED", status: 409 } as const;
 
-  await prisma.trainingTest.update({ where: { id: test.id }, data });
-  if (data.currentPosition !== undefined) {
-    await prisma.trainingTestQuestion.updateMany({
-      where: { testId: test.id, position: data.currentPosition, visitedAt: null },
-      data: { visitedAt: new Date() },
+    if (body.question_id !== undefined && body.flagged !== undefined) {
+      const flagged = await tx.trainingTestQuestion.updateMany({
+        where: {
+          testId: test.id,
+          questionId: body.question_id,
+          ...(sectionBounds ? { position: { gte: sectionBounds.startPosition, lte: sectionBounds.endPosition } } : {}),
+        },
+        data: { isFlagged: body.flagged, visitedAt: data.lastActivityAt },
+      });
+      if (!flagged.count) {
+        return { error: sectionBounds ? "MOCK_SECTION_LOCKED" : "QUESTION_NOT_IN_TEST", status: 404 } as const;
+      }
+    }
+
+    if (data.currentPosition !== undefined) {
+      await tx.trainingTestQuestion.updateMany({
+        where: { testId: test.id, position: data.currentPosition, visitedAt: null },
+        data: { visitedAt: data.lastActivityAt },
+      });
+    }
+    const flaggedCount = await tx.trainingTestQuestion.count({ where: { testId: test.id, isFlagged: true } });
+    await tx.trainingTest.update({
+      where: { id: test.id },
+      data: { ...data, ...(typeof body.flagged === "boolean" ? { flaggedCount } : {}) },
     });
-  }
-  const flaggedCount = await prisma.trainingTestQuestion.count({ where: { testId: test.id, isFlagged: true } });
-  if (typeof body.flagged === "boolean") {
-    await prisma.trainingTest.update({ where: { id: test.id }, data: { flaggedCount } });
-  }
+    return { flaggedCount };
+  });
+  if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
 
-  return NextResponse.json({ ok: true, flagged_count: flaggedCount }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ ok: true, flagged_count: result.flaggedCount }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -20,6 +20,7 @@ import { useState } from "react";
 
 import { getDateLocale, getNumberLocale } from "@/i18n/format";
 import { cn } from "@/lib/utils";
+import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 
 type Badge = {
   key: string;
@@ -78,7 +79,7 @@ const SOURCE_LABELS = {
   admin_adjustment: "sources.admin_adjustment",
 } as const;
 
-export function CompetitionExperience({ profile, leaderboard }: { profile: Profile; leaderboard: Leaderboard }) {
+export function CompetitionExperience({ profile, leaderboard, userId }: { profile: Profile; leaderboard: Leaderboard; userId: string }) {
   const t = useTranslations("Competition");
   const locale = useLocale();
   const [tab, setTab] = useState<Tab>("overview");
@@ -170,6 +171,7 @@ export function CompetitionExperience({ profile, leaderboard }: { profile: Profi
       )}
 
       {tab === "leaderboard" && (
+        <OfflinePageGuard policy="leaderboard" userId={userId}>
         <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
             <div>
@@ -206,6 +208,7 @@ export function CompetitionExperience({ profile, leaderboard }: { profile: Profi
             <Empty icon={Trophy} title={t("emptyLeaderboard")} body={t("emptyLeaderboardBody")} />
           )}
         </section>
+        </OfflinePageGuard>
       )}
 
       {tab === "badges" && (

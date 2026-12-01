@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+console_user="$(/usr/bin/stat -f '%Su' /dev/console)"
+if [ -z "$console_user" ] || [ "$console_user" = "root" ] || [ "$console_user" = "loginwindow" ]; then
+  echo "Open this installer from the Mac user account that runs Word."
+  exit 1
+fi
+user_home="$(/usr/bin/dscl . -read "/Users/$console_user" NFSHomeDirectory | /usr/bin/awk '{print $2}')"
+bundle="/Library/Application Support/GhashamWordCopy"
+user_app="$user_home/Library/Application Support/Ghasham/WordCopy"
+if [ ! -x "$bundle/GhashamWordCopyHost" ]; then
+  echo "The local Ghasham Word helper was not installed."
+  exit 1
+fi
+/bin/mkdir -p "$user_app"
+/usr/bin/install -m 0755 "$bundle/GhashamWordCopyHost" "$user_app/GhashamWordCopyHost"
+/bin/cp "$bundle/GhashamWordCopyHost.dll" "$bundle/GhashamWordCopyHost.deps.json" "$bundle/GhashamWordCopyHost.runtimeconfig.json" "$user_app/"
+/bin/cp -R "$bundle/host" "$user_app/"
+/bin/cp -R "$bundle/shared" "$user_app/"
+/usr/sbin/chown -R "$console_user" "$user_app"
+/usr/bin/sudo -u "$console_user" /usr/bin/env DOTNET_ROOT="$user_app" DOTNET_MULTILEVEL_LOOKUP=0 GHASHAM_WORDCOPY_HOME="$user_app" "$user_app/GhashamWordCopyHost" --install-local
+/bin/rm -rf "$bundle"
+echo "Installed Ghasham Word copy helper for $console_user. Restart Word to show the ribbon button."

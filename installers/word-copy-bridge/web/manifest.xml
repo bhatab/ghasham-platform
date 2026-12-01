@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xsi:type="TaskPaneApp">
+  <Id>7f5dbbaa-40af-4a89-a0f7-a2397e9e3404</Id>
+  <Version>1.1.3.0</Version>
+  <ProviderName>منصة أ. غشام التعليمية</ProviderName>
+  <DefaultLocale>ar-SA</DefaultLocale>
+  <DisplayName DefaultValue="النسخ إلى منصة أ. غشام" />
+  <Description DefaultValue="نسخ الأسئلة والمعادلات من Word إلى منصة أ. غشام بصيغة قابلة للتحرير." />
+  <IconUrl DefaultValue="https://localhost:43871/word-copy-bridge/icon.png" />
+  <HighResolutionIconUrl DefaultValue="https://localhost:43871/word-copy-bridge/icon.png" />
+  <SupportUrl DefaultValue="https://localhost:43871/word-copy-bridge/" />
+  <AppDomains><AppDomain>https://localhost:43871</AppDomain></AppDomains>
+  <Hosts><Host Name="Document" /></Hosts>
+  <DefaultSettings><SourceLocation DefaultValue="https://localhost:43871/word-copy-bridge/taskpane.html" /></DefaultSettings>
+  <Permissions>ReadDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Document">
+        <DesktopFormFactor>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="GhashamWordCopyGroup">
+                <Label resid="groupLabel" />
+                <Icon>
+                  <bt:Image size="16" resid="icon16" />
+                  <bt:Image size="32" resid="icon32" />
+                  <bt:Image size="80" resid="icon80" />
+                </Icon>
+                <Control xsi:type="Button" id="GhashamWordCopyOpenButton">
+                  <Label resid="buttonLabel" />
+                  <Supertip><Title resid="buttonLabel" /><Description resid="buttonDescription" /></Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="icon16" />
+                    <bt:Image size="32" resid="icon32" />
+                    <bt:Image size="80" resid="icon80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane"><TaskpaneId>GhashamWordCopyPane</TaskpaneId><SourceLocation resid="taskpaneUrl" /></Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="icon16" DefaultValue="https://localhost:43871/word-copy-bridge/icon-16.png" />
+        <bt:Image id="icon32" DefaultValue="https://localhost:43871/word-copy-bridge/icon-32.png" />
+        <bt:Image id="icon80" DefaultValue="https://localhost:43871/word-copy-bridge/icon-80.png" />
+      </bt:Images>
+      <bt:Urls><bt:Url id="taskpaneUrl" DefaultValue="https://localhost:43871/word-copy-bridge/taskpane.html" /></bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="groupLabel" DefaultValue="منصة أ. غشام" />
+        <bt:String id="buttonLabel" DefaultValue="نسخ السؤال" />
+      </bt:ShortStrings>
+      <bt:LongStrings><bt:String id="buttonDescription" DefaultValue="تحويل السؤال المحدد في Word ونسخه إلى المنصة مع المعادلات القابلة للتحرير." /></bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

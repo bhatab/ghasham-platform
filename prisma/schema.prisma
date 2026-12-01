@@ -42,6 +42,8 @@ model User {
   trainingMutations         TrainingTestAnswerMutation[]
   reviewBoxes               ReviewBox[]
   xpEvents                  StudentXpEvent[]
+  aiUsageEvents             AiUsageEvent[]
+  aiBlocked                 Boolean          @default(false)
 
   @@index([deletionScheduledFor])
   @@index([competitionBanned])
@@ -76,6 +78,85 @@ model ApiTokens {
   updatedAt    DateTime @updatedAt
 
   @@map("api_tokens")
+}
+
+model SallaWebhookEvent {
+  id        String   @id @db.VarChar(64)
+  event     String   @db.VarChar(120)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("salla_webhook_events")
+}
+
+model AiGovernanceSettings {
+  id                       String   @id @default("global") @db.VarChar(32)
+  enabled                  Boolean  @default(true)
+  bannerEnabled            Boolean  @default(false)
+  bannerMessageAr          String?  @db.VarChar(500)
+  bannerMessageEn          String?  @db.VarChar(500)
+  monthlyGlobalTokenLimit  Int      @default(10000000)
+  monthlyUserTokenLimit    Int      @default(100000)
+  maxContextTokens         Int      @default(12000)
+  maxOutputTokens          Int      @default(320)
+  updatedById              String?  @db.VarChar(191)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@map("ai_governance_settings")
+}
+
+model AiUsageEvent {
+  id                    String   @id @default(cuid()) @db.VarChar(191)
+  requestId             String   @unique @db.VarChar(64)
+  userId                String?  @db.VarChar(191)
+  feature               String   @db.VarChar(40)
+  examId                String?  @db.VarChar(191)
+  questionId            String?  @db.VarChar(191)
+  provider              String   @db.VarChar(40)
+  model                 String   @db.VarChar(160)
+  status                String   @db.VarChar(24)
+  promptTokens          Int      @default(0)
+  completionTokens      Int      @default(0)
+  totalTokens           Int      @default(0)
+  estimatedUsage        Boolean  @default(false)
+  costUsd               Float?
+  latencyMs             Int?
+  createdAt             DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt, feature])
+  @@index([userId, createdAt])
+  @@index([examId, questionId, createdAt])
+  @@index([status, createdAt])
+  @@map("ai_usage_events")
+}
+
+model AiMonthlyUsage {
+  id         String   @id @db.VarChar(64)
+  scopeKey   String   @db.VarChar(220)
+  periodStart DateTime @db.Date
+  usedTokens Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([scopeKey, periodStart])
+  @@index([periodStart, scopeKey])
+  @@map("ai_monthly_usage")
+}
+
+model AiTokenReservation {
+  id             String    @id @db.VarChar(64)
+  userScope      String    @db.VarChar(220)
+  periodStart    DateTime  @db.Date
+  reservedTokens Int
+  actualTokens   Int?
+  settledAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userScope, periodStart])
+  @@index([settledAt, createdAt])
+  @@map("ai_token_reservations")
 }
 
 model AvailableCourses {
@@ -245,10 +326,15 @@ model PracticeQuestion {
   versionGroupId String                     @default(cuid()) @db.VarChar(64)
   versionNumber  Int                        @default(1)
   prompt         String                     @db.Text
+  promptContent  Json?
   optionA        String                     @db.Text
+  optionAContent Json?
   optionB        String                     @db.Text
+  optionBContent Json?
   optionC        String                     @db.Text
+  optionCContent Json?
   optionD        String                     @db.Text
+  optionDContent Json?
   correctOption  Int
   imageData      Bytes?                     @db.LongBlob
   imageMimeType  String?                    @db.VarChar(80)
@@ -266,11 +352,27 @@ model PracticeQuestion {
   mutations         TrainingTestAnswerMutation[]
   reviewBoxItems    ReviewBoxQuestion[]
   explanationVideos PracticeQuestionExplanationVideo[]
+  contentAssets     PracticeQuestionContentAsset[]
 
   @@unique([versionGroupId, versionNumber])
   @@index([lessonId, isActive, sortOrder])
   @@index([authorId])
   @@map("practice_questions")
+}
+
+model PracticeQuestionContentAsset {
+  id        String   @id @default(cuid()) @db.VarChar(191)
+  questionId String  @db.VarChar(191)
+  data      Bytes    @db.LongBlob
+  mimeType  String   @db.VarChar(80)
+  fileName  String   @db.VarChar(180)
+  altText   String   @default("") @db.VarChar(300)
+  createdAt DateTime @default(now())
+
+  question PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, createdAt])
+  @@map("practice_question_content_assets")
 }
 
 model TrainingTest {
@@ -283,6 +385,9 @@ model TrainingTest {
   status               TrainingTestStatus       @default(active)
   contentGroupId       String?                  @db.VarChar(64)
   generationMode       String                   @default("custom") @db.VarChar(32)
+  origin               String                   @default("online") @db.VarChar(16)
+  offlineAttemptId     String?                  @unique @db.VarChar(64)
+  offlineDeviceId      String?                  @db.VarChar(64)
   engineVersion        Int                      @default(1)
   selectedSubjects     Json
   selectedLessonIds    Json
@@ -330,6 +435,7 @@ model TrainingTest {
   @@index([userId, status, expiresAt])
   @@index([userId, paperCode, status])
   @@index([courseId, createdAt])
+  @@index([userId, offlineDeviceId, status])
   @@map("training_tests")
 }
 
@@ -469,7 +575,10 @@ model PracticeQuestionExplanationVideo {
   id             String   @id @default(cuid())
   questionId     String
   instructorId   String
-  youtubeVideoId String   @db.VarChar(32)
+  youtubeVideoId String?  @db.VarChar(32)
+  lessonVideoId  String?
+  startSeconds   Float?
+  endSeconds     Float?
   isDefault      Boolean  @default(false)
   sortOrder      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -477,10 +586,12 @@ model PracticeQuestionExplanationVideo {
 
   question   PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade, map: "pqev_question_fk")
   instructor Instructor       @relation(fields: [instructorId], references: [id], onDelete: Cascade, map: "pqev_instructor_fk")
+  lessonVideo LessonVideo?     @relation(fields: [lessonVideoId], references: [id], onDelete: Cascade, map: "pqev_lesson_video_fk")
 
   @@unique([questionId, instructorId], map: "pqev_question_instructor_uq")
   @@index([questionId, isDefault, sortOrder], map: "pqev_question_default_sort_idx")
   @@index([instructorId], map: "pqev_instructor_idx")
+  @@index([lessonVideoId], map: "pqev_lesson_video_idx")
   @@map("practice_question_explanation_videos")
 }
 
@@ -488,7 +599,15 @@ model LessonVideo {
   id             String   @id @default(cuid())
   lessonId       String
   instructorId   String
-  youtubeVideoId String   @db.VarChar(32)
+  youtubeVideoId String?  @db.VarChar(32)
+  provider       String   @default("youtube") @db.VarChar(20)
+  opencastEventId String? @db.VarChar(191)
+  streamingFlavor String? @db.VarChar(120)
+  durationSeconds Float?
+  status          String   @default("ready") @db.VarChar(32)
+  processedAt     DateTime?
+  approvedAt      DateTime?
+  downloadAllowed Boolean  @default(true)
   isDefault      Boolean  @default(false)
   sortOrder      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -496,10 +615,12 @@ model LessonVideo {
 
   lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   instructor Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  questionExplanations PracticeQuestionExplanationVideo[]
 
   @@unique([lessonId, instructorId])
   @@index([lessonId, isDefault, sortOrder])
   @@index([instructorId])
+  @@index([opencastEventId])
   @@map("lesson_videos")
 }
 

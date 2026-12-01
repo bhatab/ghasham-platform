@@ -23,7 +23,7 @@ function parseInline(line: string): InlinePart[] {
   return parts.length ? parts : [{ type: "text", value: line }];
 }
 
-function InlineMarkdown({ text }: { text: string }) {
+function InlineMarkdown({ text, trailing }: { text: string; trailing?: ReactNode }) {
   return (
     <>
       {parseInline(text).map((part, index) => {
@@ -35,14 +35,16 @@ function InlineMarkdown({ text }: { text: string }) {
         }
         return <Fragment key={index}><LatexText text={part.value} /></Fragment>;
       })}
+      {trailing}
     </>
   );
 }
 
-export function SafeAiMessage({ text, className }: { text: string; className?: string }) {
+export function SafeAiMessage({ text, className, trailing }: { text: string; className?: string; trailing?: ReactNode }) {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const lastContentLine = lines.findLastIndex((line) => line.trim().length > 0);
   const blocks: ReactNode[] = [];
-  let list: string[] = [];
+  let list: Array<{ text: string; trailing?: ReactNode }> = [];
 
   const flushList = () => {
     if (!list.length) return;
@@ -50,16 +52,16 @@ export function SafeAiMessage({ text, className }: { text: string; className?: s
     list = [];
     blocks.push(
       <ul key={`list-${blocks.length}`} className="my-1.5 list-disc space-y-1 ps-5">
-        {items.map((item, index) => <li key={index}><InlineMarkdown text={item} /></li>)}
+        {items.map((item, index) => <li key={index}><InlineMarkdown text={item.text} trailing={item.trailing} /></li>)}
       </ul>,
     );
   };
 
-  lines.forEach((rawLine) => {
+  lines.forEach((rawLine, lineIndex) => {
     const line = rawLine.trimEnd();
     const bullet = line.match(/^\s*[-*]\s+(.+)$/);
     if (bullet) {
-      list.push(bullet[1]);
+      list.push({ text: bullet[1], trailing: lineIndex === lastContentLine ? trailing : undefined });
       return;
     }
     flushList();
@@ -67,7 +69,7 @@ export function SafeAiMessage({ text, className }: { text: string; className?: s
       blocks.push(<div key={`space-${blocks.length}`} className="h-1" aria-hidden="true" />);
       return;
     }
-    blocks.push(<p key={`p-${blocks.length}`} className="my-1"><InlineMarkdown text={line} /></p>);
+    blocks.push(<p key={`p-${blocks.length}`} className="my-1"><InlineMarkdown text={line} trailing={lineIndex === lastContentLine ? trailing : undefined} /></p>);
   });
   flushList();
 
@@ -110,8 +112,11 @@ export function TypingSafeAiMessage({ text, className, onDone }: {
   const done = visibleLength >= target.length;
   return (
     <div className="relative">
-      <SafeAiMessage text={target.slice(0, visibleLength)} className={className} />
-      {!done && <span className="ms-0.5 inline-block h-4 w-0.5 animate-pulse rounded-full bg-current align-middle opacity-70" aria-hidden="true" />}
+      <SafeAiMessage
+        text={target.slice(0, visibleLength)}
+        className={className}
+        trailing={!done ? <span className="ms-0.5 inline-block h-4 w-0.5 animate-pulse rounded-full bg-current align-middle opacity-70" aria-hidden="true" /> : undefined}
+      />
     </div>
   );
 }

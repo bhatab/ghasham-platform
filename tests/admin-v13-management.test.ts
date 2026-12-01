@@ -22,7 +22,7 @@ test("admin sidebar removes course short codes and keeps competition inside cour
   assert.doesNotMatch(sidebar, /\{course\.shortCode\}<\/span>/);
   assert.match(
     sidebar,
-    /href: `\/admin\/courses\/\$\{currentCourse\.id\}\/competition`/,
+    /href: `\/admin\/courses\/\$\{activeCourse\.id\}\/competition`/,
   );
 });
 

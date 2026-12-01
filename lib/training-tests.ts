@@ -29,7 +29,7 @@ export { TRAINING_TEST_MAX_QUESTIONS, TRAINING_TEST_WINDOW_RADIUS };
 export type { RevealMode, TrainingQuestionPayload, TrainingSessionSnapshot };
 export type TrainingTestSubject = TestPrepSubjectKey;
 
-async function ensureTrainingTestXp(
+export async function ensureTrainingTestXp(
   userId: string,
   test: CompletedTrainingTest,
 ) {
@@ -496,10 +496,15 @@ export async function getTrainingQuestionWindow({
             select: {
               id: true,
               prompt: true,
+              promptContent: true,
               optionA: true,
+              optionAContent: true,
               optionB: true,
+              optionBContent: true,
               optionC: true,
+              optionCContent: true,
               optionD: true,
+              optionDContent: true,
               correctOption: true,
               imageMimeType: true,
               _count: { select: { explanationVideos: true } },
@@ -556,7 +561,9 @@ export async function getTrainingQuestionWindow({
       id: item.questionId,
       position: item.position,
       prompt: item.question.prompt,
+      promptContent: item.question.promptContent,
       options: order.map((canonicalIndex) => canonical[canonicalIndex] ?? ""),
+      optionsContent: order.map((canonicalIndex) => [item.question.optionAContent, item.question.optionBContent, item.question.optionCContent, item.question.optionDContent][canonicalIndex]),
       imageUrl: item.question.imageMimeType
         ? `/api/tests/training/${test.id}/questions/${item.question.id}/image?v=${item.question.updatedAt.getTime()}`
         : null,

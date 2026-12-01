@@ -108,6 +108,7 @@ export function getPrivatePageMetadata(title: string): Metadata {
 type AdminTitleKey =
   | "dashboardTitle"
   | "settingsTitle"
+  | "aiGovernanceTitle"
   | "studentsTitle"
   | "studentDetailsPage"
   | "pendingStudentDetails"

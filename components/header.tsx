@@ -8,6 +8,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import {
   BookCopy,
+  BookOpen,
+  CloudDownload,
+  ChartNoAxesCombined,
   ChevronDown,
   ClipboardCheck,
   FileCode,
@@ -16,16 +19,19 @@ import {
   Monitor,
   MonitorSmartphone,
   Moon,
+  ShoppingBag,
+  Wrench,
   ShieldCheck,
   Sun,
   User as UserIcon,
-  X,
 } from "lucide-react";
 
 import { logout } from "@/actions/auth";
 import { updatePreferredLocale } from "@/actions/preferences";
 import type { CurrentUser } from "@/lib/auth";
 import { setClientCookie } from "@/lib/browser/cookies";
+import { siteConfig } from "@/lib/site-config";
+import { OfflineAwareLink } from "@/components/OfflineAwareLink";
 import { getAddressingGender } from "@/i18n/gender";
 import { Avatar } from "@/components/ui/Avatar";
 import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
@@ -41,8 +47,9 @@ import {
 
 
 const futureLinks = {
+  books: "/books",
   lessons: "/lessons",
-  plans: "/#plans",
+  plans: "/plans",
   tools: "/tools",
   freeContent: "/free-content",
   trainingTests: "/tests/training",
@@ -50,15 +57,15 @@ const futureLinks = {
   competition: "/competition",
 } as const;
 
-export default function Header({ user }: { user: CurrentUser | null }) {
+export default function Header({ user, hasActiveCourse = false }: { user: CurrentUser | null; hasActiveCourse?: boolean }) {
   const { theme, setTheme } = useTheme();
   const locale = useLocale();
   const t = useTranslations("Header");
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileTestsOpen, setMobileTestsOpen] = useState(false);
+  const [mobilePublicNavOpen, setMobilePublicNavOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [pendingLocale, setPendingLocale] = useState<"ar" | "en" | null>(null);
   const [logoutPending, setLogoutPending] = useState(false);
@@ -89,10 +96,15 @@ export default function Header({ user }: { user: CurrentUser | null }) {
   const handleLogout = async () => {
     if (logoutPending) return;
     setLogoutPending(true);
-    await logout();
-    setAccountMenuOpen(false);
-    router.replace("/");
-    router.refresh();
+    try {
+      navigator.serviceWorker?.controller?.postMessage({ type: "PURGE_PRIVATE_SHELLS" });
+      await logout();
+      setAccountMenuOpen(false);
+      router.replace("/");
+      router.refresh();
+    } finally {
+      setLogoutPending(false);
+    }
   };
 
   const desktopNavClass = (active = false) =>
@@ -102,73 +114,61 @@ export default function Header({ user }: { user: CurrentUser | null }) {
         : "text-foreground hover:bg-muted hover:text-brand after:scale-x-0"
     }`;
 
-  const mobileNavClass = (active = false) =>
-    `rounded-xl px-3.5 py-2.5 font-semibold transition-colors ${
-      active
-        ? "bg-brand/10 text-brand ring-1 ring-brand/15"
-        : "text-foreground hover:bg-muted"
-    }`;
+  const closeMobileTests = () => setMobileTestsOpen(false);
+  const navigateStudentRoute = (href: string) => {
+    if (navigator.onLine) router.push(href);
+    else window.location.assign(href);
+  };
 
-  const closeMobileMenu = () => {
-    setMobileOpen(false);
-    setMobileTestsOpen(false);
+  const openOfflineMode = () => {
+    setAccountMenuOpen(false);
+    if (navigator.onLine) router.push("/offline");
+    // A document navigation lets the service worker return its cached offline shell.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    else window.location.assign("/offline");
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/85 backdrop-blur-md">
-      <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-8">
-        <Link href="/" aria-label={t("brandName")} data-tour="brand" className="relative block h-11 w-24 shrink-0">
-          <Image
-            src="/brand/logo.svg"
-            alt={t("logoAlt")}
-            fill
-            sizes="96px"
-            className="object-contain"
-            priority
-          />
-        </Link>
+    <>
+    <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/85 backdrop-blur-md">
+      <div className="container mx-auto flex h-16 items-center justify-between px-4 md:h-20 md:px-8">
+        <OfflineAwareLink href="/" aria-label={t("brandName")} data-tour="brand" className="relative block h-11 w-24 shrink-0">
+          <Image src="/brand/logo.svg" alt={t("logoAlt")} fill sizes="96px" className="object-contain dark:hidden" priority />
+          <Image src="/brand/logo-white.svg" alt={t("logoAlt")} fill sizes="96px" className="hidden object-contain dark:block" priority />
+        </OfflineAwareLink>
 
         <nav className="hidden items-center gap-2 text-sm lg:flex xl:gap-3" aria-label={t("mainNavigation")}>
-          <Link prefetch href="/books" data-tour="books" className={desktopNavClass(pathname === "/books")} aria-current={pathname === "/books" ? "page" : undefined}>
-            {t("books")}
-          </Link>
-          <Link prefetch href={futureLinks.lessons} data-tour="lessons" className={desktopNavClass(pathname.startsWith("/lessons"))} aria-current={pathname.startsWith("/lessons") ? "page" : undefined}>{t("lessons")}</Link>
-          <Link href={futureLinks.plans} data-tour="plans" className={desktopNavClass()}>{t("plans")}</Link>
-
+          {user && hasActiveCourse ? <>
+          <OfflineAwareLink href={futureLinks.books} data-tour="books" className={desktopNavClass(pathname === "/books")} aria-current={pathname === "/books" ? "page" : undefined}>{t("books")}</OfflineAwareLink>
+          <OfflineAwareLink href={futureLinks.lessons} data-tour="lessons" className={desktopNavClass(pathname.startsWith("/lessons"))} aria-current={pathname.startsWith("/lessons") ? "page" : undefined}>{t("lessons")}</OfflineAwareLink>
+          <OfflineAwareLink href={futureLinks.plans} data-tour="plans" className={desktopNavClass(pathname === "/my-content")}>{t("plans")}</OfflineAwareLink>
           <DropdownMenu>
             <DropdownMenuTrigger data-tour="tests" className={`${desktopNavClass(pathname.startsWith("/tests"))} flex items-center gap-1 outline-none`}>
               <span>{t("tests")}</span>
               <ChevronDown className="h-4 w-4 opacity-70" />
             </DropdownMenuTrigger>
             <DropdownMenuContent dir={locale === "ar" ? "rtl" : "ltr"} align="start" className="w-56 p-2">
-              <DropdownMenuItem onSelect={() => router.push(futureLinks.trainingTests)} className="flex items-center gap-3 rounded-lg p-2.5">
+              <DropdownMenuItem onSelect={() => navigateStudentRoute(futureLinks.trainingTests)} className="flex items-center gap-3 rounded-lg p-2.5">
                 <ClipboardCheck className="h-4 w-4 text-physics" />
                 <span>{t("trainingTests")}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => router.push(futureLinks.mockTests)} className="flex items-center gap-3 rounded-lg p-2.5">
+              <DropdownMenuItem onSelect={() => navigateStudentRoute(futureLinks.mockTests)} className="flex items-center gap-3 rounded-lg p-2.5">
                 <FileCode className="h-4 w-4 text-chemistry" />
                 <span>{t("simulatedTests")}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Link prefetch href={futureLinks.competition} className={desktopNavClass(pathname.startsWith("/competition"))} aria-current={pathname.startsWith("/competition") ? "page" : undefined}><span className="inline-flex items-center gap-1.5">{t("competition")}</span></Link>
-          <Link href={futureLinks.tools} className={desktopNavClass(toolsActive)} aria-current={toolsActive ? "page" : undefined}>{t("tools")}</Link>
-          <Link href={futureLinks.freeContent} className={`${desktopNavClass(freeContentActive)} font-bold text-brand`} aria-current={freeContentActive ? "page" : undefined}>{t("freeContent")}</Link>
+          <OfflineAwareLink href={futureLinks.competition} className={desktopNavClass(pathname.startsWith("/competition"))} aria-current={pathname.startsWith("/competition") ? "page" : undefined}>{t("competition")}</OfflineAwareLink>
+          <OfflineAwareLink href={futureLinks.tools} className={desktopNavClass(toolsActive)} aria-current={toolsActive ? "page" : undefined}>{t("tools")}</OfflineAwareLink>
+          </> : <>
+            <a href={siteConfig.storeUrl} target="_blank" rel="noopener noreferrer" className={desktopNavClass()}>{t("shop")}</a>
+            <Link href={futureLinks.freeContent} className={`${desktopNavClass(freeContentActive)} font-bold text-brand`} aria-current={freeContentActive ? "page" : undefined}>{t("freeContent")}</Link>
+          </>}
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => setMobileOpen((open) => !open)}
-            className="rounded-xl p-2.5 text-foreground transition-colors hover:bg-muted lg:hidden"
-            aria-label={mobileOpen ? t("closeMenu") : t("openMenu")}
-            aria-expanded={mobileOpen}
-            data-tour="mobile-menu"
-          >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-
+          {(!user || !hasActiveCourse) && <button type="button" aria-label={t("mainNavigation")} aria-expanded={mobilePublicNavOpen} onClick={() => setMobilePublicNavOpen((open) => !open)} className="grid size-10 place-items-center rounded-xl border border-border text-foreground lg:hidden"><Menu className="size-5" /></button>}
           {user ? (
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
               <DropdownMenuTrigger data-tour="account" className="flex items-center gap-2 rounded-xl p-1.5 outline-none transition-colors hover:bg-muted">
@@ -183,13 +183,21 @@ export default function Header({ user }: { user: CurrentUser | null }) {
               </DropdownMenuTrigger>
 
               <DropdownMenuContent dir={locale === "ar" ? "rtl" : "ltr"} align="end" className="w-60 p-2">
-                <DropdownMenuItem onSelect={() => router.push("/profile")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/profile" ? "bg-accent text-accent-foreground" : ""}`}>
+                <DropdownMenuItem onSelect={() => navigateStudentRoute("/profile")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/profile" ? "bg-accent text-accent-foreground" : ""}`}>
                   <UserIcon className="h-4 w-4 text-muted-foreground" />
                   <span>{t("profile")}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => router.push("/my-content")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/my-content" ? "bg-accent text-accent-foreground" : ""}`}>
                   <BookCopy className="h-4 w-4 text-muted-foreground" />
                   <span>{t("learningContent")}</span>
+                </DropdownMenuItem>
+                {!hasActiveCourse && <DropdownMenuItem onSelect={() => window.open(siteConfig.storeUrl, "_blank", "noopener,noreferrer")} className="flex items-center gap-2 rounded-lg p-2">
+                  <ShoppingBag className="h-4 w-4 text-muted-foreground" />
+                  <span>{t("shop")}</span>
+                </DropdownMenuItem>}
+                <DropdownMenuItem onSelect={openOfflineMode} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/offline" ? "bg-accent text-accent-foreground" : ""}`}>
+                  <CloudDownload className="h-4 w-4 text-muted-foreground" />
+                  <span>{t("offlineMode")}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => router.push("/devices")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/devices" ? "bg-accent text-accent-foreground" : ""}`}>
                   <MonitorSmartphone className="h-4 w-4 text-muted-foreground" />
@@ -255,43 +263,24 @@ export default function Header({ user }: { user: CurrentUser | null }) {
         </div>
       </div>
 
-      {mobileOpen && (
-        <nav className="border-t border-border/50 bg-background lg:hidden" aria-label={t("mobileNavigation")}>
-          <div className="container mx-auto grid gap-1 px-4 py-3 text-sm font-semibold">
-            <Link prefetch href="/books" data-tour-mobile="books" onClick={closeMobileMenu} className={mobileNavClass(pathname === "/books")}>{t("books")}</Link>
-            <Link prefetch href={futureLinks.lessons} data-tour-mobile="lessons" onClick={closeMobileMenu} className={mobileNavClass(pathname.startsWith("/lessons"))}>{t("lessons")}</Link>
-            <Link href={futureLinks.plans} data-tour-mobile="plans" onClick={closeMobileMenu} className={mobileNavClass()}>{t("plans")}</Link>
-
-            <button
-              type="button"
-              data-tour-mobile="tests"
-              onClick={() => setMobileTestsOpen((open) => !open)}
-              className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-start transition-colors hover:bg-muted"
-              aria-expanded={mobileTestsOpen}
-            >
-              <span>{t("tests")}</span>
-              <ChevronDown className={`h-4 w-4 opacity-70 transition-transform ${mobileTestsOpen ? "rotate-180" : ""}`} />
-            </button>
-
-            {mobileTestsOpen && (
-              <div className="grid gap-1 border-s-2 border-brand/20 py-1 ps-3">
-                <Link href={futureLinks.trainingTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                  <ClipboardCheck className="h-4 w-4 text-physics" />
-                  <span>{t("trainingTests")}</span>
-                </Link>
-                <Link href={futureLinks.mockTests} onClick={closeMobileMenu} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                  <FileCode className="h-4 w-4 text-chemistry" />
-                  <span>{t("simulatedTests")}</span>
-                </Link>
-              </div>
-            )}
-
-            <Link prefetch href={futureLinks.competition} onClick={closeMobileMenu} className={mobileNavClass(pathname.startsWith("/competition"))}><span className="flex items-center gap-2">{t("competition")}</span></Link>
-            <Link href={futureLinks.tools} onClick={closeMobileMenu} className={mobileNavClass(toolsActive)} aria-current={toolsActive ? "page" : undefined}>{t("tools")}</Link>
-            <Link href={futureLinks.freeContent} onClick={closeMobileMenu} className={`${mobileNavClass(freeContentActive)} font-bold text-brand`} aria-current={freeContentActive ? "page" : undefined}>{t("freeContent")}</Link>
-          </div>
-        </nav>
-      )}
     </header>
+      {mobilePublicNavOpen && (!user || !hasActiveCourse) && <nav className="fixed inset-x-0 top-16 z-50 border-b border-border bg-background p-3 shadow-xl md:top-20 lg:hidden" aria-label={t("mainNavigation")}>
+        <a href={siteConfig.storeUrl} target="_blank" rel="noopener noreferrer" onClick={() => setMobilePublicNavOpen(false)} className="flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted">{t("shop")}</a>
+        <OfflineAwareLink href={futureLinks.freeContent} onClick={() => setMobilePublicNavOpen(false)} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${freeContentActive ? "text-brand" : ""}`}>{t("freeContent")}</OfflineAwareLink>
+      </nav>}
+      {user && hasActiveCourse && <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/70 bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden" aria-label={t("mobileNavigation")}>
+        {mobileTestsOpen && <div className="absolute inset-x-3 bottom-full mb-2 grid gap-1 rounded-2xl border border-border bg-background p-2 shadow-xl">
+          <button type="button" onClick={() => { closeMobileTests(); navigateStudentRoute(futureLinks.trainingTests); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-bold hover:bg-muted"><ClipboardCheck className="size-4 text-physics" />{t("trainingTests")}</button>
+          <button type="button" onClick={() => { closeMobileTests(); navigateStudentRoute(futureLinks.mockTests); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-bold hover:bg-muted"><FileCode className="size-4 text-chemistry" />{t("simulatedTests")}</button>
+        </div>}
+        <div className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center px-1">
+          <OfflineAwareLink href={futureLinks.books} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname === "/books" ? "text-brand" : "text-muted-foreground"}`}><BookCopy className="size-5" /><span className="truncate">{t("books")}</span></OfflineAwareLink>
+          <OfflineAwareLink href={futureLinks.lessons} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/lessons") ? "text-brand" : "text-muted-foreground"}`}><BookOpen className="size-5" /><span className="truncate">{t("lessons")}</span></OfflineAwareLink>
+          <button type="button" onClick={() => setMobileTestsOpen((open) => !open)} aria-haspopup="menu" aria-expanded={mobileTestsOpen} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/tests") || mobileTestsOpen ? "text-brand" : "text-muted-foreground"}`}><ClipboardCheck className="size-5" /><span className="truncate">{t("tests")}</span></button>
+          <OfflineAwareLink href={futureLinks.competition} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/competition") ? "text-brand" : "text-muted-foreground"}`}><ChartNoAxesCombined className="size-5" /><span className="truncate">{t("competition")}</span></OfflineAwareLink>
+          <OfflineAwareLink href={futureLinks.tools} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${toolsActive ? "text-brand" : "text-muted-foreground"}`}><Wrench className="size-5" /><span className="truncate">{t("tools")}</span></OfflineAwareLink>
+        </div>
+      </nav>}
+    </>
   );
 }

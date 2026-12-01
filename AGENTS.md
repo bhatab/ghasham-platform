@@ -151,3 +151,14 @@ Treat student registration as **subscription/account activation**, not a generic
 - When a section timer expires, flush queued answers when possible, submit/lock that section automatically, and advance forward. Never reopen an expired section.
 - AI coach, explanations, notes board, and review-box assistance are unavailable during an active electronic mock. Keep question flagging and question images available. Block assistance APIs server-side too.
 - Default electronic mock names are `اختبار محاكي محوسب N`, incremented per student/course/electronic mock delivery mode.
+
+<!-- ghasham-offline-mode-v1 -->
+## Planned student offline mode
+- The student opens Offline Mode from the account menu. Its initial state is off and explains the feature before activation.
+- Offline Mode is per device. Enabling it downloads the active course's books first, then lets the student download question banks by section. Downloaded exams contain questions only. Question explanations are videos and remain unavailable offline until the video provider supports local downloads.
+- Offer three storage profiles: prioritize storage, balanced, and prioritize quality. Recommend a profile from measured package sizes and the browser's available storage estimate, and let the student change it.
+- Show device storage available to the browser, Ghasham's stored data, versions for books, question banks, and videos, plus controls to update or remove downloaded data. Updates transfer only changed assets where possible.
+- Offline practice tools may be cached automatically after an authenticated student with an active course first signs in. Do not download student content for logged-out visitors. Server-only features such as leaderboards remain unavailable offline.
+- Offline exam attempts belong to the device that started them. Persist the question snapshot and unfinished answers locally so that an unfinished attempt can resume on that device without a network connection. Do not expose completed or other-device attempts while offline. Synchronize and grade an attempt after connectivity returns, with idempotent uploads.
+- Store downloaded question content encrypted at rest using browser cryptography and a device-local key where supported. Treat this as a deterrent to casual extraction, not as protection from code running in the same browser origin. Do not describe client-side obfuscation as secure encryption.
+- Until local question snapshots, offline attempt resumption, and synchronization are implemented and verified, the existing answer queue only protects answers while the already-open runner remains usable. It does not constitute full Offline Mode.

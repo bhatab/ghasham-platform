@@ -17,7 +17,7 @@ export default async function CompetitionPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   const { selectedCourse } = await getSelectedCourse(user);
-  if (!selectedCourse) redirect("/lessons");
+  if (!selectedCourse) redirect("/my-content");
   const t = await getTranslations("Competition");
   const [profile, leaderboard] = await Promise.all([
     getCompetitionProfile(user.id, selectedCourse.id),
@@ -30,7 +30,7 @@ export default async function CompetitionPage() {
         <h1 className="mb-6 text-3xl font-black leading-tight text-foreground">
           {t("title")}
         </h1>
-        <CompetitionExperience profile={profile} leaderboard={leaderboard} />
+        <CompetitionExperience profile={profile} leaderboard={leaderboard} userId={user.id} />
       </section>
     </main>
   );

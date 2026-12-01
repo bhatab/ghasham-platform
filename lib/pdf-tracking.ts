@@ -270,12 +270,13 @@ export function extractPaperPdfTrackingPayload(input: Buffer): PaperPdfTrackingP
 
 class FixedRangePatchTransform extends Transform {
   private position = 0;
+  private readonly offset: number;
+  private readonly patch: Buffer;
 
-  constructor(
-    private readonly offset: number,
-    private readonly patch: Buffer,
-  ) {
+  constructor(offset: number, patch: Buffer) {
     super();
+    this.offset = offset;
+    this.patch = patch;
   }
 
   _transform(chunk: Buffer, _encoding: BufferEncoding, callback: TransformCallback) {

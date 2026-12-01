@@ -9,6 +9,21 @@ export type PendingAnswerRequest = {
 
 const PENDING_KEY = "pending_requests";
 const MAX_PENDING_REQUESTS = 5000;
+const DB_NAME = "ghasham-test-answer-queue";
+const STORE_NAME = "answers";
+
+function openPendingQueueDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return reject(new Error("IndexedDB unavailable"));
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME, { keyPath: "req_id" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Could not open answer queue"));
+  });
+}
 
 export function readPendingAnswers(): PendingAnswerRequest[] {
   if (typeof window === "undefined") return [];
@@ -56,6 +71,54 @@ export function writePendingAnswers(items: PendingAnswerRequest[]): boolean {
   } catch {
     return false;
   }
+}
+
+export async function persistPendingAnswer(item: PendingAnswerRequest): Promise<boolean> {
+  try {
+    const db = await openPendingQueueDb();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      transaction.objectStore(STORE_NAME).put(item);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not persist answer"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not persist answer"));
+    });
+    db.close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function readAllPendingAnswers(): Promise<PendingAnswerRequest[]> {
+  const combined = new Map(readPendingAnswers().map((item) => [item.req_id, item]));
+  try {
+    const db = await openPendingQueueDb();
+    const items = await new Promise<PendingAnswerRequest[]>((resolve, reject) => {
+      const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
+      request.onsuccess = () => resolve(request.result as PendingAnswerRequest[]);
+      request.onerror = () => reject(request.error ?? new Error("Could not read answer queue"));
+    });
+    db.close();
+    for (const item of items) combined.set(item.req_id, item);
+  } catch { /* localStorage remains a readable fallback */ }
+  return Array.from(combined.values()).slice(-MAX_PENDING_REQUESTS);
+}
+
+export async function removeAcknowledgedAnswers(requestIds: Set<string>) {
+  if (!requestIds.size) return;
+  writePendingAnswers(readPendingAnswers().filter((item) => !requestIds.has(item.req_id)));
+  try {
+    const db = await openPendingQueueDb();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      const store = transaction.objectStore(STORE_NAME);
+      requestIds.forEach((requestId) => store.delete(requestId));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not clear answer queue"));
+    });
+    db.close();
+  } catch { /* server has acknowledged these IDs; localStorage removal is enough */ }
 }
 
 export function createPendingAnswerRequestId(): string {

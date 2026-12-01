@@ -48,7 +48,9 @@ export type TrainingQuestionPayload = {
   id: string;
   position: number;
   prompt: string;
+  promptContent?: unknown;
   options: string[];
+  optionsContent?: unknown[];
   imageUrl: string | null;
   hasExplanation: boolean;
   isFlagged: boolean;

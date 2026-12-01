@@ -12,9 +12,15 @@ test("question explanations support multiple teachers and reuse the lesson video
   const api = source("app/api/tests/training/[testId]/questions/[questionId]/explanations/route.ts");
   assert.match(schema, /model PracticeQuestionExplanationVideo/);
   assert.match(schema, /@@unique\(\[questionId, instructorId\], map: "pqev_question_instructor_uq"\)/);
+  assert.match(modal, /<Dialog open=\{open\} onOpenChange=\{onOpenChange\}/);
+  assert.match(modal, /<DialogContent[\s\S]*showClose closeLabel=\{t\("closeExplanation"\)\}/);
+  assert.doesNotMatch(modal, /createPortal|role="dialog"/);
+  assert.match(modal, /open && \(videos === null/);
   assert.match(modal, /<LessonPlayerPanel/);
   assert.match(modal, /trackProgress=\{false\}/);
   assert.match(modal, /showLessonTest=\{false\}/);
+  assert.match(source("components/ui/Dialog.tsx"), /admin-modal/);
+  assert.match(source("styles/admin.css"), /\.admin-modal\[open\][\s\S]*admin-modal-in/);
   assert.match(player, /trackProgress\?: boolean/);
   assert.match(api, /explanationVideos/);
   assert.match(api, /instructor: \{ select: \{ name: true \} \}/);

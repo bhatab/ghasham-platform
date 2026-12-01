@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType Condition="'$(RuntimeIdentifier)' == 'win-x64'">WinExe</OutputType>
+    <OutputType Condition="'$(RuntimeIdentifier)' != 'win-x64'">Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>GhashamWordCopyHost</AssemblyName>
+    <RootNamespace>GhashamWordCopyHost</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../web/manifest.xml" LogicalName="GhashamWordCopy.manifest.xml" />
+    <EmbeddedResource Include="../web/taskpane.html" LogicalName="GhashamWordCopy.word-copy-bridge.taskpane.html" />
+    <EmbeddedResource Include="../web/taskpane.js" LogicalName="GhashamWordCopy.word-copy-bridge.taskpane.js" />
+    <EmbeddedResource Include="../web/index.html" LogicalName="GhashamWordCopy.word-copy-bridge.index.html" />
+    <EmbeddedResource Include="../web/icon.png" LogicalName="GhashamWordCopy.word-copy-bridge.icon.png" />
+    <EmbeddedResource Include="../web/icon-16.png" LogicalName="GhashamWordCopy.word-copy-bridge.icon-16.png" />
+    <EmbeddedResource Include="../web/icon-32.png" LogicalName="GhashamWordCopy.word-copy-bridge.icon-32.png" />
+    <EmbeddedResource Include="../web/icon-80.png" LogicalName="GhashamWordCopy.word-copy-bridge.icon-80.png" />
+  </ItemGroup>
+</Project>

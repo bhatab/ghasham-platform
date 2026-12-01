@@ -442,14 +442,24 @@ async function migrateExplanations(
   }
 
   let count = 0;
+  const lessonVideoMap = new Map<string, string>();
   const lessonVideos = await prisma.lessonVideo.findMany({
     where: {
       lesson: { section: { curriculum: { courseId: { in: sourceIds } } } },
     },
     select: {
+      id: true,
       lessonId: true,
       instructorId: true,
       youtubeVideoId: true,
+      provider: true,
+      opencastEventId: true,
+      streamingFlavor: true,
+      durationSeconds: true,
+      status: true,
+      processedAt: true,
+      approvedAt: true,
+      downloadAllowed: true,
       isDefault: true,
       sortOrder: true,
     },
@@ -459,21 +469,39 @@ async function migrateExplanations(
     const lessonId = lessonMap.get(video.lessonId);
     const instructorId = instructorMap.get(video.instructorId);
     if (!lessonId || !instructorId) continue;
-    await prisma.lessonVideo.upsert({
+    const targetVideo = await prisma.lessonVideo.upsert({
       where: { lessonId_instructorId: { lessonId, instructorId } },
       create: {
         lessonId,
         instructorId,
         youtubeVideoId: video.youtubeVideoId,
+        provider: video.provider,
+        opencastEventId: video.opencastEventId,
+        streamingFlavor: video.streamingFlavor,
+        durationSeconds: video.durationSeconds,
+        status: video.status,
+        processedAt: video.processedAt,
+        approvedAt: video.approvedAt,
+        downloadAllowed: video.downloadAllowed,
         isDefault: video.isDefault,
         sortOrder: video.sortOrder,
       },
       update: {
         youtubeVideoId: video.youtubeVideoId,
+        provider: video.provider,
+        opencastEventId: video.opencastEventId,
+        streamingFlavor: video.streamingFlavor,
+        durationSeconds: video.durationSeconds,
+        status: video.status,
+        processedAt: video.processedAt,
+        approvedAt: video.approvedAt,
+        downloadAllowed: video.downloadAllowed,
         isDefault: video.isDefault,
         sortOrder: video.sortOrder,
       },
+      select: { id: true },
     });
+    lessonVideoMap.set(video.id, targetVideo.id);
     count += 1;
   }
 
@@ -491,6 +519,9 @@ async function migrateExplanations(
           questionId: true,
           instructorId: true,
           youtubeVideoId: true,
+          lessonVideoId: true,
+          startSeconds: true,
+          endSeconds: true,
           isDefault: true,
           sortOrder: true,
         },
@@ -506,11 +537,17 @@ async function migrateExplanations(
           questionId,
           instructorId,
           youtubeVideoId: video.youtubeVideoId,
+          lessonVideoId: video.lessonVideoId ? lessonVideoMap.get(video.lessonVideoId) ?? null : null,
+          startSeconds: video.startSeconds,
+          endSeconds: video.endSeconds,
           isDefault: video.isDefault,
           sortOrder: video.sortOrder,
         },
         update: {
           youtubeVideoId: video.youtubeVideoId,
+          lessonVideoId: video.lessonVideoId ? lessonVideoMap.get(video.lessonVideoId) ?? null : null,
+          startSeconds: video.startSeconds,
+          endSeconds: video.endSeconds,
           isDefault: video.isDefault,
           sortOrder: video.sortOrder,
         },

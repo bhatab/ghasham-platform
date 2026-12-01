@@ -150,66 +150,47 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: true }, { status: 200 });
       }
 
-      const isRegistered = await prisma.user.findUnique({
-        where: { phone: customerPhone },
-        select: { id: true },
-      });
+      const merchant = parsedPayload.data.merchant;
+      const merchantId = merchant && typeof merchant === "object" && "id" in merchant ? String(merchant.id) : String(merchant);
+      const eventKey = crypto.createHash("sha256")
+        .update(JSON.stringify([merchantId, event, data.id == null ? rawBody : String(data.id)]))
+        .digest("hex");
 
-      if (isRegistered) {
-        await prisma.$transaction(
-          matchedCourses.map((course) =>
-            prisma.activatedCourses.upsert({
-              where: {
-                userId_courseId: {
-                  userId: isRegistered.id,
-                  courseId: course.id,
-                },
-              },
-              create: { userId: isRegistered.id, courseId: course.id },
-              update: { isActive: true, activatedAt: new Date() },
-            }),
-          ),
-        );
+      // The event marker and entitlement changes commit together. A redelivery
+      // never moves activatedAt or partially applies a multi-course purchase.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          await prisma.$transaction(async (tx) => {
+            await tx.sallaWebhookEvent.create({ data: { id: eventKey, event } });
+            const isRegistered = await tx.user.findUnique({ where: { phone: customerPhone }, select: { id: true } });
+            if (isRegistered) {
+              for (const course of matchedCourses) {
+                await tx.activatedCourses.upsert({
+                  where: { userId_courseId: { userId: isRegistered.id, courseId: course.id } },
+                  create: { userId: isRegistered.id, courseId: course.id },
+                  update: { isActive: true },
+                });
+              }
+              return;
+            }
 
-        return NextResponse.json({ success: true }, { status: 200 });
-      }
-
-      const newShortCodes = matchedCourses.map((course) => course.shortCode);
-      const existingRecord = await prisma.knownAllowed.findUnique({
-        where: { phone: customerPhone },
-      });
-
-      let finalShortCodesString = "";
-
-      if (existingRecord) {
-        const existingCodes = existingRecord.courseShortCode
-          ? existingRecord.courseShortCode.split(",").map((c) => c.trim())
-          : [];
-
-        const combinedCodes = Array.from(
-          new Set([...existingCodes, ...newShortCodes]),
-        );
-        finalShortCodesString = combinedCodes.join(", ");
-
-        await prisma.knownAllowed.update({
-          where: { phone: customerPhone },
-          data: {
-            firstName: customerFirstName,
-            lastName: customerLastName,
-            courseShortCode: finalShortCodesString,
-          },
-        });
-      } else {
-        finalShortCodesString = newShortCodes.join(", ");
-
-        await prisma.knownAllowed.create({
-          data: {
-            phone: customerPhone,
-            firstName: customerFirstName,
-            lastName: customerLastName,
-            courseShortCode: finalShortCodesString,
-          },
-        });
+            const existing = await tx.knownAllowed.findUnique({ where: { phone: customerPhone } });
+            const codes = new Set(existing?.courseShortCode.split(",").map((code) => code.trim()).filter(Boolean) ?? []);
+            for (const course of matchedCourses) codes.add(course.shortCode);
+            const data = { firstName: customerFirstName, lastName: customerLastName, courseShortCode: [...codes].join(", ") };
+            if (existing) await tx.knownAllowed.update({ where: { phone: customerPhone }, data });
+            else await tx.knownAllowed.create({ data: { phone: customerPhone, ...data } });
+          }, { isolationLevel: "Serializable" });
+          return NextResponse.json({ success: true }, { status: 200 });
+        } catch (error) {
+          const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+          if (code === "P2002") {
+            const processed = await prisma.sallaWebhookEvent.findUnique({ where: { id: eventKey }, select: { id: true } });
+            if (processed) return NextResponse.json({ success: true }, { status: 200 });
+          }
+          if (attempt < 2 && (code === "P2002" || code === "P2034")) continue;
+          throw error;
+        }
       }
     }
 

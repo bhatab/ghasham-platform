@@ -19,7 +19,8 @@ export default async function TrainingTestsPage() {
   if (!user) redirect("/login");
 
   const { selectedCourse } = await getSelectedCourse(user);
-  await finalizeExpiredTrainingTests(user.id, selectedCourse?.id ?? null);
+  if (!selectedCourse) redirect("/my-content");
+  await finalizeExpiredTrainingTests(user.id, selectedCourse.id);
 
   const [tests, reviewBoxes, analytics] = await Promise.all([
     prisma.trainingTest.findMany({
@@ -27,7 +28,7 @@ export default async function TrainingTestsPage() {
         userId: user.id,
         generationMode: { not: "mock" },
         retryRootTestId: null,
-        ...(selectedCourse ? { courseId: selectedCourse.id } : {}),
+        courseId: selectedCourse.id,
         status: { in: ["active", "completed"] },
       },
       orderBy: [{ lastActivityAt: "desc" }, { createdAt: "desc" }],
@@ -58,11 +59,12 @@ export default async function TrainingTestsPage() {
       take: 3,
       select: { id: true, name: true, _count: { select: { items: true } } },
     }),
-    getStudentAnalytics(user.id, selectedCourse?.id ?? null),
+    getStudentAnalytics(user.id, selectedCourse.id),
   ]);
 
   return (
     <TrainingTestsDashboard
+      userId={user.id}
       analyticsSummary={{
         completedTests: analytics.completedTests,
         accuracy: analytics.accuracy,

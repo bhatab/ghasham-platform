@@ -1,5 +1,6 @@
 .git
 .gitignore
+.delta/**
 .next
 node_modules
 *.tsbuildinfo
@@ -13,5 +14,4 @@ storage/**
 public/uploads/**
 .cache
 coverage
-tests
 *.patch

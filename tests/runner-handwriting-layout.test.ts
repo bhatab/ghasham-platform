@@ -30,7 +30,7 @@ test("handwriting notes are movable resizable color canvas with quiet autosave a
   assert.doesNotMatch(board, /toast\.error\(t\("notesSaveError"\)\)/);
   assert.match(board, /questionId/);
   assert.match(notes, /trainingTestQuestion\.findFirst/);
-  assert.match(notes, /questionId: parsed\.data\.questionId/);
+  assert.match(notes, /questionAccess\(testId, parsed\.data\.questionId, user\.id\)/);
   assert.match(notes, /saveTrainingQuestionScratch/);
   assert.doesNotMatch(notes, /lastActivityAt: new Date\(\)/);
   assert.match(scratch, /TRAINING_NOTE_TTL_SECONDS = 30 \* 24 \* 60 \* 60/);
@@ -59,11 +59,12 @@ test("AI tutor uses neutral tool icon compact growing composer typing replies an
   const tools = source("features/test-prep/components/runner/TrainingToolsPanel.tsx");
   assert.match(tools, /HandwritingBoard/);
   assert.match(tools, /border border-border px-3/);
-  assert.match(tools, /<Bot className="size-4"/);
+  assert.match(tools, /<AiAssistantButton/);
+  assert.match(source("components/ai/AiAssistantButton.tsx"), /<Bot className="size-4 shrink-0"/);
   assert.doesNotMatch(tools, /grid size-6 place-items-center rounded-lg bg-muted/);
   assert.match(tools, /TypingSafeAiMessage/);
   assert.match(tools, /transition-transform duration-300/);
-  assert.match(tools, /coachOpen \? "translate-x-0" : "translate-x-full"/);
+  assert.match(tools, /coachOpen \? "translate-x-0" : coachSide === "right" \? "translate-x-full" : "-translate-x-full"/);
   assert.match(tools, /w-full max-w-\[430px\]/);
   assert.match(tools, /rows=\{1\}/);
   assert.match(tools, /Math\.min\(event\.currentTarget\.scrollHeight, 96\)/);

@@ -79,6 +79,7 @@ const getFreshAdminUser = cache(async (): Promise<CurrentUser | null> => {
       isAdmin: true,
       permissions: true,
       mustChangePassword: true,
+      aiBlocked: true,
     },
   });
 
@@ -98,6 +99,7 @@ const getFreshAdminUser = cache(async (): Promise<CurrentUser | null> => {
     isAdmin: user.isAdmin,
     permissions: user.permissions,
     mustChangePassword: user.mustChangePassword,
+    aiBlocked: user.aiBlocked,
   };
 });
 

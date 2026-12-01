@@ -207,43 +207,54 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     fresh = Array.from(firstByQuestion.values());
   }
 
-  if (fresh.length) {
-    await prisma.trainingTestAnswerMutation.createMany({
-      data: fresh.map((item) => ({
-        requestId: item.requestId,
-        testId: test.id,
-        userId: user.id,
-        questionId: item.questionId,
-        selectedOption: item.selectedOption,
-        isCorrect: item.isCorrect,
-        clientAnsweredAt: item.clientAnsweredAt,
-        responseTimeMs: item.responseTimeMs,
-      })),
-      skipDuplicates: true,
-    });
-  }
-
   const affectedQuestionIds = Array.from(new Set(uniqueByRequest.map((item) => item.questionId)));
   const mutableQuestionIds = affectedQuestionIds.filter((questionId) => !lockedQuestionIds.has(questionId));
-  const latestMutations = await Promise.all(
-    mutableQuestionIds.map((questionId) =>
-      prisma.trainingTestAnswerMutation.findFirst({
-        where: { testId: test.id, userId: user.id, questionId },
-        orderBy: test.revealMode === "immediate"
-          ? [{ clientAnsweredAt: "asc" }, { receivedAt: "asc" }]
-          : [{ clientAnsweredAt: "desc" }, { receivedAt: "desc" }],
-      }),
-    ),
-  );
 
-  await prisma.$transaction(async (tx) => {
+  const answerCommitActive = await prisma.$transaction(async (tx) => {
     // This conditional write acquires the test-row lock before canonical answers are changed.
     // Finishing the test uses the same row, so the final score cannot race a last answer commit.
     const activeLock = await tx.trainingTest.updateMany({
-      where: { id: test.id, userId: user.id, status: "active" },
+      where: {
+        id: test.id,
+        userId: user.id,
+        status: "active",
+        ...(mockSectionBounds ? {
+          currentPosition: { gte: mockSectionBounds.startPosition, lte: mockSectionBounds.endPosition },
+          expiresAt: { gte: new Date(Date.now() - 15_000) },
+        } : {}),
+      },
       data: { lastActivityAt: new Date() },
     });
-    if (!activeLock.count) return;
+    if (!activeLock.count) return false;
+
+    // Keep the write-ahead mutation and canonical answer in the same transaction as the
+    // active-test lock. A concurrent finish must not leave an uncommitted answer event behind.
+    if (fresh.length) {
+      await tx.trainingTestAnswerMutation.createMany({
+        data: fresh.map((item) => ({
+          requestId: item.requestId,
+          testId: test.id,
+          userId: user.id,
+          questionId: item.questionId,
+          selectedOption: item.selectedOption,
+          isCorrect: item.isCorrect,
+          clientAnsweredAt: item.clientAnsweredAt,
+          responseTimeMs: item.responseTimeMs,
+        })),
+        skipDuplicates: true,
+      });
+    }
+
+    const latestMutations = await Promise.all(
+      mutableQuestionIds.map((questionId) =>
+        tx.trainingTestAnswerMutation.findFirst({
+          where: { testId: test.id, userId: user.id, questionId },
+          orderBy: test.revealMode === "immediate"
+            ? [{ clientAnsweredAt: "asc" }, { receivedAt: "asc" }]
+            : [{ clientAnsweredAt: "desc" }, { receivedAt: "desc" }],
+        }),
+      ),
+    );
 
     for (const latest of latestMutations) {
       if (!latest) continue;
@@ -284,7 +295,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         unansweredCount: Math.max(0, test.questionCount - answeredCount),
       },
     });
+    return true;
   });
+
+  if (!answerCommitActive) {
+    return NextResponse.json({ error: "TEST_STATE_CHANGED" }, { status: 409 });
+  }
 
   const latestAnswers = await prisma.trainingTestAnswer.findMany({
     where: { testId: test.id, questionId: { in: affectedQuestionIds } },

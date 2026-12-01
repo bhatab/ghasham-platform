@@ -1,4 +1,5 @@
 import { normalizePhoneE164 } from "@/lib/utils";
+import { normalizePhoneDigits } from "@/lib/phone-digits";
 
 export type SupportedPhoneCountry = "SA" | "AE" | "KW";
 
@@ -11,7 +12,7 @@ export function isSupportedPhoneCountry(
 export function normalizePhoneFromFormData(formData: FormData): string | null {
   const countryValue = String(formData.get("phoneCountry") ?? "SA");
   const country = isSupportedPhoneCountry(countryValue) ? countryValue : "SA";
-  return normalizePhoneE164(String(formData.get("phone") ?? ""), country);
+  return normalizePhoneE164(normalizePhoneDigits(String(formData.get("phone") ?? "")), country);
 }
 
 export function getPhoneFieldDefaults(phone: string): {

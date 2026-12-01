@@ -64,7 +64,10 @@ test("electronic mock is section-locked, timed per section, and disables active-
   assert.match(questions, /visibleItems = bounds/);
   assert.match(coach, /generationMode: \{ not: "mock" \}/);
   assert.match(explanations, /generationMode: \{ not: "mock" \}/);
-  assert.match(notes, /generationMode: \{ not: "mock" \}/);
+  assert.match(runner, /showCoach=\{!isElectronicMock\}/);
+  assert.match(notes, /getMockSectionBounds\(getMockSectionIndex\(item\.test\.currentPosition\)\)/);
+  assert.match(notes, /MOCK_SECTION_LOCKED/);
+  assert.match(notes, /SECTION_TIME_EXPIRED/);
 });
 
 test("mock print uses app cover, W3-W5, programmable W6 answer sheet, section assets, and shared watermark", () => {

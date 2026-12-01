@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import SelectMenu from "@/components/ui/SelectMenu";
+import { normalizePhoneDigits } from "@/lib/phone-digits";
 import type { SupportedPhoneCountry } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,7 @@ export function PhoneField({
   defaultValue,
 }: PhoneFieldProps) {
   const [country, setCountry] = useState<SupportedPhoneCountry>(defaultCountry);
+  const [phone, setPhone] = useState(() => normalizePhoneDigits(defaultValue ?? ""));
 
   return (
     <fieldset className={cn("grid gap-2", className)}>
@@ -53,10 +55,11 @@ export function PhoneField({
           type="tel"
           inputMode="numeric"
           autoComplete="tel-national"
+          value={phone}
+          onChange={(event) => setPhone(normalizePhoneDigits(event.target.value))}
           required={required}
           pattern="[0-9]{8,10}"
           placeholder="500000000"
-          defaultValue={defaultValue}
           className="h-[2.625rem] min-w-0 rounded-xl border border-border bg-background px-3 text-start text-sm font-bold text-foreground outline-none transition hover:border-foreground/20 focus:border-brand focus:ring-2 focus:ring-brand/10 placeholder:text-muted-foreground"
         />
       </div>

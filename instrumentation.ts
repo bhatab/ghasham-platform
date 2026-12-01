@@ -1,0 +1,19 @@
+import type { Instrumentation } from "next";
+
+// Next captures uncaught server errors here. Route templates and error digests
+// are useful for alert correlation without logging student answers, URLs,
+// cookies, request bodies or third-party prompt contents.
+export const onRequestError: Instrumentation.onRequestError = (error, request, context) => {
+  const digest = error && typeof error === "object" && "digest" in error && typeof error.digest === "string"
+    ? error.digest.slice(0, 80)
+    : undefined;
+  console.error(JSON.stringify({
+    event: "server_request_error",
+    at: new Date().toISOString(),
+    method: request.method,
+    route: context.routePath,
+    type: context.routeType,
+    errorType: error instanceof Error ? error.name : "UnknownError",
+    digest,
+  }));
+};

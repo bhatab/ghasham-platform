@@ -4,7 +4,7 @@ import Image from "next/image";
 import { ChevronLeft, ChevronRight, Expand } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import LatexText from "@/components/math/LatexText";
+import { QuestionContent } from "@/components/questions/QuestionContent";
 import type { TrainingQuestionPayload } from "@/features/test-prep/model/training-test-contract";
 import { cn } from "@/lib/utils";
 import type { LocalAnswer } from "@/features/test-prep/components/runner/types";
@@ -48,7 +48,7 @@ export function TrainingQuestionCard({
         {question ? (
           <div className="mx-auto max-w-4xl">
             <div className={cn("grid items-start gap-5", question.imageUrl && "sm:grid-cols-[minmax(0,1fr)_220px]") }>
-              <div className="text-lg font-black leading-9 sm:text-xl"><LatexText text={question.prompt} /></div>
+              <div className="text-lg font-black leading-9 sm:text-xl"><QuestionContent content={question.promptContent} fallbackText={question.prompt} /></div>
               {question.imageUrl && (
                 <button type="button" onClick={onOpenImage} className="group relative w-full overflow-hidden rounded-2xl border border-border bg-muted/20 p-2 sm:w-[220px]">
                   <Image src={question.imageUrl} alt={t("imageAlt")} width={440} height={320} unoptimized className="mx-auto h-36 w-full object-contain sm:h-40" />
@@ -84,7 +84,7 @@ export function TrainingQuestionCard({
                       feedback && isCorrectOption && "border-success bg-success text-white",
                       feedback && wrongSelected && "border-destructive bg-destructive text-white",
                     )}>{answerLabels[index]}</span>
-                    <LatexText text={option} className="pt-1 text-sm font-bold leading-7 sm:text-base" />
+                    <QuestionContent content={question.optionsContent?.[index]} fallbackText={option} className="pt-1 text-sm font-bold leading-7 sm:text-base" inline />
                   </button>
                 );
               })}

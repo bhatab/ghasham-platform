@@ -35,7 +35,13 @@ export async function permanentlyDeleteUser(userId: string) {
     banRecord?.id,
   ].filter((value): value is string => Boolean(value));
 
-  await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
+    // Lock the parent before deleting children. A concurrent insert with a User
+    // foreign key has to wait for this lock instead of racing the final delete.
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM \`user\` WHERE id = ${user.id} FOR UPDATE
+    `;
+    if (!locked.length) return false;
     const [tests, reviewBoxes, lessonQuestions] = await Promise.all([
       tx.trainingTest.findMany({ where: { userId: user.id }, select: { id: true } }),
       tx.reviewBox.findMany({ where: { userId: user.id }, select: { id: true } }),
@@ -73,6 +79,9 @@ export async function permanentlyDeleteUser(userId: string) {
     await tx.studentXpEvent.deleteMany({ where: { userId: user.id } });
     await tx.refreshToken.deleteMany({ where: { userId: user.id } });
     await tx.activatedCourses.deleteMany({ where: { userId: user.id } });
+    await tx.aiUsageEvent.updateMany({ where: { userId: user.id }, data: { userId: null } });
+    await tx.aiMonthlyUsage.deleteMany({ where: { scopeKey: `user:${user.id}` } });
+    await tx.aiTokenReservation.deleteMany({ where: { userScope: `user:${user.id}` } });
 
     // Student accounts should not author bank questions, but if a historic
     // record exists preserve the shared question while removing attribution.
@@ -103,9 +112,8 @@ export async function permanentlyDeleteUser(userId: string) {
     } finally {
       await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 1");
     }
+    return true;
   });
-
-  return true;
 }
 
 export async function purgeDueDeletedAccounts(limit = 100) {

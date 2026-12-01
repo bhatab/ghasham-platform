@@ -33,7 +33,10 @@ import { TRAINING_TEST_WINDOW_RADIUS, type TrainingQuestionPayload, type Trainin
 import { cn } from "@/lib/utils";
 import {
   createPendingAnswerRequestId,
+  readAllPendingAnswers,
   readPendingAnswers,
+  persistPendingAnswer,
+  removeAcknowledgedAnswers,
   writePendingAnswers,
   type PendingAnswerRequest,
 } from "@/features/test-prep/client/pending-answer-queue";
@@ -104,7 +107,9 @@ export default function TrainingTestRunner({
     return base;
   });
   const [flags, setFlags] = useState<Record<string, boolean>>(initialSession.flags);
-  const syncLock = useRef(false);
+  const activeSync = useRef<Promise<void> | null>(null);
+  const answerWrites = useRef(new Set<Promise<void>>());
+  const unsavedAnswers = useRef(new Map<string, PendingAnswerRequest>());
   const [imageOpen, setImageOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [reviewingBeforeFinish, setReviewingBeforeFinish] = useState(false);
@@ -152,8 +157,8 @@ export default function TrainingTestRunner({
   const currentAnswer = questionId ? answers[questionId] : undefined;
 
 
-  const mergePendingIntoAnswers = useCallback(() => {
-    const pending = readPendingAnswers().filter((item) => item.test_id === initialSession.id);
+  const mergePendingIntoAnswers = useCallback(async () => {
+    const pending = (await readAllPendingAnswers()).filter((item) => item.test_id === initialSession.id);
     if (!pending.length) return;
     setAnswers((current) => {
       const next = { ...current };
@@ -199,49 +204,70 @@ export default function TrainingTestRunner({
     });
   }, []);
 
+  const hasPendingAnswers = useCallback(async () => {
+    await Promise.all(answerWrites.current);
+    return unsavedAnswers.current.size > 0 ||
+      (await readAllPendingAnswers()).some((item) => item.test_id === initialSession.id);
+  }, [initialSession.id]);
+
   const flushPending = useCallback(async () => {
-    if (syncLock.current || typeof window === "undefined" || !navigator.onLine) return;
-    const all = readPendingAnswers();
-    if (!all.length) return;
-    syncLock.current = true;
-    try {
+    if (activeSync.current) return activeSync.current;
+    if (!navigator.onLine) return;
+
+    const sync = async () => {
+      await Promise.all(answerWrites.current);
+      const all = new Map((await readAllPendingAnswers()).map((item) => [item.req_id, item]));
+      for (const [id, item] of unsavedAnswers.current) all.set(id, item);
       const groups = new Map<string, PendingAnswerRequest[]>();
-      for (const item of all) groups.set(item.test_id, [...(groups.get(item.test_id) ?? []), item]);
-      const acknowledged = new Set<string>();
+      for (const item of all.values()) {
+        const group = groups.get(item.test_id);
+        if (group) group.push(item);
+        else groups.set(item.test_id, [item]);
+      }
 
       for (const [testId, requests] of groups) {
-        try {
-          const response = await fetch(`/api/tests/training/${encodeURIComponent(testId)}/answers`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              requests: requests.slice(0, 100).map((item) => ({
-                req_id: item.req_id,
-                question_id: item.question_id,
-                selected_display_index: item.selected_display_index,
-                client_answered_at: item.client_answered_at,
-                response_time_ms: item.response_time_ms,
-              })),
-              ...(testId === initialSession.id ? { current_position: currentPositionRef.current } : {}),
-            }),
-          });
-          if (!response.ok) continue;
-          const payload = (await response.json()) as { results?: Array<Record<string, unknown>> };
-          for (const result of payload.results ?? []) {
-            if (result.ack === true && typeof result.req_id === "string") acknowledged.add(result.req_id);
+        // An active mock test can contain more answers than one request allows.
+        for (let offset = 0; offset < requests.length; offset += 100) {
+          try {
+            const response = await fetch(`/api/tests/training/${encodeURIComponent(testId)}/answers`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                requests: requests.slice(offset, offset + 100).map((item) => ({
+                  req_id: item.req_id,
+                  question_id: item.question_id,
+                  selected_display_index: item.selected_display_index,
+                  client_answered_at: item.client_answered_at,
+                  response_time_ms: item.response_time_ms,
+                })),
+                ...(testId === initialSession.id ? { current_position: currentPositionRef.current } : {}),
+              }),
+            });
+            if (!response.ok) break;
+            const payload = (await response.json()) as { results?: Array<Record<string, unknown>> };
+            const acknowledged = new Set<string>();
+            for (const result of payload.results ?? []) {
+              if (result.ack === true && typeof result.req_id === "string") {
+                acknowledged.add(result.req_id);
+                unsavedAnswers.current.delete(result.req_id);
+              }
+            }
+            if (testId === initialSession.id) applyAckResults(payload.results ?? []);
+            await removeAcknowledgedAnswers(acknowledged);
+            if (!acknowledged.size) break;
+          } catch {
+            // Keep unacknowledged answers available for the next sync.
+            break;
           }
-          if (testId === initialSession.id) applyAckResults(payload.results ?? []);
-        } catch {
-          // Keep the queue intact. The next online/periodic flush will retry it.
         }
       }
-
-      if (acknowledged.size) {
-        const remaining = readPendingAnswers().filter((item) => !acknowledged.has(item.req_id));
-        writePendingAnswers(remaining);
-      }
+    };
+    const pending = sync();
+    activeSync.current = pending;
+    try {
+      await pending;
     } finally {
-      syncLock.current = false;
+      activeSync.current = null;
     }
   }, [applyAckResults, initialSession.id]);
 
@@ -348,7 +374,7 @@ export default function TrainingTestRunner({
   }, [currentPosition, fetchWindow, initialSession.id]);
 
   const selectAnswer = (displayIndex: number) => {
-    if (!questionId || finishResult) return;
+    if (!questionId || finishing || savingExit || finishResult) return;
     if (initialSession.revealMode === "immediate" && currentAnswer?.feedback) return;
     const clientAnsweredAt = new Date().toISOString();
     const request: PendingAnswerRequest = {
@@ -366,20 +392,18 @@ export default function TrainingTestRunner({
     }));
     const queue = readPendingAnswers();
     queue.push(request);
-    if (writePendingAnswers(queue)) {
+    const localSaved = writePendingAnswers(queue);
+    const write = persistPendingAnswer(request).then((indexedDbSaved) => {
+      if (!localSaved && !indexedDbSaved) {
+        unsavedAnswers.current.set(request.req_id, request);
+        toast.warning(copyT("localBackupError"), copyT("localBackupBody"));
+      }
+    });
+    answerWrites.current.add(write);
+    void write.then(() => {
+      answerWrites.current.delete(write);
       void flushPending();
-    } else {
-      toast.warning(copyT("localBackupError"), copyT("localBackupBody"));
-      void fetch(`/api/tests/training/${initialSession.id}/answers`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requests: [{ ...request, test_id: undefined }], current_position: currentPositionRef.current }),
-      }).then(async (response) => {
-        if (!response.ok) return;
-        const payload = (await response.json()) as { results?: Array<Record<string, unknown>> };
-        applyAckResults(payload.results ?? []);
-      }).catch(() => undefined);
-    }
+    });
   };
 
   const moveTo = (position: number) => {
@@ -460,7 +484,7 @@ export default function TrainingTestRunner({
     if (finishing || finishResult) return;
     setFinishing(true);
     await flushPending();
-    if (readPendingAnswers().some((item) => item.test_id === initialSession.id)) {
+    if (await hasPendingAnswers()) {
       if (!automatic) {
         toast.warning(copyT("pendingTitle"), copyT("pendingBody"));
       }
@@ -481,7 +505,7 @@ export default function TrainingTestRunner({
     } finally {
       setFinishing(false);
     }
-  }, [copyT, currentPosition, fetchWindow, finishResult, finishing, flushPending, initialSession.id, toast]);
+  }, [copyT, currentPosition, fetchWindow, finishResult, finishing, flushPending, hasPendingAnswers, initialSession.id, toast]);
 
   const submitMockSection = useCallback(async (automatic = false) => {
     if (!isElectronicMock || !mockSection || finishing || finishResult) return;
@@ -490,11 +514,11 @@ export default function TrainingTestRunner({
     // Give queued answers a chance to reach the server before the section is locked.
     for (let attempt = 0; attempt < 4; attempt += 1) {
       await flushPending();
-      if (!readPendingAnswers().some((item) => item.test_id === initialSession.id)) break;
+      if (!(await hasPendingAnswers())) break;
       await new Promise((resolve) => window.setTimeout(resolve, 180));
     }
 
-    if (readPendingAnswers().some((item) => item.test_id === initialSession.id) && !automatic) {
+    if (await hasPendingAnswers()) {
       toast.warning(copyT("pendingTitle"), copyT("pendingBody"));
       setFinishing(false);
       return;
@@ -524,7 +548,7 @@ export default function TrainingTestRunner({
         window.setTimeout(() => window.location.reload(), 900);
       }
     }
-  }, [copyT, finishResult, finishing, flushPending, initialSession.id, isElectronicMock, mockSection, toast]);
+  }, [copyT, finishResult, finishing, flushPending, hasPendingAnswers, initialSession.id, isElectronicMock, mockSection, toast]);
 
   const openFinishReview = () => {
     if (finishing || finishResult) return;
@@ -546,6 +570,12 @@ export default function TrainingTestRunner({
     }
     setSavingExit(true);
     await flushPending();
+    const hasPending = await hasPendingAnswers();
+    if (unsavedAnswers.current.size > 0) {
+      toast.warning(copyT("localBackupError"), copyT("localBackupBody"));
+      setSavingExit(false);
+      return;
+    }
     try {
       await fetch(`/api/tests/training/${initialSession.id}/state`, {
         method: "PATCH",
@@ -555,7 +585,7 @@ export default function TrainingTestRunner({
     } catch {
       // Pending answers remain locally and will sync when the student returns on this device.
     }
-    if (readPendingAnswers().some((item) => item.test_id === initialSession.id)) {
+    if (hasPending) {
       toast.warning(copyT("savedLocal"), copyT("savedLocalBody"));
     }
     router.push(homeHref);
@@ -679,16 +709,18 @@ export default function TrainingTestRunner({
         <section className="h-max min-w-0 self-start overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
           <div className="flex w-full items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6" style={{ direction: "ltr" }}>
             <div dir={isArabicLocale(locale) ? "rtl" : "ltr"} className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+              <TrainingToolsPanel
+                testId={initialSession.id}
+                question={currentQuestion}
+                questionNumber={currentPosition + 1}
+                answerLabels={answerLabels}
+                selectedDisplayIndex={currentAnswer?.selectedDisplayIndex ?? null}
+                disabled={finishing || savingExit || Boolean(finishResult)}
+                assistantName={isArabicLocale(locale) ? aiAssistantNames.ar : aiAssistantNames.en}
+                showCoach={!isElectronicMock}
+              />
               {!isElectronicMock ? (
                 <>
-                  <TrainingToolsPanel
-                    testId={initialSession.id}
-                    question={currentQuestion}
-                    questionNumber={currentPosition + 1}
-                    answerLabels={answerLabels}
-                    disabled={Boolean(finishResult)}
-                    assistantName={isArabicLocale(locale) ? aiAssistantNames.ar : aiAssistantNames.en}
-                  />
                   <DropdownMenu onOpenChange={(open) => { if (open && questionId) void loadReviewBoxes(questionId); }}>
                     <DropdownMenuTrigger asChild>
                       <button type="button" disabled={!questionId} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", reviewBoxes.some((box) => box.containsQuestion) ? "border-brand/35 bg-brand/5 text-brand" : "border-border hover:bg-muted")}>

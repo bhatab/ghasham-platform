@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Ban,
   BarChart3,
+  Bot,
   BookOpen,
   Bug,
   ChevronLeft,
@@ -49,7 +50,6 @@ export interface AdminSidebarCourse {
 
 interface AdminSidebarProps {
   user: CurrentUser;
-  courses: AdminSidebarCourse[];
 }
 
 interface NavItem {
@@ -61,7 +61,7 @@ interface NavItem {
 
 const subscribeToHydration = () => () => undefined;
 
-export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
+export default function AdminSidebar({ user }: AdminSidebarProps) {
   const t = useTranslations("Admin");
   const courseT = useTranslations("MyContent");
   const locale = useLocale();
@@ -70,6 +70,12 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
   const { resolvedTheme, setTheme } = useTheme();
   const { canAny } = usePermissions();
   const [open, setOpen] = useState(false);
+  const [currentCourse, setCurrentCourse] = useState<AdminSidebarCourse | null>(null);
+  const [courses, setCourses] = useState<AdminSidebarCourse[]>([]);
+  const [coursesOpen, setCoursesOpen] = useState(false);
+  const [coursesLoaded, setCoursesLoaded] = useState(false);
+  const [coursesLoading, setCoursesLoading] = useState(false);
+  const [courseCursor, setCourseCursor] = useState<string | null>(null);
   const themeMounted = useSyncExternalStore(
     subscribeToHydration,
     () => true,
@@ -81,9 +87,36 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
   >(null);
 
   const courseMatch = /^\/admin\/courses\/([^/]+)/.exec(pathname);
-  const currentCourse = courseMatch
-    ? courses.find((course) => course.id === courseMatch[1])
-    : undefined;
+  const currentCourseId = courseMatch?.[1] ?? null;
+  const activeCourse = currentCourseId && currentCourse?.id === currentCourseId ? currentCourse : null;
+  useEffect(() => {
+    if (!currentCourseId) return;
+    const controller = new AbortController();
+    void fetch(`/api/admin/sidebar/courses?currentId=${encodeURIComponent(currentCourseId)}`, { cache: "no-store", signal: controller.signal })
+      .then((response) => response.ok ? response.json() as Promise<{ currentCourse?: AdminSidebarCourse | null }> : null)
+      .then((payload) => setCurrentCourse(payload?.currentCourse ?? null))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [currentCourseId]);
+
+  const loadCourses = async (append: boolean) => {
+    if (coursesLoading) return;
+    setCoursesLoading(true);
+    try {
+      const query = new URLSearchParams({ list: "1" });
+      if (append && courseCursor) query.set("cursor", courseCursor);
+      const response = await fetch(`/api/admin/sidebar/courses?${query}`, { cache: "no-store" });
+      if (!response.ok) return;
+      const payload = await response.json() as { courses?: AdminSidebarCourse[]; nextCursor?: string | null };
+      setCourses((current) => append ? [...current, ...(payload.courses ?? [])] : payload.courses ?? []);
+      setCourseCursor(payload.nextCursor ?? null);
+      setCoursesLoaded(true);
+    } catch {
+      // The main admin links remain usable when the optional course list is unavailable.
+    } finally {
+      setCoursesLoading(false);
+    }
+  };
 
   const mainItems: NavItem[] = [
     { href: "/admin", label: t("dashboard"), icon: Home, permissions: null },
@@ -143,6 +176,12 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
       permissions: ["SETTINGS_VIEW", "ADMIN_DASHBOARD_VIEW"],
     },
     {
+      href: "/admin/ai",
+      label: t("aiGovernance"),
+      icon: Bot,
+      permissions: ["SETTINGS_VIEW", "SETTINGS_EDIT"],
+    },
+    {
       href: "/admin/settings",
       label: t("settings"),
       icon: Settings,
@@ -150,28 +189,28 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
     },
   ];
 
-  const courseItems: NavItem[] = currentCourse
+  const courseItems: NavItem[] = activeCourse
     ? [
         {
-          href: `/admin/courses/${currentCourse.id}/stats`,
+          href: `/admin/courses/${activeCourse.id}/stats`,
           label: t("courseStats"),
           icon: BarChart3,
           permissions: ["COURSES_VIEW"],
         },
         {
-          href: `/admin/courses/${currentCourse.id}/curricula`,
+          href: `/admin/courses/${activeCourse.id}/curricula`,
           label: t("manageCurricula"),
           icon: ListTree,
           permissions: ["COURSES_VIEW", "COURSES_EDIT"],
         },
         {
-          href: `/admin/courses/${currentCourse.id}/lessons`,
+          href: `/admin/courses/${activeCourse.id}/lessons`,
           label: t("manageLessons"),
           icon: ListTree,
           permissions: ["COURSES_VIEW", "COURSES_EDIT"],
         },
         {
-          href: `/admin/courses/${currentCourse.id}/books`,
+          href: `/admin/courses/${activeCourse.id}/books`,
           label: t("manageBooks"),
           icon: BookOpen,
           permissions: [
@@ -185,43 +224,43 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
           ],
         },
         {
-          href: `/admin/courses/${currentCourse.id}/explanations`,
+          href: `/admin/courses/${activeCourse.id}/explanations`,
           label: t("manageExplanations"),
           icon: Video,
           permissions: ["COURSES_VIEW", "COURSES_EDIT"],
         },
         {
-          href: `/admin/courses/${currentCourse.id}/instructors`,
+          href: `/admin/courses/${activeCourse.id}/instructors`,
           label: t("manageInstructors"),
           icon: UsersRound,
           permissions: ["COURSES_VIEW", "COURSES_EDIT"],
         },
         {
-          href: `/admin/courses/${currentCourse.id}/test-bank`,
+          href: `/admin/courses/${activeCourse.id}/test-bank`,
           label: t("manageTestBank"),
           icon: FileQuestion,
           permissions: ["COURSES_VIEW", "COURSES_EDIT"],
         },
         {
-          href: `/admin/courses/${currentCourse.id}/questions`,
+          href: `/admin/courses/${activeCourse.id}/questions`,
           label: t("manageStudentQuestions"),
           icon: MessageCircleQuestion,
           permissions: ["COURSES_VIEW", "COURSES_EDIT"],
         },
         {
-          href: `/admin/courses/${currentCourse.id}/students`,
+          href: `/admin/courses/${activeCourse.id}/students`,
           label: t("manageCourseStudents"),
           icon: Users,
           permissions: ["ENROLLMENTS_VIEW", "ENROLLMENTS_EDIT"],
         },
         {
-          href: `/admin/courses/${currentCourse.id}/competition`,
+          href: `/admin/courses/${activeCourse.id}/competition`,
           label: t("competitionManagement"),
           icon: Trophy,
           permissions: ["ADMIN_DASHBOARD_VIEW"],
         },
         {
-          href: `/admin/courses/${currentCourse.id}/settings`,
+          href: `/admin/courses/${activeCourse.id}/settings`,
           label: t("courseSettings"),
           icon: Settings,
           permissions: ["COURSES_VIEW", "COURSES_EDIT", "COURSES_DELETE"],
@@ -264,8 +303,8 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
     });
   };
 
-  const courseDisplayName = currentCourse
-    ? getCourseDisplayName(currentCourse.shortCode, (key) => courseT(key))
+  const courseDisplayName = activeCourse
+    ? getCourseDisplayName(activeCourse.shortCode, (key) => courseT(key))
     : null;
 
   return (
@@ -336,7 +375,7 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
           className="flex-1 overflow-y-auto px-3 py-4"
           aria-label={t("navLabel")}
         >
-          {currentCourse ? (
+          {activeCourse ? (
             <>
               <Link
                 href="/admin/content"
@@ -375,11 +414,12 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
                 ))}
               </div>
 
-              {courses.length > 0 && (
+              {canAny(["COURSES_VIEW"]) && (
                 <div className="mt-5 border-t border-border pt-5">
-                  <p className="mb-2 px-3 text-[11px] font-black uppercase tracking-wider text-muted-foreground">
-                    {t("courses")}
-                  </p>
+                  <button type="button" onClick={() => { const nextOpen = !coursesOpen; setCoursesOpen(nextOpen); if (nextOpen && !coursesLoaded) void loadCourses(false); }} className="mb-2 flex w-full items-center justify-between px-3 py-2 text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                    {t("courses")}<ChevronLeft className={`size-4 transition-transform ${coursesOpen ? "-rotate-90" : ""}`} />
+                  </button>
+                  {coursesOpen && <>
                   <div className="space-y-1">
                     {courses.map((course) => {
                       const name = getCourseDisplayName(
@@ -404,6 +444,10 @@ export default function AdminSidebar({ user, courses }: AdminSidebarProps) {
                       );
                     })}
                   </div>
+                  {coursesLoading && <p className="px-3 py-3 text-xs text-muted-foreground">{t("loadingCourses")}</p>}
+                  {!coursesLoading && coursesLoaded && !courses.length && <p className="px-3 py-3 text-xs text-muted-foreground">{t("noCourses")}</p>}
+                  {!coursesLoading && courseCursor && <button type="button" onClick={() => void loadCourses(true)} className="mt-2 w-full rounded-xl px-3 py-2 text-start text-xs font-bold text-brand hover:bg-muted">{t("loadMoreCourses")}</button>}
+                  </>}
                 </div>
               )}
             </>

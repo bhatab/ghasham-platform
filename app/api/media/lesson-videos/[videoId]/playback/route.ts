@@ -1,0 +1,105 @@
+import { NextResponse } from "next/server";
+
+import { getCurrentUser } from "@/lib/auth";
+import { apiError } from "@/lib/http/api";
+import prisma from "@/lib/prisma";
+
+type MediaSource = { url: string; mimeType: string };
+
+function collectSources(value: unknown, sources: MediaSource[], seen: Set<string>, baseUrl: string) {
+  if (!value || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const item of value) collectSources(item, sources, seen, baseUrl);
+    return;
+  }
+  const record = value as Record<string, unknown>;
+  const urlValue = record.url ?? record.src;
+  if (typeof urlValue === "string") {
+    try {
+      const url = new URL(urlValue, baseUrl);
+      const path = url.pathname.toLowerCase();
+      if ([".m3u8", ".mpd", ".mp4"].some((extension) => path.endsWith(extension)) && !seen.has(url.href)) {
+        seen.add(url.href);
+        const declared = record.mediatype ?? record.mimeType ?? record.type;
+        const mimeType = typeof declared === "string" && declared.includes("/")
+          ? declared
+          : path.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : path.endsWith(".mpd") ? "application/dash+xml" : "video/mp4";
+        sources.push({ url: url.href, mimeType });
+      }
+    } catch { /* Ignore malformed or non-URL values from the media catalog. */ }
+  }
+  for (const child of Object.values(record)) collectSources(child, sources, seen, baseUrl);
+}
+
+function sourcePriority(source: MediaSource) {
+  if (/mpegurl/i.test(source.mimeType) || source.url.includes(".m3u8")) return 0;
+  if (/dash\+xml/i.test(source.mimeType) || source.url.includes(".mpd")) return 1;
+  return 2;
+}
+
+export async function GET(_request: Request, { params }: { params: Promise<{ videoId: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) return apiError("UNAUTHORIZED", 401);
+  const { videoId } = await params;
+  const video = await prisma.lessonVideo.findUnique({
+    where: { id: videoId },
+    select: {
+      id: true, provider: true, opencastEventId: true, streamingFlavor: true,
+      durationSeconds: true, status: true, approvedAt: true, downloadAllowed: true,
+      lesson: { select: { section: { select: { curriculum: { select: { courseId: true } } } } } },
+    },
+  });
+  if (!video || video.provider !== "opencast" || !video.opencastEventId) return apiError("VIDEO_NOT_FOUND", 404);
+  if (video.status !== "ready" || !video.approvedAt) return apiError("VIDEO_NOT_READY", 409);
+
+  const courseId = video.lesson.section.curriculum.courseId;
+  if (!user.isAdmin) {
+    const access = await prisma.activatedCourses.findUnique({ where: { userId_courseId: { userId: user.id, courseId } }, select: { isActive: true } });
+    if (!access?.isActive) return apiError("COURSE_ACCESS_REQUIRED", 403);
+  }
+
+  const apiBase = process.env.OPENCAST_API_URL?.trim();
+  const username = process.env.OPENCAST_API_USERNAME;
+  const password = process.env.OPENCAST_API_PASSWORD;
+  const mediaOrigins = (process.env.OPENCAST_MEDIA_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean);
+  if (!apiBase || !username || !password || !mediaOrigins.length) return apiError("VIDEO_SERVICE_UNAVAILABLE", 503);
+
+  let endpoint: URL;
+  try {
+    endpoint = new URL("search/episode.json", apiBase.endsWith("/") ? apiBase : `${apiBase}/`);
+  } catch { return apiError("VIDEO_SERVICE_UNAVAILABLE", 503); }
+  endpoint.searchParams.set("id", video.opencastEventId);
+  endpoint.searchParams.set("sign", "true");
+  endpoint.searchParams.set("limit", "1");
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(endpoint, {
+      headers: { Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`, Accept: "application/json" },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!response.ok) return apiError("VIDEO_SERVICE_UNAVAILABLE", 503);
+    const payload: unknown = await response.json();
+    const candidates: MediaSource[] = [];
+    collectSources(payload, candidates, new Set(), `${mediaOrigins[0].replace(/\/$/, "")}/`);
+    const allowedOrigins = new Set(mediaOrigins.map((origin) => { try { return new URL(origin).origin; } catch { return ""; } }));
+    const sources = candidates.filter((source) => {
+      try { return allowedOrigins.has(new URL(source.url).origin); } catch { return false; }
+    }).sort((a, b) => sourcePriority(a) - sourcePriority(b));
+    if (!sources.length) return apiError("VIDEO_NOT_PUBLISHED", 409);
+
+    const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+    return NextResponse.json({
+      sources,
+      downloadUrl: video.downloadAllowed ? sources.find((source) => /video\/mp4/i.test(source.mimeType))?.url ?? null : null,
+      durationSeconds: video.durationSeconds,
+      watermark: { name: displayName, phone: user.phone },
+    }, { headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
+  } catch {
+    return apiError("VIDEO_SERVICE_UNAVAILABLE", 503);
+  } finally {
+    clearTimeout(timeout);
+  }
+}

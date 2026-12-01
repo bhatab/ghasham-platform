@@ -83,7 +83,7 @@ export const getCourseAccessOptions = cache(
   },
 );
 
-export async function getSelectedCourse(user: CurrentUser | null) {
+export const getSelectedCourse = cache(async (user: CurrentUser | null) => {
   const courseOptions = await getCourseAccessOptions(user);
   const cookieCourseId = (await cookies()).get(ACTIVE_COURSE_COOKIE)?.value;
   const activatedCourses = courseOptions.filter((course) => course.isActivated);
@@ -96,4 +96,4 @@ export async function getSelectedCourse(user: CurrentUser | null) {
     courseOptions,
     selectedCourse,
   };
-}
+});

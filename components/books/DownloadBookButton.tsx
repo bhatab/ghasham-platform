@@ -6,9 +6,10 @@ import { useTranslations } from "next-intl";
 
 import { useToast } from "@/components/ui/Toast";
 import { BrandLoader } from "@/components/ui/BrandMark";
+import { readBook } from "@/features/test-prep/client/offline-store";
 
 type Subject = "math" | "physics" | "chemistry" | "biology";
-type Props = { href: string; title: string; color: Subject };
+type Props = { href: string; title: string; color: Subject; offlineBookId?: string | null };
 type DownloadErrorCode = "UNAUTHORIZED" | "ACCOUNT_INACTIVE" | "ACCOUNT_BANNED" | "NO_ACCESS" | "BOOK_UNAVAILABLE" | "NOT_FOUND" | "DOWNLOAD_PREPARATION_FAILED";
 
 const subjectSoft: Record<Subject, string> = {
@@ -28,7 +29,7 @@ function getDownloadName(disposition: string | null, fallback: string) {
   return disposition.match(/filename="?([^";]+)"?/i)?.[1] ?? fallback;
 }
 
-export function DownloadBookButton({ href, title, color }: Props) {
+export function DownloadBookButton({ href, title, color, offlineBookId }: Props) {
   const t = useTranslations("Books");
   const toast = useToast();
   const [loading, setLoading] = useState(false);
@@ -44,6 +45,27 @@ export function DownloadBookButton({ href, title, color }: Props) {
 
   const startDownload = async () => {
     if (loading) return;
+    if (!navigator.onLine && !offlineBookId) {
+      toast.error(t("downloadFailed"), t("downloadOfflineUnavailable"));
+      return;
+    }
+    if (!navigator.onLine && offlineBookId) {
+      setLoading(true);
+      try {
+        const saved = await readBook(offlineBookId);
+        if (!saved) { toast.error(t("downloadFailed"), t("downloadOfflineUnavailable")); return; }
+        const objectUrl = URL.createObjectURL(saved.blob);
+        const anchor = document.createElement("a");
+        anchor.href = objectUrl;
+        anchor.download = `${saved.title}.pdf`;
+        anchor.rel = "noopener";
+        anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+        toast.success(t("downloadComplete"), t("downloadCompleteDescription"));
+      } catch { toast.error(t("downloadFailed"), t("downloadFailedDescription")); }
+      finally { setLoading(false); }
+      return;
+    }
     if (isEmbeddedBrowser() || !("download" in document.createElement("a"))) {
       toast.warning(t("downloadBrowserTitle"), t("downloadBrowserDescription"));
       return;

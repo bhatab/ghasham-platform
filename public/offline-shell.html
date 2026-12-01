@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f8fafc">
+<title>Offline | Ghasham</title>
+<style>
+*{box-sizing:border-box}body{font:16px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;padding:1.25rem;color:#172033;background:#f8fafc}main{width:min(100%,42rem);padding:clamp(1.5rem,5vw,3rem);text-align:center;background:#fff;border:1px solid #e2e8f0;border-radius:1.5rem;box-shadow:0 12px 36px #0f172a12}.brand{font-weight:900;letter-spacing:.04em;color:#183f8f}.icon{display:grid;place-items:center;width:3.5rem;height:3.5rem;margin:1.5rem auto 0;border-radius:1rem;background:#f59e0b18;color:#a16207}.icon svg{width:1.5rem;height:1.5rem}h1{margin:1.25rem 0 .5rem;font-size:clamp(1.25rem,4vw,1.6rem)}p{margin:.5rem auto 0;max-width:34rem;line-height:1.8;color:#64748b}a{display:inline-flex;margin-top:1.5rem;padding:.75rem 1.25rem;border-radius:.75rem;background:#183f8f;color:white;text-decoration:none;font-weight:800}@media(prefers-color-scheme:dark){body{background:#090f1b;color:#f8fafc}main{background:#111827;border-color:#263246}.brand{color:#9bbaff}p{color:#a6b1c2}}
+</style>
+<main>
+  <div class="brand">GHASHAM</div>
+  <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8.8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0m-11 3.2a5 5 0 0 1 8 0M12 19h.01"/><path d="m3 3 18 18"/></svg></span>
+  <h1 id="title">You’re offline</h1>
+  <p id="description">Connect to the internet to open this page. Your home page and tools that work locally remain available.</p>
+  <a id="home" href="/">Open home</a>
+</main>
+<script>
+const locale=(document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=([^;]+)/)?.[1]||navigator.language||"en").toLowerCase();
+if(locale.startsWith("ar")){document.documentElement.lang="ar";document.documentElement.dir="rtl";document.getElementById("title").textContent="أنت غير متصل بالإنترنت";document.getElementById("description").textContent="اتصل بالإنترنت لفتح هذه الصفحة. تبقى الصفحة الرئيسية والأدوات التي تعمل محليًا متاحة.";document.getElementById("home").textContent="العودة إلى الرئيسية";}
+</script>
+</html>

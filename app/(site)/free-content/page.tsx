@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { siteConfig } from "@/lib/site-config";
+import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 
 export async function generateMetadata() {
   const t = await getTranslations("FreeContent");
@@ -63,6 +64,7 @@ export default async function FreeContentPage() {
           </a>
         )}
 
+        <OfflinePageGuard policy="online-tool" userId={user?.id ?? "anonymous"}>
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           <CategoryCard icon={BookOpen} title={t("books.title")}>
             {books.length ? books.map((book) => (
@@ -100,6 +102,7 @@ export default async function FreeContentPage() {
             )) : <Empty label={t("tests.mockEmpty")} />}
           </CategoryCard>
         </div>
+        </OfflinePageGuard>
       </section>
     </main>
   );

@@ -20,7 +20,7 @@ type LessonOption = {
   curriculumName: string;
   subject: Subject;
 };
-type Video = { id: string; youtubeVideoId: string; instructorId: string; instructorName: string; isDefault: boolean };
+type Video = { id: string; youtubeVideoId: string | null; provider?: string; mediaVideoId?: string | null; durationSeconds?: number | null; startSeconds?: number | null; endSeconds?: number | null; instructorId: string; instructorName: string; isDefault: boolean };
 
 const subjectIcons = { math: Calculator, physics: Atom, chemistry: FlaskConical, biology: Dna } as const;
 const subjectTone = {

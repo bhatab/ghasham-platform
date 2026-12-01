@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
-import { approveTeacherExplanation, deleteLessonVideo, rejectTeacherExplanation } from "@/actions/admin/lessons";
+import { approveOpenCastLessonVideo, approveTeacherExplanation, deleteLessonVideo, rejectTeacherExplanation, saveOpenCastLessonVideo } from "@/actions/admin/lessons";
 import { AdminBackButton } from "@/components/admin/AdminBackButton";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
@@ -27,7 +27,7 @@ export default async function CurriculumExplanationsPage({ params }: { params: P
       where: { id: curriculumId, courseId, hasLessons: true, hasExplanations: true },
       select: {
         id: true, name: true, subject: true,
-        sections: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 100, select: { id: true, title: true, lessons: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 250, select: { id: true, title: true, videos: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, youtubeVideoId: true, instructorId: true, instructor: { select: { name: true } } } } } } } },
+        sections: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 100, select: { id: true, title: true, lessons: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 250, select: { id: true, title: true, videos: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, provider: true, youtubeVideoId: true, opencastEventId: true, status: true, instructorId: true, instructor: { select: { name: true } } } } } } } },
       },
     }),
   ]);
@@ -62,7 +62,7 @@ function ExplanationReviewModal({
   submissions,
 }: {
   t: T;
-  lesson: { id: string; title: string; videos: Array<{ id: string; youtubeVideoId: string; instructorId: string; instructor: { name: string } }> };
+  lesson: { id: string; title: string; videos: Array<{ id: string; provider: string; youtubeVideoId: string | null; opencastEventId: string | null; status: string; instructorId: string; instructor: { name: string } }> };
   instructors: Instructor[];
   submissions: Submission[];
 }) {
@@ -86,10 +86,19 @@ function ExplanationReviewModal({
               <td className="px-4 py-4">
                 <form action={approveTeacherExplanation} className="flex items-center gap-2">
                   <input type="hidden" name="lessonId" value={lesson.id} /><input type="hidden" name="instructorId" value={instructor.id} />{submission && <input type="hidden" name="submissionId" value={submission.id} />}
-                  <input name="youtube" required dir="ltr" defaultValue={video?.youtubeVideoId ? `https://youtu.be/${video.youtubeVideoId}` : ""} placeholder="https://youtu.be/..." className="min-w-0 flex-1" />
+                  <input name="youtube" required dir="ltr" defaultValue={video?.provider === "youtube" && video.youtubeVideoId ? `https://youtu.be/${video.youtubeVideoId}` : ""} placeholder="https://youtu.be/..." className="min-w-0 flex-1" />
                   <Button type="submit" color="brand" size="sm">{t("save")}</Button>
                   {video && <AdminModal title={t("removeVideo")} size="sm" trigger={<Button type="button" size="sm" variant="ghost" color="destructive">{t("delete")}</Button>}><form action={deleteLessonVideo} className="grid gap-4"><input type="hidden" name="videoId" value={video.id} /><HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} showIcon={false} /></form></AdminModal>}
                 </form>
+                <form action={saveOpenCastLessonVideo} className="mt-3 flex items-center gap-2">
+                  <input type="hidden" name="lessonId" value={lesson.id} /><input type="hidden" name="instructorId" value={instructor.id} />
+                  <input name="opencastEventId" required dir="ltr" defaultValue={video?.provider === "opencast" ? video.opencastEventId ?? "" : ""} placeholder="OpenCast event ID" aria-label="OpenCast event ID" className="min-w-0 flex-1" />
+                  <Button type="submit" variant="outline" size="sm">ربط OpenCast</Button>
+                </form>
+                {video?.provider === "opencast" && <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground" dir="ltr">
+                  <span>{video.status}</span>
+                  {video.status === "waiting_approval" && <form action={approveOpenCastLessonVideo}><input type="hidden" name="videoId" value={video.id} /><Button type="submit" size="sm" color="brand">اعتماد</Button></form>}
+                </div>}
               </td>
             </tr>;
           })}

@@ -9,8 +9,28 @@ COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile
 COPY . .
 ARG NEXT_PUBLIC_SITE_URL=""
-ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+ARG NEXT_PUBLIC_STORE_URL=""
+ARG NEXT_PUBLIC_SUPPORT_EMAIL=""
+ARG NEXT_PUBLIC_TELEGRAM_URL=""
+ARG NEXT_PUBLIC_WHATSAPP_URL=""
+ARG NEXT_PUBLIC_X_URL=""
+ARG NEXT_PUBLIC_SNAPCHAT_URL=""
+ARG NEXT_PUBLIC_TWITTER_URL=""
+ARG OPENCAST_MEDIA_ORIGINS=""
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
+    NEXT_PUBLIC_STORE_URL=${NEXT_PUBLIC_STORE_URL} \
+    NEXT_PUBLIC_SUPPORT_EMAIL=${NEXT_PUBLIC_SUPPORT_EMAIL} \
+    NEXT_PUBLIC_TELEGRAM_URL=${NEXT_PUBLIC_TELEGRAM_URL} \
+    NEXT_PUBLIC_WHATSAPP_URL=${NEXT_PUBLIC_WHATSAPP_URL} \
+    NEXT_PUBLIC_X_URL=${NEXT_PUBLIC_X_URL} \
+    NEXT_PUBLIC_SNAPCHAT_URL=${NEXT_PUBLIC_SNAPCHAT_URL} \
+    NEXT_PUBLIC_TWITTER_URL=${NEXT_PUBLIC_TWITTER_URL} \
+    OPENCAST_MEDIA_ORIGINS=${OPENCAST_MEDIA_ORIGINS}
 RUN pnpm build
+
+# Disposable test runner; it is never added to Docker Compose as a service.
+FROM builder AS qa
+CMD ["bash", "scripts/qa/unit.sh"]
 
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
@@ -28,6 +48,10 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/scripts/docker ./scripts/docker
+COPY --from=builder /app/scripts/qa ./scripts/qa
+# QA PDF fixtures reuse the same tracking formatter as the book upload action.
+COPY --from=builder /app/lib/pdf-tracking.ts ./lib/pdf-tracking.ts
+COPY --from=builder /app/app/generated/prisma ./app/generated/prisma
 COPY docker/entrypoint.sh /usr/local/bin/ghasham-entrypoint
 COPY docker/bootstrap-fresh-db.sh /app/docker/bootstrap-fresh-db.sh
 RUN chmod +x /usr/local/bin/ghasham-entrypoint \

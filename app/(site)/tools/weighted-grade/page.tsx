@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import WeightedGradeCalculator from "@/components/tools/WeightedGradeCalculator";
 import { getCurrentUser } from "@/lib/auth";
+import { getSelectedCourse } from "@/lib/courses";
 
 import { getPrivatePageMetadata } from "@/lib/seo";
 
@@ -15,6 +16,8 @@ export async function generateMetadata() {
 export default async function WeightedGradePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  const { selectedCourse } = await getSelectedCourse(user);
+  if (!selectedCourse) redirect("/my-content");
   const t = await getTranslations("Tools");
   return (
     <main className="min-h-[calc(100vh-80px)] bg-background">

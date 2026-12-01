@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { Atom, Beaker, BookOpen, Calculator, FlaskConical } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import type { BookSubject } from "@/app/generated/prisma/enums";
 import { DownloadBookButton } from "@/components/books/DownloadBookButton";
-import { LockedOverlay } from "@/components/LockedOverlay";
+import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 import { getCurrentUser } from "@/lib/auth";
 import { getProtectedBookUrl } from "@/lib/book-files";
 import { getSelectedCourse } from "@/lib/courses";
@@ -26,14 +26,10 @@ const SUBJECTS: SubjectConfig[] = [
 export default async function BooksPage() {
   const t = await getTranslations("Books");
   const user = await getCurrentUser();
-  if (!user) {
-    return <main className="flex min-h-[calc(100vh-80px)] flex-1 flex-col bg-background"><section className="container mx-auto w-full max-w-7xl px-5 py-8 lg:px-8 lg:py-10"><h1 className="mb-6 text-3xl font-black leading-tight text-foreground">{t("title")}</h1><div className="max-w-3xl"><LockedOverlay /></div></section></main>;
-  }
+  if (!user) redirect("/login");
 
   const { selectedCourse } = await getSelectedCourse(user);
-  if (!selectedCourse) {
-    return <main className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-background px-5 py-12"><section className="w-full max-w-xl rounded-3xl border border-border/70 bg-card p-8 text-center shadow-sm"><h1 className="text-2xl font-black">{t("noActiveCourse")}</h1><p className="mt-3 text-sm leading-7 text-muted-foreground">{t("chooseOrBuyCourse")}</p><Link href="/my-content" className="mt-6 inline-flex rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-hover">{t("manageContent")}</Link></section></main>;
-  }
+  if (!selectedCourse) redirect("/my-content");
 
   const curricula = await prisma.curriculum.findMany({
     where: { courseId: selectedCourse.id, isVisible: true, hasBooks: true, bookVisible: true },
@@ -50,6 +46,7 @@ export default async function BooksPage() {
     <main className="flex min-h-[calc(100vh-80px)] flex-1 flex-col bg-background">
       <section className="container mx-auto flex max-w-7xl flex-1 flex-col px-5 py-10 lg:px-8">
         <h1 className="mb-6 text-3xl font-black leading-tight">{t("title")}</h1>
+        <OfflinePageGuard policy="books" userId={user.id}>
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           {SUBJECTS.map((subject) => {
             const Icon = subject.icon;
@@ -62,7 +59,7 @@ export default async function BooksPage() {
                     const book = curriculum.book ?? null;
                     const href = book ? getProtectedBookUrl(book) : null;
                     return href
-                      ? <DownloadBookButton key={curriculum.id} href={href} title={curriculum.name} color={subject.key} />
+                      ? <DownloadBookButton key={curriculum.id} href={href} title={curriculum.name} color={subject.key} offlineBookId={book?.id} />
                       : <ComingSoonBook key={curriculum.id} title={curriculum.name} label={t("comingSoon")} soft={subject.soft} />;
                   })}
                   {rows.length === 0 && <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">{t("noSubjectBooks")}</p>}
@@ -71,6 +68,7 @@ export default async function BooksPage() {
             );
           })}
         </div>
+        </OfflinePageGuard>
       </section>
     </main>
   );

@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
 import QuestionSearchClient from "@/components/tools/QuestionSearchClient";
+import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
@@ -24,7 +25,7 @@ export default async function QuestionSearchPage() {
       <section className="container mx-auto max-w-7xl px-5 py-10 lg:px-8">
         <ToolsBackLink label={t("back")} />
         <h1 className="mb-6 mt-3 text-3xl font-black leading-tight text-foreground">{t("questionSearch.title")}</h1>
-        <QuestionSearchClient />
+        <OfflinePageGuard policy="online-tool" userId={user.id}><QuestionSearchClient /></OfflinePageGuard>
       </section>
     </main>
   );

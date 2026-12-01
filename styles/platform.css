@@ -29,6 +29,82 @@
   background: color-mix(in oklch, var(--muted), transparent 35%);
 }
 
+/* iOS Safari zooms focused form controls smaller than 16px. */
+@media (max-width: 1024px) and (hover: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.ai-assistant-button {
+  position: relative;
+  color: inherit;
+}
+.ai-assistant-name-wrap { position: relative; display: inline-block; }
+.ai-assistant-name {
+  display: inline-block;
+  background: linear-gradient(100deg, #1d4ed8 0%, #0e7490 24%, #4338ca 49%, #0369a1 74%, #1d4ed8 100%);
+  background-size: 260% 100%;
+  background-clip: text;
+  color: transparent;
+  -webkit-background-clip: text;
+  animation: ai-name-gradient 8s linear infinite;
+}
+.ai-assistant-name-glimmer {
+  position: absolute;
+  inset: 0;
+  display: inline-block;
+  overflow: hidden;
+  color: transparent;
+  white-space: nowrap;
+  background-image:
+    radial-gradient(circle at 14% 35%, #fff 0 1px, transparent 1.7px),
+    radial-gradient(circle at 42% 68%, #fff 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 75% 24%, #fff 0 1.1px, transparent 1.7px);
+  background-size: 1.4em 1.1em, 1.8em 1.4em, 2em 1.2em;
+  background-position: 0 0, 0 0, 0 0;
+  background-repeat: repeat;
+  background-clip: text;
+  -webkit-background-clip: text;
+  filter: drop-shadow(0 0 .28em #38bdf8);
+  opacity: .62;
+  pointer-events: none;
+  animation: ai-assistant-name-glimmer 3.6s linear infinite;
+}
+@keyframes ai-name-gradient {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+@keyframes ai-assistant-name-glimmer {
+  from { background-position: 0 0, 0 0, 0 0; }
+  to { background-position: 1.1em 0, -1.25em 0, 1.45em 0; }
+}
+.ai-thinking-shimmer {
+  display: inline-block;
+  color: transparent;
+  background-image:
+    linear-gradient(110deg, transparent 43%, #38bdf8 48%, #fff 50%, #0e7490 53%, transparent 58%),
+    linear-gradient(var(--muted-foreground), var(--muted-foreground));
+  background-size: 300% 100%, 100% 100%;
+  background-position: 100% 0, 0 0;
+  background-repeat: no-repeat;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: ai-thinking-line 2.2s infinite both ease-in-out;
+}
+@keyframes ai-thinking-line {
+  0% { background-position: 100% 0, 0 0; }
+  50%, 100% { background-position: 0% 0, 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-assistant-name { animation: none; background-position: 50% 50%; }
+  .ai-assistant-name-glimmer,
+  .ai-thinking-shimmer { animation: none; }
+  .ai-thinking-shimmer { color: var(--muted-foreground); background-image: none; }
+}
+
 /* Platform toast notifications */
 @keyframes platform-toast-in {
   from { opacity: 0; transform: translateY(-10px) scale(.97); }

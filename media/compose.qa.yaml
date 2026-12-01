@@ -1,0 +1,47 @@
+# Local UTM integration test only. Do not expose this stack on a public interface.
+# The production topology needs separate admin, presentation, worker, database,
+# and an authorization gateway for every manifest and media segment.
+services:
+  opensearch:
+    build:
+      dockerfile_inline: |
+        FROM docker.io/opensearchproject/opensearch:3
+        RUN bin/opensearch-plugin install analysis-icu
+    image: ghasham-opensearch:qa
+    environment:
+      discovery.type: single-node
+      bootstrap.memory_lock: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms128m -Xmx512m
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    networks:
+      - media-private
+
+  opencast:
+    image: quay.io/opencast/allinone:21.0
+    depends_on:
+      - opensearch
+    environment:
+      ORG_OPENCASTPROJECT_SERVER_URL: ${OPENCAST_SERVER_URL:?Set the local Opencast URL}
+      ORG_OPENCASTPROJECT_DOWNLOAD_URL: ${OPENCAST_SERVER_URL:?Set the local Opencast URL}/static
+      ORG_OPENCASTPROJECT_SECURITY_ADMIN_USER: ${OPENCAST_ADMIN_USER:-admin}
+      ORG_OPENCASTPROJECT_SECURITY_ADMIN_PASS: ${OPENCAST_ADMIN_PASS:?Set a random admin password}
+      ORG_OPENCASTPROJECT_SECURITY_DIGEST_USER: opencast_system_account
+      ORG_OPENCASTPROJECT_SECURITY_DIGEST_PASS: ${OPENCAST_DIGEST_PASS:?Set a random digest password}
+      OPENSEARCH_SERVER_HOST: opensearch
+    ports:
+      - "${OPENCAST_BIND_ADDRESS:-127.0.0.1}:8080:8080"
+    volumes:
+      - opencast-data:/data
+    networks:
+      - media-private
+
+networks:
+  media-private:
+    internal: true
+
+volumes:
+  opensearch-data:
+  opencast-data:

@@ -54,9 +54,10 @@ export default function MyEducationalContent({
 
   if (!courses.length) {
     return (
-      <p className="rounded-2xl border border-dashed border-border p-6 text-sm text-muted-foreground">
-        {labels.noCourses}
-      </p>
+      <div className="rounded-2xl border border-dashed border-border p-6 text-center">
+        <p className="text-sm text-muted-foreground">{labels.noCourses}</p>
+        <a href={storeUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-xl bg-brand px-5 py-2.5 text-sm font-black text-white">{labels.buy}</a>
+      </div>
     );
   }
 

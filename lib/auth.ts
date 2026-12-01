@@ -19,6 +19,7 @@ export interface CurrentUser {
   isAdmin: boolean;
   permissions: string;
   mustChangePassword: boolean;
+  aiBlocked: boolean;
 }
 
 const currentUserSelect = {
@@ -36,6 +37,7 @@ const currentUserSelect = {
   isAdmin: true,
   permissions: true,
   mustChangePassword: true,
+  aiBlocked: true,
   deletionScheduledFor: true,
 } as const;
 
@@ -54,6 +56,7 @@ type CurrentUserRow = {
   isAdmin: boolean;
   permissions: string;
   mustChangePassword: boolean;
+  aiBlocked: boolean;
   deletionScheduledFor: Date | null;
 };
 
@@ -73,7 +76,19 @@ function mapCurrentUser(user: CurrentUserRow | null): CurrentUser | null {
     isAdmin: user.isAdmin,
     permissions: user.permissions ?? "0",
     mustChangePassword: user.mustChangePassword,
+    aiBlocked: user.aiBlocked,
   };
+}
+
+async function mapUnbannedCurrentUser(user: CurrentUserRow | null): Promise<CurrentUser | null> {
+  const currentUser = mapCurrentUser(user);
+  if (!currentUser) return null;
+
+  const banned = await prisma.bannedUsers.findUnique({
+    where: { phone: currentUser.phone },
+    select: { id: true },
+  });
+  return banned ? null : currentUser;
 }
 
 /**
@@ -89,7 +104,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   if (payload?.userId) {
     const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: currentUserSelect });
-    return mapCurrentUser(user);
+    return mapUnbannedCurrentUser(user);
   }
 
   const refreshToken = cookieStore.get("refresh_token")?.value;
@@ -103,9 +118,5 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     },
   });
   if (!session || session.isRevoked || session.expiresAt <= new Date()) return null;
-  const user = mapCurrentUser(session.user);
-  if (!user) return null;
-
-  const banned = await prisma.bannedUsers.findUnique({ where: { phone: user.phone }, select: { id: true } });
-  return banned ? null : user;
+  return mapUnbannedCurrentUser(session.user);
 });

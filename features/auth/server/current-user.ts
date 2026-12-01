@@ -1,9 +1,6 @@
-import { cookies } from "next/headers";
-
-import { verifyToken } from "@/lib/jwt";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function getAuthenticatedUserId(): Promise<string | null> {
-  const token = (await cookies()).get("access_token")?.value;
-  const payload = token ? await verifyToken(token) : null;
-  return payload?.userId ?? null;
+  const user = await getCurrentUser();
+  return user?.id ?? null;
 }

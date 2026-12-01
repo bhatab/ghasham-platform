@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import ReviewBoxCreateModal from "@/components/tests/ReviewBoxCreateModal";
+import { OfflineExamAccess } from "@/components/tests/OfflineExamAccess";
 import { useToast } from "@/components/ui/Toast";
 import { getPaperTestIdFromHref, usePaperPdfDownload } from "@/components/tests/usePaperPdfDownload";
 import { getNumberLocale } from "@/i18n/format";
@@ -101,7 +102,7 @@ function revealModeFromCookie() {
   return value === "immediate" ? "immediate" as const : "after_completion" as const;
 }
 
-export default function TrainingTestsDashboard({ initialTests, initialReviewBoxes = [], analyticsSummary }: { initialTests: TrainingDashboardTest[]; initialReviewBoxes?: ReviewBoxDashboardItem[]; analyticsSummary: AnalyticsSummary }) {
+export default function TrainingTestsDashboard({ initialTests, initialReviewBoxes = [], analyticsSummary, userId }: { initialTests: TrainingDashboardTest[]; initialReviewBoxes?: ReviewBoxDashboardItem[]; analyticsSummary: AnalyticsSummary; userId: string }) {
   const t = useTranslations("TestPrep");
   const locale = useLocale();
   const copyT = useTranslations("TestPrep.ui.dashboard");
@@ -114,6 +115,18 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
   const tests = initialTests;
   const [reviewBoxes, setReviewBoxes] = useState(initialReviewBoxes);
   const [reviewBoxCreateOpen, setReviewBoxCreateOpen] = useState(false);
+  const [online, setOnline] = useState(true);
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
 
   const openTestHref = (href: string) => {
     const paperTestId =
@@ -131,7 +144,7 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
 
 
   useEffect(() => {
-    if (!activeTest?.expiresAt) return;
+    if (!online || !activeTest?.expiresAt) return;
     const delay = new Date(activeTest.expiresAt).getTime() - Date.now();
     if (delay <= 0) {
       router.refresh();
@@ -139,7 +152,7 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
     }
     const timer = window.setTimeout(() => router.refresh(), delay + 750);
     return () => window.clearTimeout(timer);
-  }, [activeTest?.expiresAt, activeTest?.id, router]);
+  }, [activeTest?.expiresAt, activeTest?.id, online, router]);
 
   const numberFormatter = new Intl.NumberFormat(getNumberLocale(locale));
   const n = (value: number) => numberFormatter.format(value);
@@ -171,7 +184,7 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
 
 
   const createQuickTest = async (key: string, body: Record<string, unknown>) => {
-    if (quickLoading) return;
+    if (quickLoading || !online) return;
     setQuickSelection(key);
     setQuickLoading(key);
     try {
@@ -204,7 +217,9 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
           {t("dashboard.title")}
         </h1>
 
-        <div className="grid gap-5">
+        <OfflineExamAccess userId={userId} />
+
+        {online && <div className="grid gap-5">
           {activeTest && (
             <section className="rounded-2xl border border-amber-500/25 bg-card p-5 shadow-sm">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -356,7 +371,7 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
               )}
             </section>
           </div>
-        </div>
+        </div>}
       </section>
 
       <ReviewBoxCreateModal

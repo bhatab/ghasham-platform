@@ -46,6 +46,33 @@
   transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
+:where(.admin-shell, .admin-modal) input[type="checkbox"] {
+  appearance: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  background-color: var(--background);
+  color: white;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+:where(.admin-shell, .admin-modal) input[type="checkbox"]:checked {
+  border-color: var(--color-brand);
+  background-color: var(--color-brand);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m3.5 8.5 3 3 6-7' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 0.85rem;
+}
+:where(.admin-shell, .admin-modal) input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand), transparent 82%);
+}
+:where(.admin-shell, .admin-modal) input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.55; }
+
 :where(.admin-shell, .admin-modal) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select) {
   height: 2.625rem;
   padding-block: 0;
@@ -344,3 +371,43 @@ html[dir="ltr"] .admin-shell .admin-table-cell-actions { justify-content: flex-e
 }
 
 /* === END_NATIVE_DIALOG_VISIBILITY_FIX_V1 === */
+
+.question-editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.question-editor-tool-group { display: flex; flex-wrap: nowrap; align-items: center; gap: .125rem; padding-inline: .25rem; border-inline-start: 1px solid var(--border); }
+.question-editor-tool-group:first-of-type { border-inline-start: 0; }
+.question-editor-history { margin-inline-start: auto; }
+.question-editor-scroll { overflow-y: auto; overscroll-behavior: contain; }
+.question-tiptap-editor { box-sizing: border-box; min-height: 100%; max-height: 100%; overflow-y: auto; overflow-x: hidden; }
+.question-tiptap-editor .tiptap { min-height: 100%; }
+.question-tiptap-editor .tiptap > * { max-width: 100%; }
+.question-tiptap-editor p { margin: 0.35rem 0; }
+.question-tiptap-editor p.is-editor-empty:first-child::before {
+  color: var(--muted-foreground);
+  content: attr(data-placeholder);
+  float: inline-start;
+  height: 0;
+  pointer-events: none;
+}
+.question-tiptap-editor ul { list-style-type: disc; padding-inline-start: 1.5rem; }
+.question-tiptap-editor ol { list-style-type: decimal; padding-inline-start: 1.5rem; }
+.question-tiptap-editor .question-content-table { width: 100%; border-collapse: collapse; table-layout: fixed; direction: inherit; }
+.question-tiptap-editor .question-content-table td,
+.question-tiptap-editor .question-content-table th { min-width: 3rem; border: 1px solid var(--border); padding: .35rem .5rem; vertical-align: top; overflow-wrap: anywhere; }
+.question-tiptap-editor .question-content-table th { background: var(--muted); font-weight: 700; }
+.question-tiptap-editor li { margin-block: 0.25rem; }
+.question-tiptap-editor .tiptap-mathematics-render { direction: ltr; unicode-bidi: isolate; }
+.question-tiptap-editor .tiptap-mathematics-render[data-type="block-math"] { display: block; overflow-x: auto; text-align: center; }
+.mathlive-editor-field { display: block; width: 100%; min-height: 3rem; border: 0; background: transparent; font-size: 1.4rem; }
+.mathlive-editor-field::part(virtual-keyboard-toggle) { direction: rtl; }
+@media (max-width: 640px) {
+  .question-editor-tool-group { padding-inline: .1rem; }
+  .question-editor-history { margin-inline-start: 0; }
+}
+.admin-modal > .ML__keyboard {
+  position: fixed;
+  inset-inline: 0;
+  inset-block: auto 0;
+  width: 100%;
+  height: var(--_keyboard-height, 15rem);
+  z-index: 120;
+}

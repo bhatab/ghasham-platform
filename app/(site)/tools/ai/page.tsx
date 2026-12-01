@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import StudentAiChat from "@/components/tools/StudentAiChat";
+import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import { getAiAssistantIdentity } from "@/lib/ai/provider";
 import { getCurrentUser } from "@/lib/auth";
@@ -28,7 +29,7 @@ export default async function ToolsAiPage() {
       <section className="container mx-auto max-w-5xl px-5 py-10 lg:px-8">
         <ToolsBackLink label={t("back")} />
         <h1 className="mb-6 mt-3 text-3xl font-black leading-tight">{t("ai.title")} {assistantName}</h1>
-        <StudentAiChat assistantName={assistantName} />
+        <OfflinePageGuard policy="online-tool" userId={user.id}><StudentAiChat assistantName={assistantName} /></OfflinePageGuard>
       </section>
     </main>
   );
