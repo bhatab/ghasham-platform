@@ -61,12 +61,13 @@ AUTHENTICA_API_KEY=
 WEBHOOK_SECRET_SALLA=
 "@
 [System.IO.File]::WriteAllText((Join-Path $repoRoot '.env'), $envText.Trim() + "`n", [System.Text.UTF8Encoding]::new($false))
+[System.IO.File]::WriteAllText((Join-Path $repoRoot '.opencast-admin-password'), $adminPassword + "`n", [System.Text.UTF8Encoding]::new($false))
 
 Write-Host 'Created .env with fresh local-only secrets.' -ForegroundColor Green
 Write-Host 'OpenCast admin: http://localhost:8080'
 Write-Host 'Ghasham:       http://localhost:3000'
 Write-Host 'HLS gateway:   http://localhost:8090 (loopback only)'
 Write-Host "OpenCast admin username: admin"
-Write-Host "OpenCast admin password: $adminPassword" -ForegroundColor Yellow
-Write-Host 'Save that password privately. The same credential is used by the platform for its server-to-server OpenCast API call.'
+Write-Host 'OpenCast admin password saved locally in .opencast-admin-password (ignored by Git).'
+Write-Host 'The same credential is used by the platform for its private server-to-server OpenCast API call.'
 Write-Host 'Next: run .\scripts\windows\start.ps1'

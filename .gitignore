@@ -14,6 +14,7 @@
 # local and secret environment files
 .env*
 !.env.example
+.opencast-admin-password
 
 # logs
 *.log

@@ -27,7 +27,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\windows\start.ps1
 ```
 
-`prepare.ps1` writes a local ignored `.env` and generates fresh OpenCast database, admin, digest, webhook, and HLS signing secrets. Save the printed OpenCast admin password. It is also used for the platform's private API connection.
+`prepare.ps1` writes a local ignored `.env` and generates fresh OpenCast database, admin, digest, webhook, and HLS signing secrets. The OpenCast admin password is saved locally in the ignored `.opencast-admin-password` file; display it only when you need to sign in with `Get-Content .opencast-admin-password`. It is also used for the platform's private API connection.
 
 Open:
 
