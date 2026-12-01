@@ -8,6 +8,9 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml prisma.config.ts ./
 COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile
 COPY . .
+# Windows Git checkouts may convert shell scripts to CRLF. Keep executable
+# scripts POSIX-clean inside Linux images, including files copied to runtime.
+RUN find . -type f -name '*.sh' -exec sed -i 's/\r$//' {} +
 ARG NEXT_PUBLIC_SITE_URL=""
 ARG NEXT_PUBLIC_STORE_URL=""
 ARG NEXT_PUBLIC_SUPPORT_EMAIL=""
@@ -52,8 +55,8 @@ COPY --from=builder /app/scripts/qa ./scripts/qa
 # QA PDF fixtures reuse the same tracking formatter as the book upload action.
 COPY --from=builder /app/lib/pdf-tracking.ts ./lib/pdf-tracking.ts
 COPY --from=builder /app/app/generated/prisma ./app/generated/prisma
-COPY docker/entrypoint.sh /usr/local/bin/ghasham-entrypoint
-COPY docker/bootstrap-fresh-db.sh /app/docker/bootstrap-fresh-db.sh
+COPY --from=builder /app/docker/entrypoint.sh /usr/local/bin/ghasham-entrypoint
+COPY --from=builder /app/docker/bootstrap-fresh-db.sh /app/docker/bootstrap-fresh-db.sh
 RUN chmod +x /usr/local/bin/ghasham-entrypoint \
     && mkdir -p /app/storage /app/public/uploads /app/.next/cache \
     && chown -R app:app /app/public /app/.next/cache
