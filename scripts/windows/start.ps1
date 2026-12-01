@@ -1,4 +1,7 @@
-$ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 treats native stderr output as a terminating error
+# when this is set to Stop. Docker may write harmless Engine warnings to stderr
+# even when its command succeeds; rely on $LASTEXITCODE below instead.
+$ErrorActionPreference = 'Continue'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Set-Location $repoRoot
 if (-not (Test-Path '.env')) { throw 'Run .\scripts\windows\prepare.ps1 first.' }
