@@ -12,16 +12,18 @@ services:
         NEXT_PUBLIC_X_URL: ${NEXT_PUBLIC_X_URL:-}
         NEXT_PUBLIC_SNAPCHAT_URL: ${NEXT_PUBLIC_SNAPCHAT_URL:-}
         NEXT_PUBLIC_TWITTER_URL: ${NEXT_PUBLIC_TWITTER_URL:-}
-        # Public media origins are included in CSP at build time (never a secret).
-        OPENCAST_MEDIA_ORIGINS: ${OPENCAST_MEDIA_ORIGINS:-}
+        HLS_GATEWAY_PUBLIC_URL: ${HLS_GATEWAY_PUBLIC_URL:-http://localhost:8090}
     image: ${GHASHAM_IMAGE:-ghasham-platform:local}
     ports:
       - "${GHASHAM_HTTP_PORT:-3000}:3000"
+    networks:
+      - default
+      - media-private
     restart: unless-stopped
     shm_size: "256mb"
     environment:
       # Limits are read inside the container to size Node, MariaDB and Redis.
-      GHASHAM_MEMORY_BUDGET_MB: ${GHASHAM_MEMORY_BUDGET_MB:-}
+      GHASHAM_MEMORY_BUDGET_MB: ${GHASHAM_MEMORY_BUDGET_MB:-2048}
       GHASHAM_QA_INSTANCE: ${GHASHAM_QA_INSTANCE:-}
       # Also pass public settings at runtime for server-rendered routes.
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
@@ -38,10 +40,12 @@ services:
       # OpenCast's management API credentials stay server-side. Only approved,
       # short-lived signed media URLs are returned to authenticated students.
       OPENCAST_API_URL: ${OPENCAST_API_URL:-}
-      OPENCAST_API_USERNAME: ${OPENCAST_API_USERNAME:-}
-      OPENCAST_API_PASSWORD: ${OPENCAST_API_PASSWORD:-}
+      OPENCAST_API_USERNAME: ${OPENCAST_API_USERNAME:-${OPENCAST_ADMIN_USER:-admin}}
+      OPENCAST_API_PASSWORD: ${OPENCAST_API_PASSWORD:-${OPENCAST_ADMIN_PASS:-}}
       OPENCAST_WEBHOOK_SECRET: ${OPENCAST_WEBHOOK_SECRET:-}
       OPENCAST_MEDIA_ORIGINS: ${OPENCAST_MEDIA_ORIGINS:-}
+      HLS_GATEWAY_URL: ${HLS_GATEWAY_URL:-http://localhost:8090}
+      HLS_GATEWAY_SECRET: ${HLS_GATEWAY_SECRET:-}
       # The existing Salla handler reads WEBHOOK_SECRET_SALLA, not WEBHOOK_SECRET.
       WEBHOOK_SECRET_SALLA: ${WEBHOOK_SECRET_SALLA:-${WEBHOOK_SECRET:-}}
       WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
@@ -68,6 +72,34 @@ services:
       AI_OUTPUT_PRICE_PER_MILLION_USD: ${AI_OUTPUT_PRICE_PER_MILLION_USD:-}
     volumes:
       - ghasham-data:/data
+    mem_limit: ${GHASHAM_CONTAINER_MEMORY:-2g}
+
+  hls-gateway:
+    build:
+      context: .
+      dockerfile: media/auth-gateway/Dockerfile
+    environment:
+      PORT: 8090
+      HLS_GATEWAY_SECRET: "${HLS_GATEWAY_SECRET:?Run scripts/windows/prepare.ps1 first}"
+      HLS_UPSTREAM_ORIGINS: ${HLS_UPSTREAM_ORIGINS:-http://opencast-presentation:8080}
+      HLS_ALLOWED_ORIGINS: ${HLS_ALLOWED_ORIGINS:-http://localhost:3000}
+    ports:
+      - "${HLS_GATEWAY_BIND_ADDRESS:-127.0.0.1}:8090:8090"
+    networks:
+      - default
+      - media-private
+    restart: unless-stopped
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
 
 volumes:
   ghasham-data:
+
+networks:
+  media-private:
+    name: ghasham-media-private

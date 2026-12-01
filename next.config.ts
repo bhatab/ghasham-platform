@@ -17,15 +17,12 @@ const allowedDevOrigins = Array.from(
   new Set(["localhost", "127.0.0.1", ...localNetworkOrigins, ...configuredDevOrigins]),
 );
 
-const openCastMediaOrigins = (process.env.OPENCAST_MEDIA_ORIGINS ?? "")
-  .split(",")
-  .map((origin) => {
-    try {
-      const url = new URL(origin.trim());
-      return url.protocol === "https:" || url.protocol === "http:" ? url.origin : "";
-    } catch { return ""; }
-  })
-  .filter(Boolean);
+const hlsGatewayOrigin = (() => {
+  try { return new URL(process.env.HLS_GATEWAY_PUBLIC_URL ?? "").origin; } catch { return ""; }
+})();
+// The browser must never contact Opencast directly; all manifests and segments
+// go through the signed HLS gateway. Keep upstream origins server-side only.
+const browserMediaOrigins = Array.from(new Set([hlsGatewayOrigin].filter(Boolean)));
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -37,8 +34,8 @@ const contentSecurityPolicy = [
   "font-src 'self' data: https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
   "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
-  `connect-src 'self' ${openCastMediaOrigins.join(" ")}`,
-  `media-src 'self' blob: ${openCastMediaOrigins.join(" ")}`,
+  `connect-src 'self' ${browserMediaOrigins.join(" ")}`,
+  `media-src 'self' blob: ${browserMediaOrigins.join(" ")}`,
   "worker-src 'self' blob:",
 ].join("; ");
 

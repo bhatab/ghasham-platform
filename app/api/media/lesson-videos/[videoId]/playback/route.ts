@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHmac } from "node:crypto";
 
 import { getCurrentUser } from "@/lib/auth";
 import { apiError } from "@/lib/http/api";
@@ -37,6 +38,13 @@ function sourcePriority(source: MediaSource) {
   return 2;
 }
 
+function createPlaybackUrl(url: string, videoId: string, gatewayUrl: string, secret: string) {
+  const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
+  const payload = Buffer.from(JSON.stringify({ url, videoId, exp: expiresAt })).toString("base64url");
+  const signature = createHmac("sha256", secret).update(payload).digest("base64url");
+  return `${gatewayUrl.replace(/\/$/, "")}/hls/${payload}.${signature}`;
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{ videoId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return apiError("UNAUTHORIZED", 401);
@@ -61,8 +69,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ vid
   const apiBase = process.env.OPENCAST_API_URL?.trim();
   const username = process.env.OPENCAST_API_USERNAME;
   const password = process.env.OPENCAST_API_PASSWORD;
+  const gatewayUrl = process.env.HLS_GATEWAY_URL?.trim();
+  const gatewaySecret = process.env.HLS_GATEWAY_SECRET;
   const mediaOrigins = (process.env.OPENCAST_MEDIA_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean);
-  if (!apiBase || !username || !password || !mediaOrigins.length) return apiError("VIDEO_SERVICE_UNAVAILABLE", 503);
+  if (!apiBase || !username || !password || !gatewayUrl || !gatewaySecret || gatewaySecret.length < 32 || !mediaOrigins.length) return apiError("VIDEO_SERVICE_UNAVAILABLE", 503);
 
   let endpoint: URL;
   try {
@@ -86,14 +96,22 @@ export async function GET(_request: Request, { params }: { params: Promise<{ vid
     collectSources(payload, candidates, new Set(), `${mediaOrigins[0].replace(/\/$/, "")}/`);
     const allowedOrigins = new Set(mediaOrigins.map((origin) => { try { return new URL(origin).origin; } catch { return ""; } }));
     const sources = candidates.filter((source) => {
+      // HLS playlists are rewritten by the gateway. Do not return DASH
+      // manifests, whose internal segment URLs are not rewritten here.
+      if (/dash\+xml/i.test(source.mimeType) || source.url.includes(".mpd")) return false;
       try { return allowedOrigins.has(new URL(source.url).origin); } catch { return false; }
     }).sort((a, b) => sourcePriority(a) - sourcePriority(b));
     if (!sources.length) return apiError("VIDEO_NOT_PUBLISHED", 409);
 
+    const protectedSources = sources.map((source) => ({
+      mimeType: source.mimeType,
+      url: createPlaybackUrl(source.url, video.id, gatewayUrl, gatewaySecret),
+    }));
+
     const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
     return NextResponse.json({
-      sources,
-      downloadUrl: video.downloadAllowed ? sources.find((source) => /video\/mp4/i.test(source.mimeType))?.url ?? null : null,
+      sources: protectedSources,
+      downloadUrl: video.downloadAllowed ? protectedSources.find((source) => /video\/mp4/i.test(source.mimeType))?.url ?? null : null,
       durationSeconds: video.durationSeconds,
       watermark: { name: displayName, phone: user.phone },
     }, { headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });

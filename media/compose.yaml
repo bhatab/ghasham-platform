@@ -1,0 +1,135 @@
+# Copyright 2016 The University of Münster eLectures Team. Adapted from the
+# official Opencast multiserver example under the Educational Community
+# License 2.0 (https://opensource.org/licenses/ECL-2.0).
+# Opencast 21.0 distributed node layout, based on the official upstream
+# multiserver + MariaDB example. All media services are reachable only on the
+# private Docker bridge. Only the admin UI is bound to Windows loopback.
+x-opencast-env: &opencast-env
+    ORG_OPENCASTPROJECT_SECURITY_ADMIN_USER: ${OPENCAST_ADMIN_USER:-admin}
+    ORG_OPENCASTPROJECT_SECURITY_ADMIN_PASS: "${OPENCAST_ADMIN_PASS:?Run scripts/windows/prepare.ps1 first}"
+    ORG_OPENCASTPROJECT_SECURITY_DIGEST_USER: opencast_system_account
+    ORG_OPENCASTPROJECT_SECURITY_DIGEST_PASS: "${OPENCAST_DIGEST_PASS:?Run scripts/windows/prepare.ps1 first}"
+    ORG_OPENCASTPROJECT_DB_VENDOR: MariaDB
+    ORG_OPENCASTPROJECT_DB_JDBC_URL: jdbc:mariadb://mariadb/opencast?useMysqlMetadata=true
+    ORG_OPENCASTPROJECT_DB_JDBC_USER: opencast
+    ORG_OPENCASTPROJECT_DB_JDBC_PASS: "${OPENCAST_DB_PASS:?Run scripts/windows/prepare.ps1 first}"
+    PROP_ORG_OPENCASTPROJECT_ADMIN_UI_URL: http://localhost:8080
+    PROP_ORG_OPENCASTPROJECT_ENGAGE_UI_URL: http://localhost:8081
+    PROP_ORG_OPENCASTPROJECT_FILE_REPO_URL: http://opencast-admin:8080
+    OPENSEARCH_SERVER_HOST: opensearch
+    JAVA_TOOL_OPTIONS: -Xms256m -Xmx1g
+    TIMEZONE: Asia/Riyadh
+
+services:
+  mariadb:
+    image: mariadb:10.5
+    environment:
+      MYSQL_ROOT_PASSWORD: "${OPENCAST_DB_ROOT_PASS:?Run scripts/windows/prepare.ps1 first}"
+      MYSQL_DATABASE: opencast
+      MYSQL_USER: opencast
+      MYSQL_PASSWORD: "${OPENCAST_DB_PASS:?Run scripts/windows/prepare.ps1 first}"
+    command: ["--wait_timeout=28800"]
+    volumes:
+      - opencast-db:/var/lib/mysql
+    networks: [media-private]
+    restart: unless-stopped
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  opensearch:
+    image: ghasham/opencast-opensearch:21.0
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM opensearchproject/opensearch:3
+        RUN bin/opensearch-plugin install --batch analysis-icu
+    environment:
+      discovery.type: single-node
+      bootstrap.memory_lock: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms384m -Xmx384m
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+    volumes:
+      - opencast-search:/usr/share/opensearch/data
+    networks: [media-private]
+    restart: unless-stopped
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9200/_cluster/health >/dev/null"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+
+  opencast-admin:
+    image: quay.io/opencast/admin:21.0
+    environment:
+      <<: *opencast-env
+      ORG_OPENCASTPROJECT_SERVER_URL: http://opencast-admin:8080
+      ORG_OPENCASTPROJECT_DOWNLOAD_URL: http://opencast-presentation:8080/static
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+    ports:
+      - "${OPENCAST_ADMIN_BIND_ADDRESS:-127.0.0.1}:8080:8080"
+    volumes:
+      - opencast-data:/data
+    networks: [media-private]
+    restart: unless-stopped
+    mem_limit: 1536m
+
+  opencast-presentation:
+    image: quay.io/opencast/presentation:21.0
+    environment:
+      <<: *opencast-env
+      ORG_OPENCASTPROJECT_SERVER_URL: http://opencast-presentation:8080
+      ORG_OPENCASTPROJECT_DOWNLOAD_URL: http://opencast-presentation:8080/static
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+      opencast-admin:
+        condition: service_started
+    volumes:
+      - opencast-data:/data
+    ports:
+      - "${OPENCAST_ADMIN_BIND_ADDRESS:-127.0.0.1}:8081:8080"
+    networks: [media-private]
+    restart: unless-stopped
+    mem_limit: 1536m
+
+  opencast-worker:
+    image: quay.io/opencast/worker:21.0
+    environment:
+      <<: *opencast-env
+      ORG_OPENCASTPROJECT_SERVER_URL: http://opencast-worker:8080
+      ORG_OPENCASTPROJECT_DOWNLOAD_URL: http://opencast-presentation:8080/static
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx1536m
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      opencast-admin:
+        condition: service_started
+    volumes:
+      - opencast-data:/data
+    networks: [media-private]
+    restart: unless-stopped
+    mem_limit: 2g
+
+networks:
+  media-private:
+    external: true
+    name: ghasham-media-private
+
+volumes:
+  opencast-db:
+  opencast-search:
+  opencast-data:

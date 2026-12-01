@@ -59,6 +59,10 @@ export function OpenCastPlayer({ videoId, startSeconds = 0, endSeconds = null, l
 
   useEffect(() => {
     let disposed = false;
+    let renewalTimer = 0;
+    let renewalInFlight = false;
+    let lastRenewalAt = Date.now();
+    let renewOnForeground = () => {};
     const video = videoRef.current;
     if (!video) return;
 
@@ -89,6 +93,38 @@ export function OpenCastPlayer({ videoId, startSeconds = 0, endSeconds = null, l
         video.currentTime = Math.max(startSeconds, initialWatchedSeconds);
         setDuration(endSeconds ?? video.duration ?? payload.durationSeconds ?? 0);
         if (endSeconds !== null && endSeconds <= startSeconds) throw new Error("Invalid clip range");
+
+        const renewPlayback = async () => {
+          if (disposed || renewalInFlight || !navigator.onLine) return;
+          renewalInFlight = true;
+          try {
+            // Re-check enrollment and renew the one-hour HLS grants without
+            // losing the student's current position or play/pause state.
+            const renewal = await fetch(`/api/media/lesson-videos/${encodeURIComponent(videoId)}/playback`, { cache: "no-store" });
+            if (!renewal.ok) return;
+            const nextPayload = await renewal.json() as PlaybackResponse;
+            const nextSource = nextPayload.sources?.find((item) => /mpegurl/i.test(item.mimeType)) ?? nextPayload.sources?.[0];
+            if (!nextSource || disposed) return;
+            const position = video.currentTime;
+            const wasPlaying = !video.paused;
+            await player.load(nextSource.url, position);
+            if (disposed) return;
+            lastRenewalAt = Date.now();
+            setDownloadUrl(nextPayload.downloadUrl ?? null);
+            setVariants(player.getVariantTracks().map((track) => ({ id: track.id, height: track.height, bandwidth: track.bandwidth, active: track.active })));
+            if (wasPlaying) await video.play();
+          } catch {
+            // Leave the current media session alone and retry at the next
+            // interval/foreground event while its existing grant is valid.
+          } finally {
+            renewalInFlight = false;
+          }
+        };
+        renewalTimer = window.setInterval(() => { void renewPlayback(); }, 35 * 60 * 1000);
+        renewOnForeground = () => {
+          if (document.visibilityState === "visible" && Date.now() - lastRenewalAt > 30 * 60 * 1000) void renewPlayback();
+        };
+        document.addEventListener("visibilitychange", renewOnForeground);
       } catch {
         if (!disposed) setError(true);
       }
@@ -116,6 +152,8 @@ export function OpenCastPlayer({ videoId, startSeconds = 0, endSeconds = null, l
     }, 2500);
     return () => {
       disposed = true;
+      window.clearInterval(renewalTimer);
+      document.removeEventListener("visibilitychange", renewOnForeground);
       window.clearInterval(watermarkTimer);
       window.clearInterval(progressTimer);
       video.removeEventListener("timeupdate", onTime);
