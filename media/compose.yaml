@@ -71,7 +71,9 @@ services:
     environment:
       <<: *opencast-env
       ORG_OPENCASTPROJECT_SERVER_URL: http://opencast-admin:8080
-      ORG_OPENCASTPROJECT_DOWNLOAD_URL: http://opencast-presentation:8080/static
+      # Player URLs are embedded in published media packages and opened by the
+      # user's browser. Do not publish Docker-only service DNS names here.
+      ORG_OPENCASTPROJECT_DOWNLOAD_URL: ${OPENCAST_DOWNLOAD_URL:-http://localhost:8081/static}
     depends_on:
       mariadb:
         condition: service_healthy
@@ -90,7 +92,7 @@ services:
     environment:
       <<: *opencast-env
       ORG_OPENCASTPROJECT_SERVER_URL: http://opencast-presentation:8080
-      ORG_OPENCASTPROJECT_DOWNLOAD_URL: http://opencast-presentation:8080/static
+      ORG_OPENCASTPROJECT_DOWNLOAD_URL: ${OPENCAST_DOWNLOAD_URL:-http://localhost:8081/static}
     depends_on:
       mariadb:
         condition: service_healthy
@@ -111,7 +113,7 @@ services:
     environment:
       <<: *opencast-env
       ORG_OPENCASTPROJECT_SERVER_URL: http://opencast-worker:8080
-      ORG_OPENCASTPROJECT_DOWNLOAD_URL: http://opencast-presentation:8080/static
+      ORG_OPENCASTPROJECT_DOWNLOAD_URL: ${OPENCAST_DOWNLOAD_URL:-http://localhost:8081/static}
       JAVA_TOOL_OPTIONS: -Xms256m -Xmx1536m
     depends_on:
       mariadb:
