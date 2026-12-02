@@ -181,8 +181,8 @@ export function OpenCastPlayer({ videoId, offlineVideoId = videoId, startSeconds
           } catch { /* keep the current session and retry later */ }
           finally { renewalInFlight = false; }
         };
-        renewalTimer = window.setInterval(() => { void renewPlayback(); }, 35 * 60 * 1000);
-        const renewOnForeground = () => { if (document.visibilityState === "visible" && Date.now() - lastRenewalAt > 30 * 60 * 1000) void renewPlayback(); };
+        renewalTimer = window.setInterval(() => { void renewPlayback(); }, 10 * 60 * 1000);
+        const renewOnForeground = () => { if (document.visibilityState === "visible" && Date.now() - lastRenewalAt > 9 * 60 * 1000) void renewPlayback(); };
         document.addEventListener("visibilitychange", renewOnForeground);
         (video as HTMLVideoElement & { __renewOnForeground?: () => void }).__renewOnForeground = renewOnForeground;
       } catch {

@@ -44,7 +44,9 @@ function signedChild(url, exp, videoId) {
 
 async function proxy(req, res, token) {
   const origin = req.headers.origin;
-  if (origin && !allowedWebOrigins.has(origin)) { res.writeHead(403, { "Cache-Control": "no-store" }).end(); return; }
+  // Browsers fetch cross-origin HLS with Origin. Requiring it blocks direct
+  // navigation to a copied media URL and rejects requests from other sites.
+  if (!origin || !allowedWebOrigins.has(origin)) { res.writeHead(403, { "Cache-Control": "no-store" }).end(); return; }
   const grant = verify(token);
   if (!grant) { res.writeHead(403, { "Cache-Control": "no-store" }).end("Forbidden"); return; }
   const controller = new AbortController();

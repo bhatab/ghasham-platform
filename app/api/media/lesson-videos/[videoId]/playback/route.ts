@@ -46,7 +46,7 @@ function sourcePriority(source: MediaSource) {
 }
 
 function createPlaybackUrl(url: string, videoId: string, gatewayUrl: string, secret: string) {
-  const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
+  const expiresAt = Math.floor(Date.now() / 1000) + 15 * 60;
   const payload = Buffer.from(JSON.stringify({ url, videoId, exp: expiresAt })).toString("base64url");
   const signature = createHmac("sha256", secret).update(payload).digest("base64url");
   return `${gatewayUrl.replace(/\/$/, "")}/hls/${payload}.${signature}`;
@@ -119,9 +119,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
     const candidates: MediaSource[] = [];
     collectSources(payload, candidates, new Set(), `${mediaOrigins[0].replace(/\/$/, "")}/`);
     const sources = candidates.flatMap((source) => {
-      // HLS playlists are rewritten by the gateway. Do not return DASH
-      // manifests, whose internal segment URLs are not rewritten here.
-      if (/dash\+xml/i.test(source.mimeType) || source.url.includes(".mpd")) return [];
+      // Only return HLS. Direct MP4 URLs are easy to save and can be opened
+      // outside the player, bypassing the visible student watermark.
+      if (!/mpegurl/i.test(source.mimeType) && !source.url.toLowerCase().includes(".m3u8")) return [];
       try {
         const url = new URL(source.url);
         const trustedInternalOrigin = sourceOriginMap.get(url.origin);
