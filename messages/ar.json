@@ -1460,7 +1460,17 @@
     "completedLessonsCount": "تقدم الدروس",
     "recentCourseTests": "أحدث الاختبارات",
     "recentBookDownloads": "أحدث تنزيلات الكتب",
-    "recentLessonProgress": "أحدث تقدم في الدروس"
+    "recentLessonProgress": "أحدث تقدم في الدروس",
+    "trimVideo": "قص المقطع قبل إرساله",
+    "cutStart": "بداية المقطع بالثواني",
+    "cutEnd": "نهاية المقطع بالثواني",
+    "cutRangeHint": "مدة الفيديو الأصلية {duration} ثانية. سيُحفظ المصدر الأصلي كما هو، ويُرسل الجزء المحدد إلى OpenCast.",
+    "finishEditing": "تم",
+    "videoStatus_uploaded": "تم الرفع",
+    "videoStatus_processing": "قيد المعالجة",
+    "videoStatus_waiting_approval": "بانتظار الاعتماد",
+    "videoStatus_ready": "جاهز",
+    "videoStatus_failed": "تعذرت المعالجة"
   },
   "AiAdmin": {
     "title": "استخدام الطلاب للذكاء الاصطناعي",
@@ -1882,11 +1892,8 @@
     "playbackError": "تعذر تشغيل الفيديو. تحقق من اتصالك أو صلاحية المقرر.",
     "openBook": "فتح الكتاب",
     "closeBook": "إغلاق الكتاب",
-    "previousPage": "الصفحة السابقة",
-    "nextPage": "الصفحة التالية",
     "zoomIn": "تكبير",
     "zoomOut": "تصغير",
-    "resetZoom": "الحجم الأصلي",
     "penTool": "قلم مؤقت",
     "clearAnnotations": "مسح الكتابة من الصفحة",
     "bookUnavailable": "تعذر فتح الكتاب الآن.",
@@ -1901,7 +1908,10 @@
     "videoOfflineActionFailed": "تعذر تنزيل الفيديو أو حذفه.",
     "pressPlay": "اضغط تشغيل لبدء الفيديو",
     "playingStatus": "الفيديو قيد التشغيل",
-    "pausedStatus": "الفيديو متوقف مؤقتًا"
+    "pausedStatus": "الفيديو متوقف مؤقتًا",
+    "pageNumber": "رقم الصفحة",
+    "eraserTool": "ممحاة مؤقتة",
+    "penColor": "لون القلم"
   },
   "Onboarding": {
     "student": "طالبنا",

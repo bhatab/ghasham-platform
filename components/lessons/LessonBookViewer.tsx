@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, LoaderCircle, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
+import { BookOpen, Eraser, LoaderCircle, Minus, Pencil, Plus, X } from "lucide-react";
 import { getDocument, GlobalWorkerOptions, type PDFDocumentLoadingTask, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist";
 import { useTranslations } from "next-intl";
 import { readBook } from "@/features/test-prep/client/offline-store";
+import { ColorPickerPopover } from "@/components/ui/ColorPickerPopover";
 
-type Stroke = { id: string; page: number; points: Array<[number, number]> };
+type Stroke = { id: string; page: number; color: string; points: Array<[number, number]> };
 
 export function LessonBookViewer({
   title, bookId, url, startPage, endPage, onClose, embedded = false, showHeader = true,
@@ -21,6 +22,9 @@ export function LessonBookViewer({
   const [hostWidth, setHostWidth] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [pen, setPen] = useState(false);
+  const [eraser, setEraser] = useState(false);
+  const [penColor, setPenColor] = useState("#e11d48");
+  const [pageInput, setPageInput] = useState("1");
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [error, setError] = useState(false);
   const [pageCount, setPageCount] = useState(0);
@@ -94,14 +98,13 @@ export function LessonBookViewer({
       const outputScale = Math.min(window.devicePixelRatio || 1, 2);
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const context = canvas.getContext("2d", { alpha: false });
-      if (!context) throw new Error("CANVAS_UNAVAILABLE");
+      if (!canvas.getContext("2d", { alpha: false })) throw new Error("CANVAS_UNAVAILABLE");
       canvas.width = Math.floor(viewport.width * outputScale);
       canvas.height = Math.floor(viewport.height * outputScale);
       canvas.style.width = `${viewport.width}px`;
       canvas.style.height = `${viewport.height}px`;
       setPageRatio(viewport.height / viewport.width);
-      activeRender.current = pdfPage.render({ canvas, canvasContext: context, viewport, transform: outputScale === 1 ? undefined : [outputScale, 0, 0, outputScale, 0, 0], background: "#ffffff" });
+      activeRender.current = pdfPage.render({ canvas, viewport, transform: outputScale === 1 ? undefined : [outputScale, 0, 0, outputScale, 0, 0], background: "#ffffff" });
       try { await activeRender.current.promise; } catch (error) { if (!cancelled && !(error instanceof Error && error.name === "RenderingCancelledException")) setError(true); }
     };
     void render().catch(() => { if (!cancelled) setError(true); });
@@ -109,28 +112,39 @@ export function LessonBookViewer({
   }, [document, hostWidth, page, startPage, zoom]);
 
   const beginStroke = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (!pen || event.button !== 0) return;
+    if ((!pen && !eraser) || event.button !== 0) return;
     event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId);
     const rect = event.currentTarget.getBoundingClientRect();
     const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 1000, ((event.clientY - rect.top) / rect.height) * 1000];
+    if (eraser) {
+      const threshold = 25;
+      setStrokes((current) => current.filter((stroke) => stroke.page !== page || !stroke.points.some(([x, y]) => Math.hypot(x - point[0], y - point[1]) < threshold)));
+      return;
+    }
     pointsRef.current = [point]; activeStroke.current = `${Date.now()}-${Math.random()}`;
   };
   const moveStroke = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (eraser) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const [x, y] = [((event.clientX - rect.left) / rect.width) * 1000, ((event.clientY - rect.top) / rect.height) * 1000];
+      setStrokes((current) => current.filter((stroke) => stroke.page !== page || !stroke.points.some(([px, py]) => Math.hypot(px - x, py - y) < 25)));
+      return;
+    }
     if (activeStroke.current === null) return;
     const id = activeStroke.current;
     const rect = event.currentTarget.getBoundingClientRect();
     pointsRef.current.push([((event.clientX - rect.left) / rect.width) * 1000, ((event.clientY - rect.top) / rect.height) * 1000]);
-    setStrokes((current) => [...current.filter((stroke) => stroke.id !== id), { id, page, points: [...pointsRef.current] }]);
+    setStrokes((current) => [...current.filter((stroke) => stroke.id !== id), { id, page, color: penColor, points: [...pointsRef.current] }]);
   };
   const endStroke = () => {
     if (activeStroke.current === null) return;
     const id = activeStroke.current;
     const points = [...pointsRef.current];
-    setStrokes((current) => [...current.filter((stroke) => stroke.id !== id), { id, page, points }]);
+    setStrokes((current) => [...current.filter((stroke) => stroke.id !== id), { id, page, color: penColor, points }]);
     pointsRef.current = []; activeStroke.current = null;
   };
   const onPinchPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (pen) return;
+    if (pen || eraser) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, [event.clientX, event.clientY]);
     if (pointers.current.size === 1) lastPanPoint.current = [event.clientX, event.clientY];
@@ -164,17 +178,22 @@ export function LessonBookViewer({
   };
 
   const pageStrokes = strokes.filter((stroke) => stroke.page === page);
+  useEffect(() => { setPageInput(String(page)); }, [page]);
+  const commitPage = () => {
+    const next = Number(pageInput);
+    if (Number.isInteger(next)) setPage(Math.max(1, Math.min(pageCount || 1, next)));
+    else setPageInput(String(page));
+  };
   const controls = <div className="flex min-h-14 shrink-0 flex-wrap items-center justify-center gap-2 border-t border-border bg-card px-2 py-2 sm:gap-3 sm:px-4">
-    <button type="button" title={t("previousPage")} disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="grid size-9 place-items-center rounded-xl border border-border text-foreground transition hover:bg-muted disabled:opacity-40"><ChevronRight className="size-4 rtl:hidden"/><ChevronLeft className="hidden size-4 rtl:block"/></button>
-    <span className="min-w-20 text-center text-xs font-black tabular-nums" dir="ltr">{page} / {pageCount || "—"}</span>
-    <button type="button" title={t("nextPage")} disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="grid size-9 place-items-center rounded-xl border border-border text-foreground transition hover:bg-muted disabled:opacity-40"><ChevronLeft className="size-4 rtl:hidden"/><ChevronRight className="hidden size-4 rtl:block"/></button>
+    <label className="flex items-center gap-2 text-xs font-bold text-muted-foreground"><span>{t("pageNumber")}</span><input type="number" min={1} max={pageCount || 1} value={pageInput} onChange={(event) => setPageInput(event.target.value)} onBlur={commitPage} onKeyDown={(event) => { if (event.key === "Enter") { commitPage(); event.currentTarget.blur(); } }} className="w-16 rounded-lg border border-border bg-background px-2 py-1.5 text-center font-black text-foreground" dir="ltr"/><span dir="ltr">/ {pageCount || "—"}</span></label>
     <span className="mx-1 h-6 w-px bg-border" />
-    <button type="button" title={t("zoomOut")} disabled={zoom <= 0.6} onClick={() => setZoom((value) => Math.max(0.6, value - 0.1))} className="grid size-9 place-items-center rounded-xl border border-border hover:bg-muted disabled:opacity-40"><Minus className="size-4"/></button>
+    <button type="button" title={t("zoomOut")} disabled={zoom <= 0.5} onClick={() => setZoom((value) => Math.max(0.5, value - 0.1))} className="grid size-9 place-items-center rounded-xl border border-border hover:bg-muted disabled:opacity-40"><Minus className="size-4"/></button>
     <span className="w-12 text-center text-xs font-black tabular-nums" dir="ltr">{Math.round(zoom * 100)}%</span>
-    <button type="button" title={t("zoomIn")} disabled={zoom >= 2.5} onClick={() => setZoom((value) => Math.min(2.5, value + 0.1))} className="grid size-9 place-items-center rounded-xl border border-border hover:bg-muted disabled:opacity-40"><Plus className="size-4"/></button>
-    <button type="button" title={t("resetZoom")} onClick={() => setZoom(1)} className="grid size-9 place-items-center rounded-xl border border-border hover:bg-muted"><RotateCcw className="size-4"/></button>
+    <button type="button" title={t("zoomIn")} disabled={zoom >= 3.5} onClick={() => setZoom((value) => Math.min(3.5, value + 0.1))} className="grid size-9 place-items-center rounded-xl border border-border hover:bg-muted disabled:opacity-40"><Plus className="size-4"/></button>
     <span className="mx-1 h-6 w-px bg-border" />
-    <button type="button" aria-pressed={pen} title={t("penTool")} onClick={() => setPen((value) => !value)} className={`grid size-9 place-items-center rounded-xl border transition ${pen ? "border-brand bg-brand text-white" : "border-border hover:bg-muted"}`}><Pencil className="size-4"/></button>
+    <button type="button" aria-pressed={pen} title={t("penTool")} onClick={() => { setPen((value) => !value); setEraser(false); }} className={`grid size-9 place-items-center rounded-xl border transition ${pen ? "border-brand bg-brand text-white" : "border-border hover:bg-muted"}`}><Pencil className="size-4"/></button>
+    <button type="button" aria-pressed={eraser} title={t("eraserTool")} onClick={() => { setEraser(true); setPen(false); }} className={`grid size-9 place-items-center rounded-xl border transition ${eraser ? "border-brand bg-brand text-white" : "border-border hover:bg-muted"}`}><Eraser className="size-4"/></button>
+    <ColorPickerPopover value={penColor} onChange={setPenColor} label={t("penColor")}/>
     {pageStrokes.length > 0 && <button type="button" title={t("clearAnnotations")} onClick={() => setStrokes((current) => current.filter((stroke) => stroke.page !== page))} className="px-2 text-xs font-bold text-muted-foreground hover:text-destructive">{t("clearAnnotations")}</button>}
   </div>;
 
@@ -189,8 +208,8 @@ export function LessonBookViewer({
         : <><div ref={hostRef} onPointerDown={onPinchPointerDown} onPointerMove={onPinchPointerMove} onPointerUp={onPinchPointerUp} onPointerCancel={onPinchPointerUp} className="min-h-0 flex-1 touch-none overflow-auto bg-muted/50 p-3 sm:p-6">
           <div className="relative mx-auto overflow-hidden bg-white shadow-lg" style={{ width: hostWidth ? Math.min(900, hostWidth - 24) * zoom : "100%", aspectRatio: `1 / ${pageRatio}` }}>
               <canvas ref={canvasRef} aria-label={`${title} — ${page}`} className="absolute inset-0 block" />
-              <svg aria-label={t("penTool")} className={`absolute inset-0 size-full ${pen ? "touch-none cursor-crosshair" : "pointer-events-none"}`} viewBox="0 0 1000 1000" preserveAspectRatio="none" onPointerDown={beginStroke} onPointerMove={moveStroke} onPointerUp={endStroke} onPointerCancel={endStroke}>
-                {pageStrokes.map((stroke) => <polyline key={stroke.id} points={stroke.points.map(([x, y]) => `${x},${y}`).join(" ")} fill="none" stroke="#e11d48" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>)}
+              <svg aria-label={t("penTool")} className={`absolute inset-0 size-full ${pen || eraser ? "touch-none cursor-crosshair" : "pointer-events-none"}`} viewBox="0 0 1000 1000" preserveAspectRatio="none" onPointerDown={beginStroke} onPointerMove={moveStroke} onPointerUp={endStroke} onPointerCancel={endStroke}>
+                {pageStrokes.map((stroke) => <polyline key={stroke.id} points={stroke.points.map(([x, y]) => `${x},${y}`).join(" ")} fill="none" stroke={stroke.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>)}
               </svg>
           </div>
         </div>{controls}</>}

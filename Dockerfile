@@ -38,7 +38,7 @@ CMD ["bash", "scripts/qa/unit.sh"]
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      mariadb-server redis-server chromium gosu tini curl openssl ca-certificates \
+      mariadb-server redis-server chromium gosu tini curl openssl ca-certificates ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --create-home app
 WORKDIR /app

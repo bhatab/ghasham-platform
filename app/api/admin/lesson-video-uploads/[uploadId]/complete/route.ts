@@ -1,6 +1,10 @@
 import { createReadStream } from "node:fs";
+import { rename, rm } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
+import path from "node:path";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 
@@ -10,6 +14,7 @@ import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 
 export const maxDuration = 3600;
+const execFileAsync = promisify(execFile);
 
 async function authorized(uploadId: string) {
   const user = await getCurrentUser();
@@ -33,7 +38,7 @@ function multipartStream(fields: Array<[string, string]>, filePath: string, file
   return generate();
 }
 
-export async function POST(_: Request, { params }: { params: Promise<{ uploadId: string }> }) {
+export async function POST(request: Request, { params }: { params: Promise<{ uploadId: string }> }) {
   const { uploadId } = await params;
   const context = await authorized(uploadId);
   if ("response" in context) return context.response;
@@ -43,6 +48,36 @@ export async function POST(_: Request, { params }: { params: Promise<{ uploadId:
   const filePath = uploadVideoPath(upload.id);
   const info = await stat(filePath).catch(() => null);
   if (!info || info.size !== upload.fileSize) return NextResponse.json({ error: "UPLOAD_FILE_MISMATCH" }, { status: 409 });
+  let body: { cutRange?: { startMs?: unknown; endMs?: unknown } } = {};
+  try { body = await request.json() as typeof body; } catch { /* A missing body means no cut. */ }
+  let mediaPath = filePath;
+  let mediaName = upload.fileName;
+  const requested = body.cutRange ?? upload.cutRange;
+  if (requested) {
+    const startMs = Number(requested.startMs);
+    const endMs = Number(requested.endMs);
+    if (!Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs) || startMs < 0 || endMs <= startMs || endMs - startMs < 1000) return NextResponse.json({ error: "INVALID_CUT_RANGE" }, { status: 400 });
+    if (upload.cutRange && (upload.cutRange.startMs !== startMs || upload.cutRange.endMs !== endMs)) return NextResponse.json({ error: "CUT_RANGE_LOCKED" }, { status: 409 });
+    const outputPath = path.join(path.dirname(filePath), "prepared.mp4");
+    const cached = await stat(outputPath).catch(() => null);
+    if (!cached) {
+      const temporaryOutput = path.join(path.dirname(filePath), `prepared-${crypto.randomUUID()}.mp4`);
+      try {
+        const { stdout } = await execFileAsync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", filePath], { timeout: 60_000, maxBuffer: 1024 * 1024 });
+        const durationMs = Math.round(Number(stdout.trim()) * 1000);
+        if (!Number.isFinite(durationMs) || endMs > durationMs) return NextResponse.json({ error: "INVALID_CUT_RANGE" }, { status: 400 });
+        await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-ss", (startMs / 1000).toFixed(3), "-i", filePath, "-t", ((endMs - startMs) / 1000).toFixed(3), "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-c:a", "aac", "-movflags", "+faststart", temporaryOutput], { timeout: 60 * 60 * 1000, maxBuffer: 8 * 1024 * 1024 });
+        await rename(temporaryOutput, outputPath);
+      } catch {
+        await rm(temporaryOutput, { force: true }).catch(() => undefined);
+        return NextResponse.json({ error: "VIDEO_PREPARATION_FAILED", reference: upload.id }, { status: 422 });
+      }
+    }
+    mediaPath = outputPath;
+    mediaName = `${upload.fileName.replace(/\.[^.]+$/, "")}-edited.mp4`;
+    await writeVideoUpload({ ...upload, cutRange: { startMs, endMs }, updatedAt: new Date().toISOString() });
+  }
+  const mediaInfo = await stat(mediaPath);
   const apiBase = process.env.OPENCAST_API_URL?.trim();
   const username = process.env.OPENCAST_API_USERNAME;
   const password = process.env.OPENCAST_API_PASSWORD;
@@ -78,17 +113,17 @@ export async function POST(_: Request, { params }: { params: Promise<{ uploadId:
   const prefixBytes = fields.reduce((sum, [name, value]) => sum + Buffer.byteLength(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`), 0)
     + Buffer.byteLength(`--${boundary}\r\nContent-Disposition: form-data; name="BODY"; filename="${upload.fileName.replace(/["\\\r\n]/g, "_")}"\r\nContent-Type: application/octet-stream\r\n\r\n`)
     + Buffer.byteLength(`\r\n--${boundary}--\r\n`);
-  const body = Readable.toWeb(Readable.from(multipartStream(fields, filePath, upload.fileName, boundary)));
+  const streamBody = Readable.toWeb(Readable.from(multipartStream(fields, mediaPath, mediaName, boundary)));
   try {
     const init = {
       method: "POST",
       headers: {
         Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`,
         "Content-Type": `multipart/form-data; boundary=${boundary}`,
-        "Content-Length": String(info.size + prefixBytes),
+        "Content-Length": String(mediaInfo.size + prefixBytes),
         Accept: "application/xml, text/xml",
       },
-      body: body as unknown as BodyInit,
+      body: streamBody as unknown as BodyInit,
       duplex: "half",
       signal: AbortSignal.timeout(60 * 60 * 1000),
       cache: "no-store",

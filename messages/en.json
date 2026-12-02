@@ -1460,7 +1460,17 @@
     "completedLessonsCount": "Lesson progress",
     "recentCourseTests": "Recent tests",
     "recentBookDownloads": "Recent book downloads",
-    "recentLessonProgress": "Recent lesson progress"
+    "recentLessonProgress": "Recent lesson progress",
+    "trimVideo": "Trim before sending",
+    "cutStart": "Start time in seconds",
+    "cutEnd": "End time in seconds",
+    "cutRangeHint": "Original duration: {duration} seconds. The source stays unchanged; only the selected segment is sent to OpenCast.",
+    "finishEditing": "Done",
+    "videoStatus_uploaded": "Uploaded",
+    "videoStatus_processing": "Processing",
+    "videoStatus_waiting_approval": "Awaiting approval",
+    "videoStatus_ready": "Ready",
+    "videoStatus_failed": "Processing failed"
   },
   "AiAdmin": {
     "title": "Student AI usage",
@@ -1882,11 +1892,8 @@
     "playbackError": "Could not play this video. Check your connection or course access.",
     "openBook": "Open book",
     "closeBook": "Close book",
-    "previousPage": "Previous page",
-    "nextPage": "Next page",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "resetZoom": "Reset zoom",
     "penTool": "Temporary pen",
     "clearAnnotations": "Clear page annotations",
     "bookUnavailable": "The book could not be opened.",
@@ -1901,7 +1908,10 @@
     "videoOfflineActionFailed": "The video could not be downloaded or removed.",
     "pressPlay": "Press play to start the video",
     "playingStatus": "Video is playing",
-    "pausedStatus": "Video is paused"
+    "pausedStatus": "Video is paused",
+    "pageNumber": "Page",
+    "eraserTool": "Temporary eraser",
+    "penColor": "Pen color"
   },
   "Onboarding": {
     "student": "student",

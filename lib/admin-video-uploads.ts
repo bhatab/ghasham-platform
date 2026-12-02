@@ -18,6 +18,7 @@ export type AdminVideoUpload = {
   createdAt: string;
   updatedAt: string;
   errorCode?: string;
+  cutRange?: { startMs: number; endMs: number } | null;
 };
 
 const root = process.env.GHASHAM_DATA_PATH?.trim() || path.join(process.cwd(), "storage", "video-uploads");

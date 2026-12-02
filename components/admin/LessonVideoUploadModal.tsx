@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, CircleX, Eye, LoaderCircle, UploadCloud, X } from "lucide-react";
+import { Check, CircleX, Eye, LoaderCircle, Scissors, UploadCloud, X } from "lucide-react";
 
 import { AdminModal } from "@/components/admin/AdminModal";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,11 @@ import { Button } from "@/components/ui/button";
 type Upload = { id: string; fileName: string; fileSize: number; offset: number; chunkSha256?: string[]; state: "uploading" | "processing" | "ready" | "failed"; eventId: string | null; errorCode?: string };
 const CHUNK_SIZE = 8 * 1024 * 1024;
 const formatSize = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+async function jsonResponse(response: Response) {
+  const text = await response.text();
+  try { return text ? JSON.parse(text) as Record<string, unknown> : {}; }
+  catch { throw new Error("INVALID_SERVER_RESPONSE"); }
+}
 
 export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = false }: { lessonId: string; instructorId: string; hasVideo?: boolean }) {
   const t = useTranslations("Admin");
@@ -23,15 +28,19 @@ export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = fals
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [durationMs, setDurationMs] = useState(0);
+  const [cutStart, setCutStart] = useState(0);
+  const [cutEnd, setCutEnd] = useState(0);
+  const [cutEnabled, setCutEnabled] = useState(false);
 
   const loadExisting = useCallback(async () => {
     const response = await fetch(`/api/admin/lesson-video-uploads?lessonId=${encodeURIComponent(lessonId)}&instructorId=${encodeURIComponent(instructorId)}`, { cache: "no-store" });
     if (!response.ok) return;
-    const body = await response.json() as { uploads: Upload[] };
+    const body = await jsonResponse(response) as unknown as { uploads: Upload[] };
     const latest = body.uploads.at(-1) ?? null;
     if (latest) {
       const detail = await fetch(`/api/admin/lesson-video-uploads/${latest.id}`, { cache: "no-store" });
-      const restored = detail.ok ? await detail.json() as Upload : latest;
+      const restored = detail.ok ? await jsonResponse(detail) as unknown as Upload : latest;
       setUpload(restored); setProgress(restored.fileSize ? Math.floor(restored.offset / restored.fileSize * 100) : 0);
     }
   }, [instructorId, lessonId]);
@@ -61,7 +70,7 @@ export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = fals
     xhr.setRequestHeader("Content-Type", "application/offset+octet-stream");
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        try { resolve({ ...(JSON.parse(xhr.responseText) as { offset: number }), checksum }); } catch { reject(new Error("UPLOAD_RESPONSE_INVALID")); }
+        try { const parsed = (xhr.responseText ? JSON.parse(xhr.responseText) : {}) as { offset?: number }; resolve({ offset: parsed.offset ?? offset + chunk.size, checksum }); } catch { reject(new Error("INVALID_SERVER_RESPONSE")); }
       } else {
         try { const body = JSON.parse(xhr.responseText) as { error?: string }; reject(new Error(body.error || "UPLOAD_FAILED")); }
         catch { reject(new Error("UPLOAD_FAILED")); }
@@ -97,9 +106,9 @@ export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = fals
         setUpload((current) => current ? { ...current, offset, chunkSha256: [...(current.chunkSha256 ?? []), result.checksum] } : current);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message === "UPLOAD_FILE_MISMATCH" ? t("sameFileToResume") : cause.message === "UPLOAD_CONNECTION_LOST" ? t("videoUploadFailed") : cause.message : t("videoUploadFailed"));
+      setError(cause instanceof Error && cause.message === "UPLOAD_FILE_MISMATCH" ? t("sameFileToResume") : t("videoUploadFailed"));
       const response = await fetch(`/api/admin/lesson-video-uploads/${session.id}`, { cache: "no-store" }).catch(() => null);
-      if (response?.ok) setUpload(await response.json() as Upload);
+      if (response?.ok) setUpload(await jsonResponse(response) as unknown as Upload);
     } finally { setBusy(false); }
   };
 
@@ -111,13 +120,13 @@ export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = fals
     setBusy(true);
     try {
       const response = await fetch("/api/admin/lesson-video-uploads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lessonId, instructorId, fileName: selectedFile.name, fileSize: selectedFile.size }) });
-      const body = await response.json() as Upload & { error?: string };
+      const body = await jsonResponse(response) as unknown as Upload & { error?: string };
       if (!response.ok) throw new Error(body.error || "UPLOAD_SESSION_FAILED");
       setUpload(body); setProgress(0);
       await resumeWith(selectedFile, body);
     } catch (cause) {
       if (cause instanceof Error && cause.message === "UPLOAD_ALREADY_EXISTS") { await loadExisting(); setError(t("sameFileToResume")); }
-      else setError(cause instanceof Error ? cause.message : t("videoUploadFailed"));
+      else setError(t("videoUploadFailed"));
     }
     finally { setBusy(false); }
   };
@@ -126,11 +135,11 @@ export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = fals
     if (!upload || upload.offset !== upload.fileSize) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch(`/api/admin/lesson-video-uploads/${upload.id}/complete`, { method: "POST" });
-      const body = await response.json() as Upload & { error?: string };
+      const response = await fetch(`/api/admin/lesson-video-uploads/${upload.id}/complete`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cutRange: cutEnabled ? { startMs: cutStart, endMs: cutEnd } : null }) });
+      const body = await jsonResponse(response) as unknown as Upload & { error?: string };
       if (!response.ok) throw new Error(body.error || "OPENCAST_INGEST_FAILED");
       setUpload(body);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : t("videoUploadFailed")); }
+    } catch { setError(t("videoUploadFailed")); }
     finally { setBusy(false); }
   };
 
@@ -168,7 +177,16 @@ export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = fals
       {upload?.state === "uploading" && upload.offset === upload.fileSize && <div className="flex flex-wrap items-center justify-between gap-3"><Button type="button" variant="outline" onClick={() => setPreviewOpen((value) => !value)}><Eye className="size-4"/>{t("previewVideo")}</Button><Button type="button" color="brand" disabled={busy} onClick={() => void complete()}>{busy ? <LoaderCircle className="size-4 animate-spin"/> : <UploadCloud className="size-4"/>}{t("saveAndProcessVideo")}</Button></div>}
       {upload?.state === "failed" && <Button type="button" variant="outline" onClick={() => void cancel()}>{t("cancelUpload")}</Button>}
       {upload?.state === "ready" && <div className="rounded-xl bg-emerald-500/10 p-3 text-sm font-bold text-emerald-700 dark:text-emerald-300">{t("videoUploadReady")}</div>}
-      {previewOpen && upload && <div className="overflow-hidden rounded-2xl border border-border bg-black"><video key={upload.id} src={previewSrc} controls playsInline className="aspect-video max-h-[55vh] w-full"/></div>}
+      {previewOpen && upload && <div className="grid gap-3 overflow-hidden rounded-2xl border border-border bg-background p-3">
+        <video key={upload.id} src={previewSrc} controls playsInline className="aspect-video max-h-[55vh] w-full rounded-xl bg-black" onLoadedMetadata={(event) => { const duration = Math.floor(event.currentTarget.duration * 1000); setDurationMs(duration); setCutEnd(duration); }}/>
+        <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={cutEnabled} onChange={(event) => setCutEnabled(event.target.checked)} />{t("trimVideo")}</label>
+        {cutEnabled && <div className="grid grid-cols-2 gap-3">
+          <label className="grid gap-1 text-xs font-bold text-muted-foreground">{t("cutStart")}<input type="number" min={0} max={durationMs / 1000} step="0.1" value={(cutStart / 1000).toFixed(1)} onChange={(event) => setCutStart(Math.round(Number(event.target.value) * 1000))} className="rounded-xl border border-border bg-background px-3 py-2 text-foreground" /></label>
+          <label className="grid gap-1 text-xs font-bold text-muted-foreground">{t("cutEnd")}<input type="number" min={0.1} max={durationMs / 1000} step="0.1" value={(cutEnd / 1000).toFixed(1)} onChange={(event) => setCutEnd(Math.round(Number(event.target.value) * 1000))} className="rounded-xl border border-border bg-background px-3 py-2 text-foreground" /></label>
+          <p className="col-span-2 text-xs text-muted-foreground">{t("cutRangeHint", { duration: (durationMs / 1000).toFixed(1) })}</p>
+        </div>}
+        <div className="flex justify-end"><Button type="button" size="sm" variant="outline" onClick={() => setPreviewOpen(false)}><Scissors className="size-4"/>{t("finishEditing")}</Button></div>
+      </div>}
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-bold text-destructive">{error}</p>}
     </div>
   </AdminModal>;
