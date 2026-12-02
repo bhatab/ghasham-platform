@@ -62,8 +62,7 @@ export default async function Footer() {
           <div className="flex flex-col gap-3">
             <div className="rounded-xl border border-border bg-background p-3">
               <a href="https://business.sa" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs font-bold text-foreground">
-                <Image src="/brand/saudi-business-center.svg" alt="" width={150} height={30} className="h-auto w-28 brightness-0 dark:brightness-100"/>
-                <span>{t("businessCenter")}</span>
+                <Image src="/brand/saudi-business-center-mark.svg" alt={t("businessCenter")} width={40} height={40} className="size-8 brightness-0 dark:brightness-100"/>
               </a>
               <p className="mt-2 text-xs text-muted-foreground">{t("commercialRegisterPlaceholder")}</p>
             </div>
@@ -103,7 +102,7 @@ export default async function Footer() {
 
       <div className="border-t border-border/40 bg-muted/40 py-5 text-xs text-muted-foreground">
         <div className="container mx-auto flex max-w-7xl items-center justify-center px-5 text-center sm:justify-between sm:text-start">
-          <p>© {new Date().getFullYear()} {t("copyright")}.</p>
+          <p>{t("copyright")}.</p>
         </div>
       </div>
     </footer>

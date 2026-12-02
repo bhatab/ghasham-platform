@@ -9,6 +9,7 @@ import { useTheme } from "next-themes";
 import {
   BookCopy,
   BookOpen,
+  CalendarDays,
   CloudDownload,
   ChartNoAxesCombined,
   ChevronDown,
@@ -273,9 +274,10 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
           <button type="button" onClick={() => { closeMobileTests(); navigateStudentRoute(futureLinks.trainingTests); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-bold hover:bg-muted"><ClipboardCheck className="size-4 text-physics" />{t("trainingTests")}</button>
           <button type="button" onClick={() => { closeMobileTests(); navigateStudentRoute(futureLinks.mockTests); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-bold hover:bg-muted"><FileCode className="size-4 text-chemistry" />{t("simulatedTests")}</button>
         </div>}
-        <div className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center px-1">
+        <div className="mx-auto grid h-16 max-w-2xl grid-cols-6 items-center px-1">
           <OfflineAwareLink href={futureLinks.books} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname === "/books" ? "text-brand" : "text-muted-foreground"}`}><BookCopy className="size-5" /><span className="truncate">{t("books")}</span></OfflineAwareLink>
           <OfflineAwareLink href={futureLinks.lessons} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/lessons") ? "text-brand" : "text-muted-foreground"}`}><BookOpen className="size-5" /><span className="truncate">{t("lessons")}</span></OfflineAwareLink>
+          <OfflineAwareLink href={futureLinks.plans} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/plans") ? "text-brand" : "text-muted-foreground"}`}><CalendarDays className="size-5" /><span className="truncate">{t("plans")}</span></OfflineAwareLink>
           <button type="button" onClick={() => setMobileTestsOpen((open) => !open)} aria-haspopup="menu" aria-expanded={mobileTestsOpen} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/tests") || mobileTestsOpen ? "text-brand" : "text-muted-foreground"}`}><ClipboardCheck className="size-5" /><span className="truncate">{t("tests")}</span></button>
           <OfflineAwareLink href={futureLinks.competition} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/competition") ? "text-brand" : "text-muted-foreground"}`}><ChartNoAxesCombined className="size-5" /><span className="truncate">{t("competition")}</span></OfflineAwareLink>
           <OfflineAwareLink href={futureLinks.tools} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${toolsActive ? "text-brand" : "text-muted-foreground"}`}><Wrench className="size-5" /><span className="truncate">{t("tools")}</span></OfflineAwareLink>

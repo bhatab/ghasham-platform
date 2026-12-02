@@ -51,7 +51,6 @@
     "katex": "^0.19.1",
     "libphonenumber-js": "^1.13.9",
     "lucide-react": "^1.25.0",
-    "mathjs": "^15.3.0",
     "mathlive": "^0.111.4",
     "next": "16.3.2",
     "next-intl": "^4.13.3",

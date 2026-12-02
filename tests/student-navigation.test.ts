@@ -17,12 +17,13 @@ test("signed-in course navigation is personal and guest navigation only offers S
   assert.match(header, /\{t\("shop"\)\}/);
   assert.match(header, /\{t\("freeContent"\)\}/);
   assert.match(header, /fixed inset-x-0 bottom-0/);
-  assert.match(header, /grid-cols-5/);
+  assert.match(header, /grid-cols-6/);
   assert.match(header, /setMobileTestsOpen/);
   assert.match(header, /setMobilePublicNavOpen/);
   assert.doesNotMatch(header, /shopAndFree/);
   assert.match(header, /plans: "\/plans"/);
-  assert.doesNotMatch(header, /futureLinks\.plans\).*t\("plans"\)/);
+  assert.match(header, /futureLinks\.plans/);
+  assert.match(header, /t\("plans"\)/);
   assert.match(header, /mobilePublicNavOpen && \(!user \|\| !hasActiveCourse\)/);
   assert.match(header, /t\("trainingTests"\)/);
   assert.match(header, /t\("simulatedTests"\)/);

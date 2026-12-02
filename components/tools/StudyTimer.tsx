@@ -153,9 +153,6 @@ export default function StudyTimer() {
   }, [phaseDurationSeconds, state.remainingSeconds]);
 
   useEffect(() => {
-    if (!showStats) {
-      return;
-    }
     const handle = window.setTimeout(() => {
       try {
         const saved: unknown = JSON.parse(window.localStorage.getItem(HISTORY_KEY) ?? "[]");
@@ -164,10 +161,10 @@ export default function StudyTimer() {
       setHistoryLoaded(true);
     }, 0);
     return () => window.clearTimeout(handle);
-  }, [showStats]);
+  }, []);
 
   useEffect(() => {
-    if (!historyLoaded || !showStats) {
+    if (!historyLoaded) {
       previousRounds.current = state.completedFocusSessions;
       return;
     }
@@ -180,7 +177,7 @@ export default function StudyTimer() {
       });
     }
     previousRounds.current = state.completedFocusSessions;
-  }, [durations.focus, historyLoaded, showStats, state.completedFocusSessions]);
+  }, [durations.focus, historyLoaded, state.completedFocusSessions]);
 
   const week = useMemo(() => {
     const days = Array.from({ length: 7 }, (_, offset) => {
@@ -191,7 +188,20 @@ export default function StudyTimer() {
     });
     return { days, minutes: days.reduce((sum, day) => sum + day.minutes, 0), rounds: days.reduce((sum, day) => sum + day.rounds, 0) };
   }, [history]);
-  const trees = Math.floor(week.minutes / 60);
+  const trees = week.rounds;
+  const todayKey = localDateKey(new Date());
+  const todayRounds = history.filter((item) => item.date === todayKey).length;
+  const streak = useMemo(() => {
+    let days = 0;
+    const date = new Date();
+    for (let offset = 0; offset < 365; offset += 1) {
+      const key = localDateKey(date);
+      if (!history.some((item) => item.date === key)) break;
+      days += 1;
+      date.setDate(date.getDate() - 1);
+    }
+    return days;
+  }, [history]);
 
   useEffect(() => {
     if (!state.running) return;
@@ -307,7 +317,7 @@ export default function StudyTimer() {
             <h2 className="font-black">{t("weeklyStats")}</h2>
             <div className="mt-3 grid grid-cols-2 gap-3"><Stat label={t("weeklyMinutes")} value={String(week.minutes)} /><Stat label={t("weeklyRounds")} value={String(week.rounds)} /></div>
             <div className="mt-4 flex h-24 items-end gap-1" aria-label={t("weeklyStats")}>{week.days.map((day) => <div key={day.key} title={`${day.key}: ${day.minutes}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><div className="w-full min-h-1 rounded-t bg-brand" style={{ height: `${Math.max(4, week.minutes ? day.minutes / Math.max(...week.days.map((d) => d.minutes), 1) * 88 : 4)}%` }} /><span className="text-[9px] text-muted-foreground">{day.key.slice(8)}</span></div>)}</div>
-            <div className="mt-5 rounded-xl bg-emerald-500/10 p-4"><h3 className="flex items-center gap-2 text-sm font-black"><TreePine className="size-4 text-emerald-600" />{t("forestTitle")}</h3>{trees ? <div className="mt-3 flex flex-wrap gap-2" aria-label={`${trees} ${t("trees")}`}>{Array.from({ length: Math.min(trees, 36) }, (_, index) => <TreePine key={index} className="size-6 text-emerald-600" />)}<span className="self-center text-xs font-bold">{trees} {t("trees")}</span></div> : <p className="mt-2 text-xs text-muted-foreground">{t("forestEmpty")}</p>}</div>
+            <div className="mt-5 overflow-hidden rounded-2xl border border-emerald-700/15 bg-gradient-to-b from-sky-100/70 via-emerald-100/60 to-emerald-700/10 p-4 dark:from-sky-950/30 dark:via-emerald-950/30 dark:to-emerald-800/20"><div className="flex items-start justify-between gap-3"><div><h3 className="flex items-center gap-2 text-sm font-black"><TreePine className="size-4 text-emerald-600" />{t("forestTitle")}</h3><p className="mt-1 text-xs text-muted-foreground">{t("forestSubtitle")}</p></div><span className="rounded-full bg-background/70 px-2.5 py-1 text-xs font-black">{streak} {t("streakDays")}</span></div><div className="mt-4 flex min-h-24 items-end justify-center gap-2 overflow-hidden rounded-xl bg-background/35 px-3 pt-3" aria-label={`${trees} ${t("trees")}`}>{Array.from({ length: Math.min(trees, 28) }, (_, index) => <div key={index} title={`${t("treeLabel")} ${index + 1}`} className="flex h-full flex-col items-center justify-end"><TreePine className={`${index % 3 === 0 ? "size-8" : "size-6"} text-emerald-700 dark:text-emerald-400`} /><span className="h-2 w-1 rounded-b bg-amber-800/60" /></div>)}{!trees && <p className="mb-6 text-xs text-muted-foreground">{t("forestEmpty")}</p>}</div><div className="mt-4 flex items-center justify-between text-xs"><span className="font-bold">{t("todayProgress")}</span><span className="tabular-nums text-muted-foreground">{todayRounds} / 4</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-background/70"><div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${Math.min(100, todayRounds / 4 * 100)}%` }} /></div><p className="mt-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">{trees} {t("trees")}</p></div>
             <p className="mt-3 text-[11px] text-muted-foreground">{t("localHistoryNote")}</p>
           </div>}
         </section>

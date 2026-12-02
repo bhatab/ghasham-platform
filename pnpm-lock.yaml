@@ -101,9 +101,6 @@ importers:
       lucide-react:
         specifier: ^1.25.0
         version: 1.25.0(react@19.2.4)
-      mathjs:
-        specifier: ^15.3.0
-        version: 15.3.0
       mathlive:
         specifier: ^0.111.4
         version: 0.111.4
@@ -4047,11 +4044,6 @@ packages:
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
     engines: {node: '>= 0.4'}
-
-  mathjs@15.3.0:
-    resolution: {integrity: sha512-btNnlM9hAaxg02qO6om/PxVHLHmI9r3xGoORaUQmMIxJ6JbmG54UFnZYh//ThofM/pHvbqDA+f5LaA6QSNO1hg==}
-    engines: {node: '>= 18'}
-    hasBin: true
 
   mathlive@0.111.4:
     resolution: {integrity: sha512-1E5EOQnUHWn+KfEXaDTmuyxRWZrZw4WlQFyZLzJmjKEPdaX4WAnFqVfZb36mhulykcIl7/W7gKkTmutP2/9wjQ==}
@@ -9141,18 +9133,6 @@ snapshots:
       lru-cache: 10.4.3
 
   math-intrinsics@1.1.0: {}
-
-  mathjs@15.3.0:
-    dependencies:
-      '@babel/runtime': 7.29.16
-      complex.js: 2.4.2
-      decimal.js: 10.6.0
-      escape-latex: 1.2.0
-      fraction.js: 5.2.1
-      javascript-natural-sort: 0.7.1
-      seedrandom: 3.0.5
-      tiny-emitter: 2.1.0
-      typed-function: 4.2.1
 
   mathlive@0.111.4: {}
 

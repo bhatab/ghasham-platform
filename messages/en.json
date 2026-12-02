@@ -283,7 +283,7 @@
     "cookies": "Cookie policy",
     "contactUs": "Contact us",
     "socialNotConfigured": "Add social links to the environment file to show them here.",
-    "copyright": "All rights reserved to Ghasham Educational Platform",
+    "copyright": "All rights reserved to me",
     "logoAlt": "Ghasham Educational Platform logo",
     "content": "Platform content",
     "foundation": "Foundation books",
@@ -1584,7 +1584,21 @@
     "referenceLabel": "Tracking reference"
   },
   "Legal": {
-    "refund": { "title": "Replacement and refund policy", "comingSoon": "Coming soon" },
+    "refund": {
+      "title": "Replacement and refund policy",
+      "intro": "This page explains which terms govern replacements and refunds for purchases.",
+      "updatedAt": "Last updated: December 2, 2026",
+      "contactLabel": "Replacement and refund questions",
+      "contentsLabel": "Policy contents",
+      "sections": [
+        {
+          "title": "Orders and purchases",
+          "paragraphs": [
+            "Products and subscriptions are purchased through the external store. Prices, payment, invoices, cancellation, replacement, and refunds are governed by the terms and policies shown in that store at the time of purchase. Contact the store’s support about your order, or contact us for help activating content on the platform."
+          ]
+        }
+      ]
+    },
     "terms": {
       "title": "Terms and Conditions",
       "intro": "These Terms govern the use of Ghasham Educational Platform, student accounts, and digital educational content made available through the platform. Please read them carefully before creating an account or using protected content. By using the platform, you accept these Terms to the extent permitted by applicable law.",
@@ -3029,19 +3043,22 @@
       "soundOff": "Mute end-of-round sound",
       "privacyNote": "This timer is local-only; study sessions are not saved or sent to the server.",
       "minuteUnit": "min",
-      "statsToggle": "Show weekly stats and forest",
+      "statsToggle": "Show focus statistics and forest",
       "weeklyStats": "Last 7 days",
       "weeklyMinutes": "Focus minutes",
       "weeklyRounds": "Completed rounds",
       "forestTitle": "Your study forest",
-      "forestEmpty": "Complete focus sessions to grow your forest.",
+      "forestEmpty": "Complete your first focus round to plant a tree.",
       "trees": "Trees",
-      "localHistoryNote": "This optional history is stored only on this device."
+      "localHistoryNote": "This optional history is stored only on this device.",
+      "forestSubtitle": "Each completed focus round grows your forest.",
+      "todayProgress": "Today’s focus rounds",
+      "streakDays": "day streak",
+      "treeLabel": "Tree"
     },
     "unitConverter": {
       "title": "Unit converter",
-      "cardDescription": "Convert length, mass, time, and temperature units locally.",
-      "description": "Choose a category and units. All calculations stay on this device.",
+      "cardDescription": "Convert length, mass, time, and temperature.",
       "category": "Category",
       "length": "Length",
       "mass": "Mass",
@@ -3052,36 +3069,29 @@
       "value": "Value",
       "result": "Result",
       "units": {
-        "mm": "Millimeter", "cm": "Centimeter", "m": "Meter", "km": "Kilometer", "in": "Inch", "ft": "Foot",
-        "g": "Gram", "kg": "Kilogram", "lb": "Pound", "mg": "Milligram", "s": "Second", "min": "Minute", "h": "Hour",
-        "C": "Celsius", "F": "Fahrenheit", "K": "Kelvin"
+        "mm": "Millimeter",
+        "cm": "Centimeter",
+        "m": "Meter",
+        "km": "Kilometer",
+        "in": "Inch",
+        "ft": "Foot",
+        "g": "Gram",
+        "kg": "Kilogram",
+        "lb": "Pound",
+        "mg": "Milligram",
+        "s": "Second",
+        "min": "Minute",
+        "h": "Hour",
+        "C": "Celsius",
+        "F": "Fahrenheit",
+        "K": "Kelvin"
       }
-    },
-    "scientificCalculator": {
-      "title": "Scientific calculator",
-      "cardDescription": "High school calculations, functions, symbolic derivatives, and approximate integrals.",
-      "description": "Enter arithmetic, trigonometric, and logarithmic expressions. Derivatives are symbolic; definite integrals use Simpson numerical approximation.",
-      "expression": "Expression",
-      "expressionPlaceholder": "Example: sin(pi / 6) + log(100, 10)",
-      "calculate": "Calculate",
-      "result": "Result",
-      "error": "Could not evaluate the expression. Check the syntax and supported Math.js functions.",
-      "derivative": "Symbolic derivative",
-      "function": "Function of x",
-      "differentiate": "Differentiate",
-      "integral": "Approximate definite integral",
-      "lowerBound": "Lower bound",
-      "upperBound": "Upper bound",
-      "integrate": "Approximate integral",
-      "approximationNote": "Numerical approximation using Simpson’s rule; no unavailable algebra steps are shown.",
-      "steps": "Expression evaluation, inside out"
     },
     "periodicTable": {
       "title": "Interactive periodic table",
       "cardDescription": "Explore elements and search by name, symbol, or atomic number.",
-      "description": "Element data comes from periodic-table-data-complete (MIT), an open dataset collated from published sources.",
       "search": "Search elements",
-      "searchPlaceholder": "Name, symbol, or atomic number",
+      "searchPlaceholder": "Element name, symbol, or atomic number",
       "atomicNumber": "Atomic number",
       "symbol": "Symbol",
       "name": "Element",
@@ -3092,7 +3102,21 @@
       "configuration": "Electron configuration",
       "electronegativity": "Electronegativity",
       "noResults": "No matching elements.",
-      "selectElement": "Select an element to see its properties."
+      "selectElement": "Select an element to see its properties.",
+      "categories": {
+        "metal": "Metal",
+        "nonmetal": "Nonmetal",
+        "metalloid": "Metalloid"
+      },
+      "dataAttribution": "Element data source (MIT licensed)",
+      "allRightsReserved": "All rights reserved to me",
+      "block": "Element block",
+      "blocks": {
+        "s": "s",
+        "p": "p",
+        "d": "d",
+        "f": "f"
+      }
     },
     "freeContent": {
       "title": "Free content"
