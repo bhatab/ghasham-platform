@@ -18,7 +18,7 @@ test("periodic table uses packaged data for all elements and exposes useful prop
   assert.match(source, /atomic_number/);
   assert.match(read("app/(site)/tools/periodic-table/page.tsx"), /atomic_number <= 118/);
   assert.match(source, /blocks\.\$\{blockFor\(selected\)\}/);
-  assert.match(source, /dataAttribution/);
+  assert.doesNotMatch(source, /dataAttribution|allRightsReserved/);
   assert.match(source, /arabicNames/);
 });
 
@@ -28,7 +28,7 @@ test("unit converter delegates conversions to convert-units", () => {
   assert.match(read("components/tools/UnitConverter.tsx"), /convert\(number\)\.from\(from\)\.to\(to\)/);
 });
 
-test("study tools are listed in both locales and use local-only calculations", () => {
+test("study tools are listed in both locales and focus statistics sync with the server", () => {
   for (const file of ["messages/ar.json", "messages/en.json"]) {
     const messages = JSON.parse(read(file));
     assert.ok(messages.Tools.periodicTable.title);
@@ -36,5 +36,6 @@ test("study tools are listed in both locales and use local-only calculations", (
   }
   assert.match(read("app/(site)/tools/page.tsx"), /periodic-table/);
   assert.doesNotMatch(read("app/(site)/tools/page.tsx"), /scientific-calculator/);
-  assert.match(read("components/tools/StudyTimer.tsx"), /todayProgress/);
+  assert.match(read("components/tools/StudyTimer.tsx"), /weeklyStats/);
+  assert.match(read("components/tools/StudyTimer.tsx"), /\/api\/tools\/study-timer\/sessions/);
 });

@@ -9,6 +9,7 @@ import { useTheme } from "next-themes";
 import {
   ArrowRight,
   Ban,
+  BellRing,
   BarChart3,
   Bot,
   BookOpen,
@@ -163,6 +164,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
         "FILES_UPLOAD",
       ],
     },
+    { href: "/admin/notifications", label: t("notifications"), icon: BellRing, permissions: ["SETTINGS_VIEW"] },
     {
       href: "/admin/bans",
       label: t("bannedUsers"),

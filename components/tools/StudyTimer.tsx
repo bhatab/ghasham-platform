@@ -130,20 +130,10 @@ function formatClock(totalSeconds: number) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-type StudyRecord = { date: string; minutes: number };
-const HISTORY_KEY = "ghasham-study-history-v1";
-
-function localDateKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-
 export default function StudyTimer() {
   const t = useTranslations("Tools.studyTimer");
   const [state, dispatch] = useReducer(reducer, initialState);
-  const [showStats, setShowStats] = useState(false);
-  const [history, setHistory] = useState<StudyRecord[]>([]);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [weeklyStats, setWeeklyStats] = useState({ minutes: 0, rounds: 0, trees: 0 });
   const previousRounds = useRef(0);
   const durations = durationsFor(state);
   const phaseDurationSeconds = durations[state.phase] * 60;
@@ -153,55 +143,26 @@ export default function StudyTimer() {
   }, [phaseDurationSeconds, state.remainingSeconds]);
 
   useEffect(() => {
-    const handle = window.setTimeout(() => {
-      try {
-        const saved: unknown = JSON.parse(window.localStorage.getItem(HISTORY_KEY) ?? "[]");
-        if (Array.isArray(saved)) setHistory(saved.filter((item): item is StudyRecord => Boolean(item && typeof item.date === "string" && Number.isFinite(item.minutes))));
-      } catch { /* A damaged local history does not affect timer use. */ }
-      setHistoryLoaded(true);
-    }, 0);
-    return () => window.clearTimeout(handle);
+    let active = true;
+    void fetch("/api/tools/study-timer/sessions", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((data) => {
+      if (active && data && Number.isFinite(data.minutes) && Number.isFinite(data.rounds)) setWeeklyStats({ minutes: data.minutes, rounds: data.rounds, trees: data.trees ?? data.rounds });
+    }).catch(() => undefined);
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    if (!historyLoaded) {
-      previousRounds.current = state.completedFocusSessions;
-      return;
-    }
     if (state.completedFocusSessions > previousRounds.current) {
       const count = state.completedFocusSessions - previousRounds.current;
-      setHistory((current) => {
-        const next = [...current, ...Array.from({ length: count }, () => ({ date: localDateKey(new Date()), minutes: durations.focus }))].slice(-500);
-        try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch { /* Storage may be unavailable or full. */ }
-        return next;
-      });
+      for (let index = 0; index < count; index += 1) {
+        void fetch("/api/tools/study-timer/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionKey: crypto.randomUUID(), focusMinutes: durations.focus }) })
+          .then((response) => { if (response.ok) return fetch("/api/tools/study-timer/sessions", { cache: "no-store" }); return null; })
+          .then((response) => response?.ok ? response.json() : null)
+          .then((data) => { if (data && Number.isFinite(data.minutes)) setWeeklyStats({ minutes: data.minutes, rounds: data.rounds, trees: data.trees ?? data.rounds }); })
+          .catch(() => undefined);
+      }
     }
     previousRounds.current = state.completedFocusSessions;
-  }, [durations.focus, historyLoaded, state.completedFocusSessions]);
-
-  const week = useMemo(() => {
-    const days = Array.from({ length: 7 }, (_, offset) => {
-      const date = new Date(); date.setDate(date.getDate() - (6 - offset));
-      const key = localDateKey(date);
-      const records = history.filter((item) => item.date === key);
-      return { key, minutes: records.reduce((sum, item) => sum + item.minutes, 0), rounds: records.length };
-    });
-    return { days, minutes: days.reduce((sum, day) => sum + day.minutes, 0), rounds: days.reduce((sum, day) => sum + day.rounds, 0) };
-  }, [history]);
-  const trees = week.rounds;
-  const todayKey = localDateKey(new Date());
-  const todayRounds = history.filter((item) => item.date === todayKey).length;
-  const streak = useMemo(() => {
-    let days = 0;
-    const date = new Date();
-    for (let offset = 0; offset < 365; offset += 1) {
-      const key = localDateKey(date);
-      if (!history.some((item) => item.date === key)) break;
-      days += 1;
-      date.setDate(date.getDate() - 1);
-    }
-    return days;
-  }, [history]);
+  }, [durations.focus, state.completedFocusSessions]);
 
   useEffect(() => {
     if (!state.running) return;
@@ -312,14 +273,11 @@ export default function StudyTimer() {
           </div>
         </section>
         <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <label className="flex cursor-pointer items-center gap-3 text-sm font-black"><input type="checkbox" checked={showStats} onChange={(event) => setShowStats(event.target.checked)} className="size-4 accent-[var(--brand)]" />{t("statsToggle")}</label>
-          {showStats && <div className="mt-5 border-t border-border pt-4">
+          <div>
             <h2 className="font-black">{t("weeklyStats")}</h2>
-            <div className="mt-3 grid grid-cols-2 gap-3"><Stat label={t("weeklyMinutes")} value={String(week.minutes)} /><Stat label={t("weeklyRounds")} value={String(week.rounds)} /></div>
-            <div className="mt-4 flex h-24 items-end gap-1" aria-label={t("weeklyStats")}>{week.days.map((day) => <div key={day.key} title={`${day.key}: ${day.minutes}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><div className="w-full min-h-1 rounded-t bg-brand" style={{ height: `${Math.max(4, week.minutes ? day.minutes / Math.max(...week.days.map((d) => d.minutes), 1) * 88 : 4)}%` }} /><span className="text-[9px] text-muted-foreground">{day.key.slice(8)}</span></div>)}</div>
-            <div className="mt-5 overflow-hidden rounded-2xl border border-emerald-700/15 bg-gradient-to-b from-sky-100/70 via-emerald-100/60 to-emerald-700/10 p-4 dark:from-sky-950/30 dark:via-emerald-950/30 dark:to-emerald-800/20"><div className="flex items-start justify-between gap-3"><div><h3 className="flex items-center gap-2 text-sm font-black"><TreePine className="size-4 text-emerald-600" />{t("forestTitle")}</h3><p className="mt-1 text-xs text-muted-foreground">{t("forestSubtitle")}</p></div><span className="rounded-full bg-background/70 px-2.5 py-1 text-xs font-black">{streak} {t("streakDays")}</span></div><div className="mt-4 flex min-h-24 items-end justify-center gap-2 overflow-hidden rounded-xl bg-background/35 px-3 pt-3" aria-label={`${trees} ${t("trees")}`}>{Array.from({ length: Math.min(trees, 28) }, (_, index) => <div key={index} title={`${t("treeLabel")} ${index + 1}`} className="flex h-full flex-col items-center justify-end"><TreePine className={`${index % 3 === 0 ? "size-8" : "size-6"} text-emerald-700 dark:text-emerald-400`} /><span className="h-2 w-1 rounded-b bg-amber-800/60" /></div>)}{!trees && <p className="mb-6 text-xs text-muted-foreground">{t("forestEmpty")}</p>}</div><div className="mt-4 flex items-center justify-between text-xs"><span className="font-bold">{t("todayProgress")}</span><span className="tabular-nums text-muted-foreground">{todayRounds} / 4</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-background/70"><div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${Math.min(100, todayRounds / 4 * 100)}%` }} /></div><p className="mt-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">{trees} {t("trees")}</p></div>
-            <p className="mt-3 text-[11px] text-muted-foreground">{t("localHistoryNote")}</p>
-          </div>}
+            <div className="mt-3 grid grid-cols-2 gap-3"><Stat label={t("weeklyMinutes")} value={String(weeklyStats.minutes)} /><Stat label={t("weeklyRounds")} value={String(weeklyStats.rounds)} /></div>
+            <div className="mt-5 overflow-hidden rounded-2xl border border-emerald-700/15 bg-gradient-to-b from-sky-100/70 via-emerald-100/60 to-emerald-700/10 p-4 dark:from-sky-950/30 dark:via-emerald-950/30 dark:to-emerald-800/20"><h3 className="flex items-center gap-2 text-sm font-black"><TreePine className="size-4 text-emerald-600" />{t("forestTitle")}</h3><p className="mt-1 text-xs text-muted-foreground">{t("forestSubtitle")}</p><div className="mt-4 flex min-h-24 items-end justify-center gap-2 overflow-hidden rounded-xl bg-background/35 px-3 pt-3" aria-label={`${weeklyStats.trees} ${t("trees")}`}>{Array.from({ length: Math.min(weeklyStats.trees, 28) }, (_, index) => <div key={index} className="flex h-full flex-col items-center justify-end"><TreePine className={`${index % 3 === 0 ? "size-8" : "size-6"} text-emerald-700 dark:text-emerald-400`} /><span className="h-2 w-1 rounded-b bg-amber-800/60" /></div>)}{!weeklyStats.trees && <p className="mb-6 text-xs text-muted-foreground">{t("forestEmpty")}</p>}</div></div>
+          </div>
         </section>
       </aside>
     </div>

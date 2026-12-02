@@ -9,6 +9,7 @@ export type AdminVideoUpload = {
   userId: string;
   lessonId: string;
   instructorId: string;
+  freeExplanationLessonId?: string;
   fileName: string;
   fileSize: number;
   offset: number;

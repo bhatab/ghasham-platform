@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import {
   BookCopy,
+  Bell,
   BookOpen,
   CalendarDays,
   CloudDownload,
@@ -187,6 +188,10 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
                 <DropdownMenuItem onSelect={() => navigateStudentRoute("/profile")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/profile" ? "bg-accent text-accent-foreground" : ""}`}>
                   <UserIcon className="h-4 w-4 text-muted-foreground" />
                   <span>{t("profile")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => navigateStudentRoute("/notifications")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname.startsWith("/notifications") ? "bg-accent text-accent-foreground" : ""}`}>
+                  <Bell className="h-4 w-4 text-muted-foreground" />
+                  <span>{t("notifications")}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => router.push("/my-content")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/my-content" ? "bg-accent text-accent-foreground" : ""}`}>
                   <BookCopy className="h-4 w-4 text-muted-foreground" />

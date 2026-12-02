@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 
 import { adminVideoUploadRoot, deleteVideoUpload, readVideoUpload, uploadVideoPath, writeVideoUpload } from "@/lib/admin-video-uploads";
-import { getAdminCourseActor } from "@/lib/admin";
+import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 
@@ -16,6 +16,12 @@ async function authorize(uploadId: string) {
   if (!user) return { response: NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 }) };
   const upload = await readVideoUpload(uploadId);
   if (!upload || upload.userId !== user.id) return { response: NextResponse.json({ error: "UPLOAD_NOT_FOUND" }, { status: 404 }) };
+  if (upload.freeExplanationLessonId) {
+    const actor = await getAdminActor({ permission: "COURSES_EDIT" });
+    const freeLesson = await prisma.freeExplanationLesson.findUnique({ where: { id: upload.freeExplanationLessonId }, select: { id: true, title: true } });
+    if (!actor || !freeLesson) return { response: NextResponse.json({ error: "FORBIDDEN" }, { status: 403 }) };
+    return { user, upload, freeLesson };
+  }
   const lesson = await prisma.lesson.findUnique({ where: { id: upload.lessonId }, select: { section: { select: { curriculum: { select: { courseId: true } } } } } });
   if (!lesson || !(await getAdminCourseActor(lesson.section.curriculum.courseId, { permission: "COURSES_EDIT" }))) return { response: NextResponse.json({ error: "FORBIDDEN" }, { status: 403 }) };
   return { user, upload, lesson };
@@ -61,6 +67,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ uploadId: 
                 return false;
               };
               if (hasPlayback(media)) {
+                if (upload.freeExplanationLessonId) {
+                  const freeLesson = await prisma.freeExplanationLesson.findUnique({ where: { id: upload.freeExplanationLessonId }, select: { id: true } });
+                  if (freeLesson) await prisma.freeExplanationLesson.update({ where: { id: freeLesson.id }, data: { opencastEventId: upload.eventId, status: "ready", originalFilePath: uploadVideoPath(upload.id), originalFileName: upload.fileName } });
+                  upload = { ...upload, state: "ready", updatedAt: new Date().toISOString() };
+                  await writeVideoUpload(upload);
+                } else {
                 const existing = await prisma.lessonVideo.findUnique({ where: { lessonId_instructorId: { lessonId: upload.lessonId, instructorId: upload.instructorId } }, select: { opencastEventId: true, originalFilePath: true } });
                 const saved = await prisma.lessonVideo.upsert({
                   where: { lessonId_instructorId: { lessonId: upload.lessonId, instructorId: upload.instructorId } },
@@ -75,11 +87,21 @@ export async function GET(_: Request, { params }: { params: Promise<{ uploadId: 
                 await writeVideoUpload(upload);
                 revalidatePath(`/admin/courses/${saved.lesson.section.curriculum.courseId}/explanations/${saved.lesson.section.curriculumId}`);
                 revalidatePath(`/admin/courses/${saved.lesson.section.curriculum.courseId}/explanations`);
+                const lessonAvailability = await prisma.lessonAvailabilitySubscription.findMany({ where: { lessonId: upload.lessonId, notifiedAt: null }, select: { id: true, userId: true, lesson: { select: { title: true } } } });
+                for (const subscription of lessonAvailability) {
+                  await prisma.appNotification.upsert({
+                    where: { sourceType_sourceId_targetUserId: { sourceType: "lesson-ready", sourceId: upload.lessonId, targetUserId: subscription.userId } },
+                    create: { sourceType: "lesson-ready", sourceId: upload.lessonId, targetUserId: subscription.userId, titleAr: "أصبح الدرس متاحاً", titleEn: "Lesson is now available", bodyAr: `تمت إضافة فيديو لدرس ${subscription.lesson.title}.`, bodyEn: `A video is now available for ${subscription.lesson.title}.` },
+                    update: {},
+                  });
+                  await prisma.lessonAvailabilitySubscription.update({ where: { id: subscription.id }, data: { notifiedAt: new Date() } });
+                }
                 if (existing?.opencastEventId && existing.opencastEventId !== upload.eventId) {
                   const oldEventUrl = new URL(`api/events/${encodeURIComponent(existing.opencastEventId)}`, apiBase.endsWith("/") ? apiBase : `${apiBase}/`);
                   const oldDelete = await fetch(oldEventUrl, { method: "DELETE", headers, cache: "no-store", signal: AbortSignal.timeout(8000) }).catch(() => null);
                   const oldPath = existing.originalFilePath;
                   if (oldDelete && (oldDelete.ok || oldDelete.status === 404) && oldPath?.startsWith(`${adminVideoUploadRoot}/`)) await unlink(oldPath).catch(() => undefined);
+                }
                 }
               }
             }

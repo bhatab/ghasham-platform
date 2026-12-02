@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { readVideoUpload, uploadVideoPath } from "@/lib/admin-video-uploads";
-import { getAdminCourseActor } from "@/lib/admin";
+import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 
@@ -14,8 +14,14 @@ export async function GET(_: Request, { params }: { params: Promise<{ uploadId: 
   const { uploadId } = await params;
   const upload = await readVideoUpload(uploadId);
   if (!upload || upload.userId !== user.id || upload.offset !== upload.fileSize) return new NextResponse(null, { status: 404 });
-  const lesson = await prisma.lesson.findUnique({ where: { id: upload.lessonId }, select: { section: { select: { curriculum: { select: { courseId: true } } } } } });
-  if (!lesson || !(await getAdminCourseActor(lesson.section.curriculum.courseId, { permission: "COURSES_EDIT" }))) return new NextResponse(null, { status: 403 });
+  if (upload.freeExplanationLessonId) {
+    const actor = await getAdminActor({ permission: "COURSES_EDIT" });
+    const lesson = await prisma.freeExplanationLesson.findUnique({ where: { id: upload.freeExplanationLessonId }, select: { id: true } });
+    if (!actor || !lesson) return new NextResponse(null, { status: 403 });
+  } else {
+    const lesson = await prisma.lesson.findUnique({ where: { id: upload.lessonId }, select: { section: { select: { curriculum: { select: { courseId: true } } } } } });
+    if (!lesson || !(await getAdminCourseActor(lesson.section.curriculum.courseId, { permission: "COURSES_EDIT" }))) return new NextResponse(null, { status: 403 });
+  }
   const filePath = uploadVideoPath(uploadId);
   const info = await stat(filePath).catch(() => null);
   if (!info || info.size !== upload.fileSize) return new NextResponse(null, { status: 404 });

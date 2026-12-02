@@ -44,6 +44,10 @@ model User {
   xpEvents                  StudentXpEvent[]
   aiUsageEvents             AiUsageEvent[]
   aiBlocked                 Boolean          @default(false)
+  studySessions             StudySession[]
+  pushSubscriptions          PushSubscription[]
+  notificationRecipients    NotificationRecipient[]
+  lessonAvailabilitySubscriptions LessonAvailabilitySubscription[]
 
   @@index([deletionScheduledFor])
   @@index([competitionBanned])
@@ -316,6 +320,7 @@ model Lesson {
   questions         LessonQuestion[]
   practiceQuestions PracticeQuestion[]
   telegramTeacherSubmissions TelegramTeacherSubmission[]
+  availabilitySubscriptions LessonAvailabilitySubscription[]
 
   @@index([sectionId, sortOrder])
   @@map("lessons")
@@ -722,14 +727,111 @@ model FreeBook {
 model FreeExplanation {
   id          String   @id @default(cuid())
   name        String   @db.VarChar(180)
-  externalUrl String   @db.VarChar(1000)
   isVisible   Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  lessons     FreeExplanationLesson[]
 
   @@index([isVisible, sortOrder])
   @@map("free_explanations")
+}
+
+model FreeExplanationLesson {
+  id               String   @id @default(cuid())
+  explanationId    String
+  title            String   @db.VarChar(180)
+  description      String?  @db.Text
+  opencastEventId  String?  @unique @db.VarChar(191)
+  originalFilePath String?  @db.VarChar(500)
+  originalFileName String?  @db.VarChar(255)
+  status           String   @default("waiting") @db.VarChar(20)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  explanation      FreeExplanation @relation(fields: [explanationId], references: [id], onDelete: Cascade)
+
+  @@index([explanationId, sortOrder])
+  @@map("free_explanation_lessons")
+}
+
+model StudySession {
+  id           String   @id @default(cuid())
+  userId       String
+  sessionKey   String   @db.VarChar(64)
+  focusMinutes Int
+  dayKey       String   @db.VarChar(10)
+  completedAt  DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sessionKey])
+  @@index([userId, dayKey])
+  @@map("study_sessions")
+}
+
+model AppNotification {
+  id             String   @id @default(cuid())
+  titleAr        String   @db.VarChar(180)
+  titleEn        String   @db.VarChar(180)
+  bodyAr         String   @db.Text
+  bodyEn         String   @db.Text
+  targetUserId   String?  @db.VarChar(191)
+  sourceType     String   @default("manual") @db.VarChar(32)
+  sourceId       String?  @db.VarChar(191)
+  scheduledAt    DateTime @default(now())
+  dispatchClaimedAt DateTime?
+  sentAt         DateTime?
+  createdAt      DateTime @default(now())
+  recipients     NotificationRecipient[]
+
+  @@unique([sourceType, sourceId, targetUserId])
+  @@index([sentAt, scheduledAt, dispatchClaimedAt])
+  @@index([targetUserId])
+  @@map("app_notifications")
+}
+
+model NotificationRecipient {
+  id             String          @id @default(cuid())
+  notificationId String
+  userId         String
+  readAt         DateTime?
+  pushSentAt     DateTime?
+  notification   AppNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, userId])
+  @@index([userId, readAt, notificationId])
+  @@map("notification_recipients")
+}
+
+model PushSubscription {
+  id             String   @id @default(cuid())
+  userId         String
+  endpointHash   String   @unique @db.Char(64)
+  endpoint       String   @db.Text
+  p256dh         String   @db.VarChar(255)
+  auth           String   @db.VarChar(255)
+  expirationTime DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+model LessonAvailabilitySubscription {
+  id         String   @id @default(cuid())
+  userId     String
+  lessonId   String
+  createdAt  DateTime @default(now())
+  notifiedAt DateTime?
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([lessonId, notifiedAt])
+  @@map("lesson_availability_subscriptions")
 }
 
 model FreeTestSource {

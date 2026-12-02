@@ -17,7 +17,7 @@ async function jsonResponse(response: Response) {
   catch { throw new Error("INVALID_SERVER_RESPONSE"); }
 }
 
-export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = false }: { lessonId: string; instructorId: string; hasVideo?: boolean }) {
+export function LessonVideoUploadModal({ lessonId, instructorId, freeExplanationLessonId, hasVideo = false }: { lessonId?: string; instructorId?: string; freeExplanationLessonId?: string; hasVideo?: boolean }) {
   const t = useTranslations("Admin");
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -32,9 +32,12 @@ export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = fals
   const [cutStart, setCutStart] = useState(0);
   const [cutEnd, setCutEnd] = useState(0);
   const [cutEnabled, setCutEnabled] = useState(false);
+  const uploadTarget = freeExplanationLessonId
+    ? `freeExplanationLessonId=${encodeURIComponent(freeExplanationLessonId)}`
+    : `lessonId=${encodeURIComponent(lessonId ?? "")}&instructorId=${encodeURIComponent(instructorId ?? "")}`;
 
   const loadExisting = useCallback(async () => {
-    const response = await fetch(`/api/admin/lesson-video-uploads?lessonId=${encodeURIComponent(lessonId)}&instructorId=${encodeURIComponent(instructorId)}`, { cache: "no-store" });
+    const response = await fetch(`/api/admin/lesson-video-uploads?${uploadTarget}`, { cache: "no-store" });
     if (!response.ok) return;
     const body = await jsonResponse(response) as unknown as { uploads: Upload[] };
     const latest = body.uploads.at(-1) ?? null;
@@ -43,7 +46,7 @@ export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = fals
       const restored = detail.ok ? await jsonResponse(detail) as unknown as Upload : latest;
       setUpload(restored); setProgress(restored.fileSize ? Math.floor(restored.offset / restored.fileSize * 100) : 0);
     }
-  }, [instructorId, lessonId]);
+  }, [uploadTarget]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => { void loadExisting(); }, 0);
@@ -122,7 +125,7 @@ export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = fals
     if (upload?.state === "uploading") { await resumeWith(selectedFile, upload); return; }
     setBusy(true);
     try {
-      const response = await fetch("/api/admin/lesson-video-uploads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lessonId, instructorId, fileName: selectedFile.name, fileSize: selectedFile.size }) });
+      const response = await fetch("/api/admin/lesson-video-uploads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(freeExplanationLessonId ? { freeExplanationLessonId } : { lessonId, instructorId }), fileName: selectedFile.name, fileSize: selectedFile.size }) });
       const body = await jsonResponse(response) as unknown as Upload & { error?: string };
       if (!response.ok) throw new Error(body.error || "UPLOAD_SESSION_FAILED");
       setUpload(body); setProgress(0);

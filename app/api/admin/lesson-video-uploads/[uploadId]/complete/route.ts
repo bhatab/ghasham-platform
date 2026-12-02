@@ -6,10 +6,9 @@ import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 
 import { readVideoUpload, uploadVideoPath, writeVideoUpload } from "@/lib/admin-video-uploads";
-import { getAdminCourseActor } from "@/lib/admin";
+import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 
@@ -21,7 +20,13 @@ async function authorized(uploadId: string) {
   if (!user) return { response: NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 }) };
   const upload = await readVideoUpload(uploadId);
   if (!upload || upload.userId !== user.id) return { response: NextResponse.json({ error: "UPLOAD_NOT_FOUND" }, { status: 404 }) };
-  const lesson = await prisma.lesson.findUnique({ where: { id: upload.lessonId }, select: { id: true, section: { select: { curriculumId: true, curriculum: { select: { courseId: true, subject: true } } } } } });
+  if (upload.freeExplanationLessonId) {
+    const actor = await getAdminActor({ permission: "COURSES_EDIT" });
+    const freeLesson = await prisma.freeExplanationLesson.findUnique({ where: { id: upload.freeExplanationLessonId }, select: { id: true, title: true } });
+    if (!actor || !freeLesson) return { response: NextResponse.json({ error: "FORBIDDEN" }, { status: 403 }) };
+    return { user, upload, lesson: freeLesson, instructor: { name: "Ghasham" } };
+  }
+  const lesson = await prisma.lesson.findUnique({ where: { id: upload.lessonId }, select: { id: true, title: true, section: { select: { curriculumId: true, curriculum: { select: { courseId: true, subject: true } } } } } });
   if (!lesson || !(await getAdminCourseActor(lesson.section.curriculum.courseId, { permission: "COURSES_EDIT" }))) return { response: NextResponse.json({ error: "FORBIDDEN" }, { status: 403 }) };
   const instructor = await prisma.instructor.findFirst({ where: { id: upload.instructorId, courseId: lesson.section.curriculum.courseId, subject: lesson.section.curriculum.subject, isActive: true }, select: { id: true, name: true } });
   if (!instructor) return { response: NextResponse.json({ error: "INSTRUCTOR_NOT_FOUND" }, { status: 404 }) };
@@ -42,7 +47,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ upl
   const { uploadId } = await params;
   const context = await authorized(uploadId);
   if ("response" in context) return context.response;
-  const { upload, instructor, lesson, user } = context;
+  const { upload, instructor, user } = context;
+  const lessonTitle = "lesson" in context ? context.lesson.title : null;
   if (upload.state === "processing" && upload.eventId) return NextResponse.json({ id: upload.id, state: upload.state, eventId: upload.eventId }, { status: 202 });
   if (upload.state !== "uploading" || upload.offset !== upload.fileSize) return NextResponse.json({ error: "UPLOAD_INCOMPLETE", offset: upload.offset, fileSize: upload.fileSize }, { status: 409 });
   const filePath = uploadVideoPath(upload.id);
@@ -101,7 +107,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ upl
   const endpoint = new URL(`ingest/addMediaPackage/schedule-and-upload`, apiBase.endsWith("/") ? apiBase : `${apiBase}/`);
   const boundary = `----ghasham-${crypto.randomUUID().replaceAll("-", "")}`;
   const fields: Array<[string, string]> = [
-    ["title", upload.fileName.replace(/\.[^.]+$/, "").slice(0, 180)],
+    ["title", lessonTitle ?? upload.fileName.replace(/\.[^.]+$/, "").slice(0, 180)],
     ["creator", [user.firstName, user.lastName].filter(Boolean).join(" ") || instructor.name],
     ["identifier", eventId],
     ["flavor", "presenter/source"],

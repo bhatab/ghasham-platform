@@ -17,3 +17,11 @@ export const onRequestError: Instrumentation.onRequestError = (error, request, c
     digest,
   }));
 };
+
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { dispatchDueNotifications } = await import("@/lib/notification-dispatch");
+  const run = () => void dispatchDueNotifications().catch((error) => console.error("Notification dispatch failed", error));
+  run();
+  setInterval(run, 30_000).unref();
+}

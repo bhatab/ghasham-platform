@@ -96,18 +96,11 @@ export async function createTelegramBot(
     .trim()
     .slice(0, 120);
   const type = String(formData.get("type") ?? "") as TelegramBotType;
+  if (type !== "contact" && type !== "supervisor") return { ok: false, error: "INVALID_TYPE" };
   const token = botToken(formData.get("token"));
-  const courseId = String(formData.get("courseId") ?? "").trim() || null;
+  const courseId = null;
   if (!name || !token || !BOT_TYPES.has(type))
     return { ok: false, error: "INVALID" };
-  if (type === "questions") {
-    if (!courseId) return { ok: false, error: "COURSE_REQUIRED" };
-    const course = await prisma.availableCourses.findUnique({
-      where: { id: courseId },
-      select: { id: true },
-    });
-    if (!course) return { ok: false, error: "COURSE_REQUIRED" };
-  }
   const me = await telegramApi<{
     id: number;
     is_bot: boolean;
@@ -127,7 +120,7 @@ export async function createTelegramBot(
       type,
       tokenEncrypted,
       webhookSecret,
-      courseId: type === "questions" ? courseId : null,
+      courseId,
       createdById: guard.user.id,
       ...defaults,
     },

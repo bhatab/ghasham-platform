@@ -127,3 +127,24 @@ self.addEventListener("fetch", (event) => {
     }
   })());
 });
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try { payload = event.data?.json() ?? {}; } catch { payload = { body: event.data?.text() ?? "" }; }
+  event.waitUntil(self.registration.showNotification(payload.title || "Ghasham", {
+    body: payload.body || "",
+    icon: "/brand/logo-icon-192.png",
+    badge: "/brand/logo-icon-192.png",
+    data: { url: typeof payload.url === "string" && payload.url.startsWith("/") ? payload.url : "/notifications" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/notifications", self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+    const existing = clients.find((client) => "focus" in client);
+    if (existing) { void existing.navigate(target); return existing.focus(); }
+    return self.clients.openWindow(target);
+  }));
+});

@@ -8,6 +8,7 @@ import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { Button } from "@/components/ui/button";
 import { LessonVideoUploadModal } from "@/components/admin/LessonVideoUploadModal";
+import { OpenCastPlayer } from "@/components/media/OpenCastPlayer";
 import { requireAdminCourseAccess } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { getAdminMetadata } from "@/lib/seo";
@@ -26,7 +27,7 @@ export default async function CurriculumExplanationsPage({ params }: { params: P
       where: { id: curriculumId, courseId, hasLessons: true, hasExplanations: true },
       select: {
         id: true, name: true, subject: true,
-        sections: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 100, select: { id: true, title: true, lessons: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 250, select: { id: true, title: true, videos: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, provider: true, opencastEventId: true, status: true, instructorId: true, instructor: { select: { name: true } } } } } } } },
+        sections: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 100, select: { id: true, title: true, lessons: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], take: 250, select: { id: true, title: true, videos: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, provider: true, opencastEventId: true, status: true, instructorId: true, originalFilePath: true, originalFileName: true, instructor: { select: { name: true } } } } } } } },
       },
     }),
   ]);
@@ -56,7 +57,7 @@ function ExplanationReviewModal({
   instructors,
 }: {
   t: T;
-  lesson: { id: string; title: string; videos: Array<{ id: string; provider: string; opencastEventId: string | null; status: string; instructorId: string; instructor: { name: string } }> };
+  lesson: { id: string; title: string; videos: Array<{ id: string; provider: string; opencastEventId: string | null; status: string; instructorId: string; originalFilePath: string | null; originalFileName: string | null; instructor: { name: string } }> };
   instructors: Instructor[];
 }) {
   const videoByInstructor = new Map(lesson.videos.map((video) => [video.instructorId, video]));
@@ -74,7 +75,8 @@ function ExplanationReviewModal({
                 <div className="flex flex-wrap items-center gap-2">
                 <LessonVideoUploadModal lessonId={lesson.id} instructorId={instructor.id} hasVideo={Boolean(video)} />
                 {video && <>
-                  {video.provider === "opencast" && <Button asChild size="sm" variant="outline"><a download href={`/api/admin/lesson-videos/${video.id}/original`}><span>{t("downloadOriginalVideo")}</span></a></Button>}
+                  {video.provider === "opencast" && <AdminModal title={t("previewVideo")} size="xl" trigger={<Button size="sm" variant="outline">{t("previewVideo")}</Button>}><div className="aspect-video overflow-hidden rounded-xl bg-black"><OpenCastPlayer videoId={video.id} lessonId={lesson.id} trackProgress={false} posterTitle={lesson.title} posterSubtitle={instructor.name} /></div></AdminModal>}
+                  {video.provider === "opencast" && video.originalFilePath && video.originalFileName && <Button asChild size="sm" variant="outline"><a href={`/api/admin/lesson-videos/${video.id}/original`}><span>{t("downloadOriginalVideo")}</span></a></Button>}
                   <AdminModal title={t("removeVideo")} size="sm" trigger={<Button type="button" size="sm" variant="ghost" color="destructive">{t("delete")}</Button>}><form action={deleteLessonVideo} className="grid gap-4"><input type="hidden" name="videoId" value={video.id} /><HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} showIcon={false} /></form></AdminModal>
                 </>}
                 </div>

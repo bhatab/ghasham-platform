@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
@@ -128,9 +129,9 @@ export default async function AdminFreeContentPage({
       <AdminSection title={t("explanations.title")} action={<AdminModal title={t("explanations.add")} trigger={<Button color="brand"><Plus className="size-4" />{t("explanations.add")}</Button>}><ExplanationForm t={t} /></AdminModal>}>
         {explanations.length ? <div className="divide-y divide-border">{explanations.map((explanation) => (
           <DraggableAdminRow key={explanation.id} itemId={explanation.id} kind="explanation" handleLabel={t("dragToReorder")} className="p-4">
-            <div><div className="flex flex-wrap items-center gap-2"><p className="font-black">{explanation.name}</p><Status visible={explanation.isVisible} t={t} /></div><p className="mt-1 max-w-xl truncate text-xs font-bold text-muted-foreground">{explanation.externalUrl}</p></div>
+            <div><div className="flex flex-wrap items-center gap-2"><p className="font-black">{explanation.name}</p><Status visible={explanation.isVisible} t={t} /></div><p className="mt-1 text-xs font-bold text-muted-foreground">{t("explanations.manageLessons")}</p></div>
             <AdminActionsMenu label={t("actions")}>
-              {explanation.externalUrl && <Button asChild size="sm" variant="ghost"><a href={explanation.externalUrl} target="_blank" rel="noreferrer">{t("open")}</a></Button>}
+              <Button asChild size="sm" variant="ghost"><Link href={`/admin/free-content/explanations/${explanation.id}`}>{t("explanations.manageLessons")}</Link></Button>
               <AdminModal title={t("explanations.edit")} trigger={<Button size="sm" variant="ghost">{t("edit")}</Button>}><ExplanationForm t={t} explanation={explanation} /></AdminModal>
               <AdminModal title={t("delete")} size="sm" trigger={<Button size="sm" variant="ghost" color="destructive">{t("delete")}</Button>}>
                 <form action={deleteFreeExplanation} className="grid gap-4">
@@ -152,7 +153,7 @@ export default async function AdminFreeContentPage({
 }
 
 type T = Awaited<ReturnType<typeof getTranslations>>;
-type ExplanationRow = { id: string; name: string; externalUrl: string | null; isVisible: boolean; sortOrder: number };
+type ExplanationRow = { id: string; name: string; isVisible: boolean; sortOrder: number };
 type TestRow = { id: string; title: string; courseId: string | null; curriculumGroupId: string | null; trainingEnabled: boolean; mockEnabled: boolean; isVisible: boolean; sortOrder: number; course: { shortCode: string } | null };
 const inputClass = "h-[2.625rem] rounded-xl border border-border bg-background px-3 text-sm font-bold text-foreground outline-none transition hover:border-foreground/20 focus:border-brand focus:ring-2 focus:ring-brand/10";
 
@@ -168,7 +169,6 @@ function ExplanationForm({ t, explanation }: { t: T; explanation?: ExplanationRo
     <form action={saveFreeExplanation} className="grid gap-4">
       {explanation && <input type="hidden" name="id" value={explanation.id} />}
       <Field label={t("name")}><input name="name" required maxLength={180} defaultValue={explanation?.name ?? ""} className={inputClass} /></Field>
-      <Field label={t("explanations.url")}><input name="externalUrl" type="url" required defaultValue={explanation?.externalUrl ?? ""} className={inputClass} /></Field>
       <AdminSelectField name="isVisible" label={t("visibility")} defaultValue={String(explanation?.isVisible ?? true)} options={[{ value: "true", label: t("visible") }, { value: "false", label: t("hidden") }]} />
       <Button type="submit" color="brand" className="w-full sm:w-fit sm:justify-self-end">{t("save")}</Button>
     </form>

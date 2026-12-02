@@ -140,8 +140,7 @@ export async function saveFreeExplanation(formData: FormData): Promise<void> {
   if (!actor) return;
   const id = text(formData, "id", 191) || randomUUID();
   const name = text(formData, "name", 180);
-  const externalUrl = safeExternalUrl(text(formData, "externalUrl", 1000));
-  if (!name || !externalUrl) return;
+  if (!name) return;
   const existing = await prisma.freeExplanation.findUnique({ where: { id }, select: { isVisible: true, sortOrder: true } });
   const createSortOrder = existing ? existing.sortOrder : await nextFreeSortOrder("explanation");
   await prisma.freeExplanation.upsert({
@@ -149,13 +148,11 @@ export async function saveFreeExplanation(formData: FormData): Promise<void> {
     create: {
       id,
       name,
-      externalUrl,
       isVisible: checked(formData, "isVisible", true),
       sortOrder: createSortOrder,
     },
     update: {
       name,
-      externalUrl,
       isVisible: checked(formData, "isVisible", existing?.isVisible ?? true),
       sortOrder: existing?.sortOrder ?? createSortOrder,
     },
@@ -170,6 +167,34 @@ export async function deleteFreeExplanation(formData: FormData): Promise<void> {
   if (!id) return;
   await prisma.freeExplanation.delete({ where: { id } }).catch(() => undefined);
   revalidateFreeContent();
+}
+
+export async function saveFreeExplanationLesson(formData: FormData): Promise<void> {
+  const actor = await guardFreeContentWrite();
+  if (!actor) return;
+  const explanationId = text(formData, "explanationId", 191);
+  const id = text(formData, "id", 191) || randomUUID();
+  const title = text(formData, "title", 180);
+  const description = text(formData, "description", 2000);
+  if (!explanationId || !title || !(await prisma.freeExplanation.findUnique({ where: { id: explanationId }, select: { id: true } }))) return;
+  const existing = await prisma.freeExplanationLesson.findUnique({ where: { id }, select: { sortOrder: true } });
+  const sortOrder = existing?.sortOrder ?? ((await prisma.freeExplanationLesson.aggregate({ where: { explanationId }, _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1;
+  await prisma.freeExplanationLesson.upsert({ where: { id }, create: { id, explanationId, title, description: description || null, sortOrder }, update: { title, description: description || null } });
+  revalidatePath(`/admin/free-content/explanations/${explanationId}`);
+  revalidatePath(`/free-content/explanations/${explanationId}`);
+  revalidatePath("/free-content");
+}
+
+export async function deleteFreeExplanationLesson(formData: FormData): Promise<void> {
+  const actor = await guardFreeContentWrite();
+  if (!actor) return;
+  const id = text(formData, "id", 191);
+  if (!id) return;
+  const lesson = await prisma.freeExplanationLesson.findUnique({ where: { id }, select: { explanationId: true } });
+  if (!lesson) return;
+  await prisma.freeExplanationLesson.delete({ where: { id } });
+  revalidatePath(`/admin/free-content/explanations/${lesson.explanationId}`);
+  revalidatePath(`/free-content/explanations/${lesson.explanationId}`);
 }
 
 export async function saveFreeTestSource(formData: FormData): Promise<void> {

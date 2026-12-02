@@ -6,7 +6,7 @@ import test from "node:test";
 const root = process.cwd();
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
-test("study timer keeps its focus presets and stores optional statistics only on-device", () => {
+test("study timer shows statistics automatically and synchronizes completed sessions to the server", () => {
   assert.equal(existsSync(join(root, "app/(site)/tools/study-timer/page.tsx")), true);
   const dashboard = read("app/(site)/tools/page.tsx");
   const timer = read("components/tools/StudyTimer.tsx");
@@ -17,12 +17,10 @@ test("study timer keeps its focus presets and stores optional statistics only on
   assert.match(timer, /customFocusMinutes: 45/);
   assert.match(timer, /window\.setInterval/);
   assert.match(timer, /useReducer/);
-  assert.doesNotMatch(timer, /fetch\(/);
-  assert.match(timer, /localStorage/);
-  assert.match(timer, /ghasham-study-history-v1/);
-  assert.match(timer, /statsToggle/);
+  assert.match(timer, /fetch\("\/api\/tools\/study-timer\/sessions"/);
+  assert.doesNotMatch(timer, /localStorage|statsToggle|todayProgress|streakDays/);
+  assert.match(read("app/api/tools/study-timer/sessions/route.ts"), /studySession\.upsert/);
   assert.match(timer, /TreePine/);
-  assert.doesNotMatch(timer, /fetch\(/);
 });
 
 

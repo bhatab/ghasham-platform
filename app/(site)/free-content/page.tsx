@@ -25,7 +25,7 @@ export default async function FreeContentPage() {
     prisma.freeExplanation.findMany({
       where: { isVisible: true },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      select: { id: true, name: true, externalUrl: true },
+      select: { id: true, name: true },
     }),
     prisma.freeTestSource.findMany({
       where: {
@@ -77,10 +77,10 @@ export default async function FreeContentPage() {
 
           <CategoryCard icon={PlayCircle} title={t("explanations.title")}>
             {explanations.length ? explanations.map((explanation) => (
-              <a key={explanation.id} href={explanation.externalUrl} target="_blank" rel="noreferrer" className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm font-black transition hover:border-brand/30 hover:bg-brand/[0.03]">
+              <Link key={explanation.id} href={`/free-content/explanations/${explanation.id}`} className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm font-black transition hover:border-brand/30 hover:bg-brand/[0.03]">
                 <span className="truncate">{explanation.name}</span>
-                <ExternalLink className="size-4 shrink-0 text-muted-foreground group-hover:text-brand" />
-              </a>
+                <ChevronLeft className="size-4 shrink-0 text-muted-foreground group-hover:text-brand" />
+              </Link>
             )) : <Empty label={t("explanations.empty")} />}
           </CategoryCard>
 

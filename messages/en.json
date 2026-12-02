@@ -22,6 +22,7 @@
     "closeMenu": "Close menu",
     "welcome": "Welcome,",
     "profile": "My Profile",
+    "notifications": "Notifications",
     "offlineMode": "Offline mode",
     "learningContent": "My educational content",
     "manageDevices": "My Devices",
@@ -359,6 +360,7 @@
     "loginFromHere": "log in from here"
   },
   "Admin": {
+    "notifications": "Student notifications",
     "brandName": "Ghasham Educational Platform",
     "logoAlt": "Ghasham Educational Platform logo",
     "adminPanel": "Admin Panel",
@@ -1274,7 +1276,8 @@
     "telegramQuestionsBot": "Student questions bot",
     "telegramContactBot": "Contact bot",
     "telegramTeacherBot": "Teacher explanations bot",
-    "telegramSupervisorBot": "Administration alerts bot",
+    "telegramSupervisorBot": "Notifications bot",
+    "telegramNotificationsBot": "Notifications bot",
     "botName": "Bot name in admin",
     "botToken": "Bot token",
     "botType": "Bot type",
@@ -1884,6 +1887,8 @@
     "noQuestions": "There are no questions for this lesson yet.",
     "videoUnavailable": "No video has been added to this lesson yet",
     "videoUnavailableDescription": "The video will appear here once it is added to this lesson.",
+    "notifyWhenAvailable": "Notify me when the video is available",
+    "availabilityAlertSet": "We will notify you when it is available",
     "play": "Play",
     "pause": "Pause",
     "mute": "Mute",
@@ -3043,18 +3048,13 @@
       "soundOff": "Mute end-of-round sound",
       "privacyNote": "This timer is local-only; study sessions are not saved or sent to the server.",
       "minuteUnit": "min",
-      "statsToggle": "Show focus statistics and forest",
       "weeklyStats": "Last 7 days",
       "weeklyMinutes": "Focus minutes",
       "weeklyRounds": "Completed rounds",
       "forestTitle": "Your study forest",
       "forestEmpty": "Complete your first focus round to plant a tree.",
       "trees": "Trees",
-      "localHistoryNote": "This optional history is stored only on this device.",
-      "forestSubtitle": "Each completed focus round grows your forest.",
-      "todayProgress": "Today’s focus rounds",
-      "streakDays": "day streak",
-      "treeLabel": "Tree"
+      "forestSubtitle": "Each completed focus round grows your forest."
     },
     "unitConverter": {
       "title": "Unit converter",
@@ -3108,8 +3108,6 @@
         "nonmetal": "Nonmetal",
         "metalloid": "Metalloid"
       },
-      "dataAttribution": "Element data source (MIT licensed)",
-      "allRightsReserved": "All rights reserved to me",
       "block": "Element block",
       "blocks": {
         "s": "s",
@@ -3203,7 +3201,7 @@
   },
   "AdminFreeContent": {
     "title": "Free content management",
-    "description": "Manage free books, external explanation links, and test sources shown to students and visitors.",
+    "description": "Manage free books, explanation lessons, and test sources.",
     "actions": "Actions",
     "previous": "Previous",
     "next": "Next",
@@ -3242,12 +3240,12 @@
     },
     "explanations": {
       "title": "Free explanations",
-      "description": "Add direct links to externally hosted explanations.",
+      "description": "Create explanation groups and add video lessons to them.",
       "add": "Add explanation",
       "edit": "Edit explanation",
       "stats": "{lessons} lessons • used by {tests} test sources",
       "externalCurriculumUrl": "External curriculum URL (optional)",
-      "url": "Explanation or playlist URL"
+      "manageLessons": "Manage lessons"
     },
     "tests": {
       "title": "Free tests",
@@ -3266,6 +3264,10 @@
     "lessons": {
       "add": "Add lesson",
       "edit": "Edit lesson",
+      "title": "Lesson title",
+      "description": "Lesson description (optional)",
+      "videoReady": "Video is ready",
+      "videoMissing": "No video has been added for this lesson yet",
       "subject": "Subject",
       "contentUrl": "External explanation URL",
       "questionCount": "{count} questions in this lesson bank",
@@ -3433,5 +3435,35 @@
   "Plans": {
     "title": "My Plans",
     "comingSoon": "Study plans will be available soon."
+  },
+  "Notifications": {
+    "title": "Notifications",
+    "pushTitle": "Browser notifications",
+    "enabled": "Enabled on this device",
+    "denied": "Permission is blocked in browser settings",
+    "prompt": "Enable instant alerts on this device",
+    "enable": "Enable notifications",
+    "empty": "There are no notifications yet."
+  },
+  "FreeExplanationLessons": {
+    "pageTitle": "Free explanations",
+    "description": "Watch free explanation lessons.",
+    "videoMissing": "A video will be added for this lesson soon.",
+    "empty": "There are no lessons in this group yet."
+  },
+  "AdminNotifications": {
+    "title": "Student notifications",
+    "description": "Send a notification now or schedule it for later.",
+    "titleAr": "Arabic title",
+    "titleEn": "English title",
+    "bodyAr": "Arabic notification text",
+    "bodyEn": "English notification text",
+    "recipient": "Recipients",
+    "allStudents": "All students",
+    "schedule": "Send time (Riyadh time)",
+    "send": "Send or schedule",
+    "recent": "Recent notifications",
+    "sent": "Sent",
+    "scheduled": "Scheduled"
   }
 }

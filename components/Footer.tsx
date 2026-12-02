@@ -63,6 +63,7 @@ export default async function Footer() {
             <div className="rounded-xl border border-border bg-background p-3">
               <a href="https://business.sa" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs font-bold text-foreground">
                 <Image src="/brand/saudi-business-center-mark.svg" alt={t("businessCenter")} width={40} height={40} className="size-8 brightness-0 dark:brightness-100"/>
+                <span>{t("businessCenter")}</span>
               </a>
               <p className="mt-2 text-xs text-muted-foreground">{t("commercialRegisterPlaceholder")}</p>
             </div>

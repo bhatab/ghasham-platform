@@ -58,7 +58,7 @@ export function TelegramBotCreateForm({
   copy: Copy;
 }) {
   const router = useRouter();
-  const [type, setType] = useState("questions");
+  const [type, setType] = useState("contact");
   const [courseId, setCourseId] = useState(courses[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -105,9 +105,7 @@ export function TelegramBotCreateForm({
           value={type}
           onValueChange={setType}
           options={[
-            { value: "questions", label: copy.questions },
             { value: "contact", label: copy.contact },
-            { value: "teacher", label: copy.teacher },
             { value: "supervisor", label: copy.supervisor },
           ]}
           className="w-full"

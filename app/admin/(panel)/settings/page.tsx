@@ -57,6 +57,7 @@ export default async function AdminSettingsPage({
     }),
     checkAuthenticaBalanceAndAlert(),
     prisma.telegramBot.findMany({
+      where: { type: { in: ["contact", "supervisor"] } },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -70,7 +71,7 @@ export default async function AdminSettingsPage({
       skip: (botPage - 1) * botPageSize,
       take: botPageSize,
     }),
-    prisma.telegramBot.count(),
+    prisma.telegramBot.count({ where: { type: { in: ["contact", "supervisor"] } } }),
     prisma.availableCourses.findMany({
       where: user.isAdmin
         ? undefined
@@ -87,13 +88,9 @@ export default async function AdminSettingsPage({
     label: getCourseDisplayName(course.shortCode, (key) => courseT(key)),
   }));
   const typeLabel = (type: string) =>
-    type === "questions"
-      ? t("telegramQuestionsBot")
-      : type === "contact"
+    type === "contact"
         ? t("telegramContactBot")
-        : type === "teacher"
-          ? t("telegramTeacherBot")
-          : t("telegramSupervisorBot");
+        : t("telegramSupervisorBot");
 
   return (
     <div className="space-y-6">
@@ -236,7 +233,7 @@ export default async function AdminSettingsPage({
                   questions: t("telegramQuestionsBot"),
                   contact: t("telegramContactBot"),
                   teacher: t("telegramTeacherBot"),
-                  supervisor: t("telegramSupervisorBot"),
+                  supervisor: t("telegramNotificationsBot"),
                   course: t("educationalContent"),
                   create: t("create"),
                   help: t("botFatherHelp"),

@@ -54,7 +54,6 @@ function createPlaybackUrl(url: string, videoId: string, gatewayUrl: string, sec
 
 export async function GET(request: Request, { params }: { params: Promise<{ videoId: string }> }) {
   const user = await getCurrentUser();
-  if (!user) return apiError("UNAUTHORIZED", 401);
   const { videoId } = await params;
   const video = await prisma.lessonVideo.findUnique({
     where: { id: videoId },
@@ -64,12 +63,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
       lesson: { select: { section: { select: { curriculum: { select: { courseId: true } } } } } },
     },
   });
-  if (!video || video.provider !== "opencast" || !video.opencastEventId) return apiError("VIDEO_NOT_FOUND", 404);
-  if (video.status !== "ready" || !video.approvedAt) return apiError("VIDEO_NOT_READY", 409);
-  if (new URL(request.url).searchParams.get("download") === "1" && !video.downloadAllowed) return apiError("VIDEO_DOWNLOAD_NOT_ALLOWED", 403);
+  const freeVideo = video ? null : await prisma.freeExplanationLesson.findFirst({ where: { id: videoId, status: "ready", opencastEventId: { not: null }, explanation: { isVisible: true } }, select: { id: true, opencastEventId: true } });
+  if (!video && !freeVideo) return apiError("VIDEO_NOT_FOUND", 404);
+  if (!user && !freeVideo) return apiError("UNAUTHORIZED", 401);
+  if (video && (video.provider !== "opencast" || !video.opencastEventId)) return apiError("VIDEO_NOT_FOUND", 404);
+  if (video && (video.status !== "ready" || !video.approvedAt)) return apiError("VIDEO_NOT_READY", 409);
+  if (new URL(request.url).searchParams.get("download") === "1" && (!video || !video.downloadAllowed)) return apiError("VIDEO_DOWNLOAD_NOT_ALLOWED", 403);
 
-  const courseId = video.lesson.section.curriculum.courseId;
-  if (!user.isAdmin) {
+  const courseId = video?.lesson.section.curriculum.courseId;
+  if (courseId && !user?.isAdmin) {
+    if (!user) return apiError("UNAUTHORIZED", 401);
     const access = await prisma.activatedCourses.findUnique({ where: { userId_courseId: { userId: user.id, courseId } }, select: { isActive: true } });
     if (!access?.isActive) return apiError("COURSE_ACCESS_REQUIRED", 403);
   }
@@ -102,7 +105,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
   try {
     endpoint = new URL("search/episode.json", apiBase.endsWith("/") ? apiBase : `${apiBase}/`);
   } catch { return apiError("VIDEO_SERVICE_UNAVAILABLE", 503); }
-  endpoint.searchParams.set("id", video.opencastEventId);
+  endpoint.searchParams.set("id", video?.opencastEventId ?? freeVideo!.opencastEventId!);
   endpoint.searchParams.set("sign", "true");
   endpoint.searchParams.set("limit", "1");
 
@@ -140,14 +143,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
 
     const protectedSources = playableSources.map((source) => ({
       mimeType: source.mimeType,
-      url: createPlaybackUrl(source.url, video.id, gatewayUrl, gatewaySecret),
+      url: createPlaybackUrl(source.url, video?.id ?? freeVideo!.id, gatewayUrl, gatewaySecret),
     }));
 
-    const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+    const displayName = user ? [user.firstName, user.lastName].filter(Boolean).join(" ").trim() : "";
     return NextResponse.json({
       sources: protectedSources,
-      durationSeconds: video.durationSeconds,
-      watermark: { name: displayName, phone: user.phone },
+      durationSeconds: video?.durationSeconds ?? null,
+      ...(user ? { watermark: { name: displayName, phone: user.phone } } : {}),
     }, { headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
   } catch {
     return apiError("VIDEO_SERVICE_UNAVAILABLE", 503);

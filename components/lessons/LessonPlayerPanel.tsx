@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ClipboardCheck } from "lucide-react";
+import { BellRing, BookOpen, ClipboardCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { OpenCastPlayer } from "@/components/media/OpenCastPlayer";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { useToast } from "@/components/ui/Toast";
 import { OfflineVideoButton } from "@/components/lessons/OfflineVideoButton";
+import { Button } from "@/components/ui/button";
 import { useLessonWorkspace } from "@/components/lessons/LessonWorkspace";
 
 type VideoOption = { id: string; provider?: string; mediaVideoId?: string | null; durationSeconds?: number | null; startSeconds?: number | null; endSeconds?: number | null; version?: string; instructorId: string; instructorName: string; isDefault: boolean };
@@ -27,6 +28,7 @@ export function LessonPlayerPanel(props: Props) {
   const { openBook } = useLessonWorkspace();
   const [creatingTest, setCreatingTest] = useState(false);
   const [selectedVideoId, setSelectedVideoId] = useState("");
+  const [availabilityRequested, setAvailabilityRequested] = useState(false);
   const trackProgress = props.trackProgress !== false;
   const showLessonTest = props.showLessonTest !== false;
   const lessonTestAvailable = props.lessonTestAvailable !== false;
@@ -61,6 +63,7 @@ export function LessonPlayerPanel(props: Props) {
       posterSubtitle={props.lessonName}
     /> : <div className="grid aspect-video place-items-center rounded-2xl border border-dashed border-border bg-card p-6 text-center"><div className="max-w-xl"><img src="/brand/logo.svg" alt="Ghasham" className="mx-auto mb-3 h-12 w-auto opacity-70 sm:h-16"/><p className="line-clamp-2 text-lg font-black sm:text-2xl">{t("videoUnavailable")}</p><p className="mt-1 line-clamp-2 text-sm text-muted-foreground sm:text-base">{t("videoUnavailableDescription")}</p></div></div>}
 
+    {!playableVideos.length && <Button type="button" variant="outline" disabled={availabilityRequested} onClick={async () => { const response = await fetch("/api/notifications/lesson-availability", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lessonId: props.lessonId }) }).catch(() => null); if (response?.ok) setAvailabilityRequested(true); }}><BellRing className="size-4"/>{availabilityRequested ? t("availabilityAlertSet") : t("notifyWhenAvailable")}</Button>}
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
       {playableVideos.length > 0 && <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="text-xs font-black text-muted-foreground">{t("teacher")}</span>

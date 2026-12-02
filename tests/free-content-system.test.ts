@@ -13,13 +13,14 @@ test("free content keeps only books, external explanations, and existing-course 
   assert.equal(existsSync(new URL("../app/admin/(panel)/free-content/curricula", import.meta.url)), false);
 });
 
-test("free explanations are direct external links and have no lesson hierarchy", () => {
+test("free explanations use managed video lessons instead of external YouTube links", () => {
   const page = source("app/(site)/free-content/page.tsx");
   const admin = source("app/admin/(panel)/free-content/page.tsx");
   assert.match(page, /prisma\.freeExplanation\.findMany/);
-  assert.match(page, /href=\{explanation\.externalUrl/);
-  assert.doesNotMatch(page, /\/free-content\/explanations\//);
-  assert.match(admin, /رابط|externalUrl|explanations\.url/);
+  assert.match(page, /\/free-content\/explanations\//);
+  assert.doesNotMatch(page, /explanation\.externalUrl/);
+  assert.match(admin, /explanations\.manageLessons/);
+  assert.match(source("prisma/schema.prisma"), /model FreeExplanationLesson/);
   assert.doesNotMatch(admin, /FreeCurriculumForm|FilePlus2|saveFreeLesson|saveFreeQuestion/);
 });
 
