@@ -22,9 +22,16 @@ function collectSources(value: unknown, sources: MediaSource[], seen: Set<string
       if ([".m3u8", ".mpd", ".mp4"].some((extension) => path.endsWith(extension)) && !seen.has(url.href)) {
         seen.add(url.href);
         const declared = record.mediatype ?? record.mimeType ?? record.type;
-        const mimeType = typeof declared === "string" && declared.includes("/")
+        // OpenCast's `mediatype` often contains a media-package flavor such as
+        // `presenter/delivery`, not an HTTP MIME type. Treat only recognized
+        // playback MIME values as authoritative; infer the actual type from
+        // the asset extension otherwise. This matters because the returned
+        // signed gateway URL itself has no `.mp4`/`.m3u8` extension.
+        const declaredMime = typeof declared === "string" && /^(?:video\/|application\/(?:vnd\.apple\.mpegurl|x-mpegurl|dash\+xml))/i.test(declared)
           ? declared
-          : path.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : path.endsWith(".mpd") ? "application/dash+xml" : "video/mp4";
+          : null;
+        const mimeType = declaredMime
+          ?? (path.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : path.endsWith(".mpd") ? "application/dash+xml" : "video/mp4");
         sources.push({ url: url.href, mimeType });
       }
     } catch { /* Ignore malformed or non-URL values from the media catalog. */ }
