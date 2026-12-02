@@ -14,7 +14,7 @@ docker compose version *> $null
 if ($LASTEXITCODE -ne 0) { throw 'The Docker Compose v2 plugin is missing from Container Desktop.' }
 
 Write-Host 'Building and starting Ghasham plus the HLS gateway…' -ForegroundColor Cyan
-docker compose --env-file .env --project-name ghasham -f compose.yaml up --build -d
+docker compose --env-file .env --project-name ghasham -f compose.yaml up --build -d --force-recreate ghasham hls-gateway
 if ($LASTEXITCODE -ne 0) { throw 'Ghasham or HLS gateway failed to start. Check: docker compose --env-file .env -p ghasham logs --tail 120' }
 
 Write-Host 'Starting the Opencast 21.0 distributed stack…' -ForegroundColor Cyan
