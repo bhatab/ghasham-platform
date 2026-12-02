@@ -8,6 +8,7 @@ import ProductTour from "@/components/onboarding/ProductTour";
 import { OfflineServiceWorker } from "@/components/OfflineServiceWorker";
 import { OfflineAttemptSync } from "@/components/OfflineAttemptSync";
 import { getSelectedCourse } from "@/lib/courses";
+import { NotificationPermissionPrompt } from "@/components/notifications/NotificationPermissionPrompt";
 
 export default async function SiteLayout({
   children,
@@ -31,6 +32,7 @@ export default async function SiteLayout({
       {isStudent && selectedCourse && user && user.onboardingCompletedAt && !user.tourCompletedAt && (
         <ProductTour firstName={user.firstName} gender={user.gender} />
       )}
+      {isStudent && selectedCourse && user?.onboardingCompletedAt && <NotificationPermissionPrompt userId={user.id} />}
     </div>
   );
 }

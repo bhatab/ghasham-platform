@@ -1,6 +1,6 @@
 .auth-phone-field {
   display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr);
+  grid-template-columns: minmax(9.5rem, 12rem) minmax(0, 1fr);
   min-height: 3rem;
   overflow: hidden;
   border: 1px solid var(--border);

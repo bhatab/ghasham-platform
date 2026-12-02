@@ -707,7 +707,7 @@ export default function TrainingTestRunner({
 
       <div className="grid w-full gap-5 p-4 sm:p-6 xl:p-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="relative order-last h-max min-w-0 self-start overflow-hidden rounded-3xl border border-border bg-card shadow-sm lg:order-first">
-          <div className="relative z-10">
+          <div className="relative z-40">
           <div className="flex w-full items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6" style={{ direction: "ltr" }}>
             <div dir={isArabicLocale(locale) ? "rtl" : "ltr"} className="flex min-w-0 flex-wrap items-center justify-end gap-2">
               <TrainingToolsPanel

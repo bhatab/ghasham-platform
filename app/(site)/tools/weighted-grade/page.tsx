@@ -5,6 +5,7 @@ import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import WeightedGradeCalculator from "@/components/tools/WeightedGradeCalculator";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
+import prisma from "@/lib/prisma";
 
 import { getPrivatePageMetadata } from "@/lib/seo";
 
@@ -18,13 +19,25 @@ export default async function WeightedGradePage() {
   if (!user) redirect("/login");
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) redirect("/my-content");
-  const t = await getTranslations("Tools");
+  const [t, universities] = await Promise.all([
+    getTranslations("Tools"),
+    prisma.weightedUniversity.findMany({ where: { isActive: true }, include: { rules: true }, orderBy: { nameAr: "asc" } }),
+  ]);
+  const universityOptions = universities.map((university) => ({
+    id: university.id,
+    nameAr: university.nameAr,
+    nameEn: university.nameEn,
+    logoMark: university.logoMark,
+    academicYear: university.academicYear,
+    sourceUrl: university.sourceUrl,
+    rules: university.rules.map((rule) => ({ gender: rule.gender, track: rule.track, highSchool: rule.highSchool, qudurat: rule.qudurat, tahsili: rule.tahsili, step: rule.step, noteAr: rule.noteAr, noteEn: rule.noteEn })),
+  }));
   return (
     <main className="min-h-[calc(100vh-80px)] bg-background">
       <section className="container mx-auto max-w-7xl px-5 py-10 lg:px-8">
         <ToolsBackLink label={t("back")} />
         <h1 className="mb-6 mt-3 text-3xl font-black leading-tight">{t("weightedGrade.title")}</h1>
-        <WeightedGradeCalculator />
+        <WeightedGradeCalculator universities={universityOptions} preferredGender={user.gender} />
       </section>
     </main>
   );

@@ -22,7 +22,7 @@ export function cn(...inputs: ClassValue[]) {
  */
 export function normalizePhoneE164(
   phone: string,
-  defaultCountry: "SA" | "AE" | "KW" = "SA",
+  defaultCountry: "SA" | "AE" | "KW" | "BH" | "OM" | "QA" = "SA",
 ): string | null {
   if (!phone) return null;
 

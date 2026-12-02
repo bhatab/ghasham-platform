@@ -119,7 +119,7 @@ export async function initiateRegistration(phoneRaw: string) {
   }
 
   try {
-    const otpSent = await sendOtpToPhone(phone, "registration");
+    const otpSent = await sendOtpToPhone(phone, "registration", "whatsapp");
     if (!otpSent) {
       return { success: false, status: 502, error: t("otpSendFailed") };
     }
@@ -137,6 +137,7 @@ export async function initiateRegistration(phoneRaw: string) {
       success: true,
       status: 200,
       firstName: finalFirstName,
+      lastName: finalLastName,
       retryAfter: 120,
     };
   } catch (error: unknown) {
@@ -245,6 +246,9 @@ export async function completeRegistration(userData: {
   phone: string;
   password: string;
   confirmPassword: string;
+  firstName: string;
+  lastName: string;
+  gender?: "male" | "female" | null;
 }) {
   const t = await getTranslations("Auth");
 
@@ -294,8 +298,9 @@ export async function completeRegistration(userData: {
         data: {
           phone,
           password: hashedPassword,
-          firstName: registrationData.firstName,
-          lastName: registrationData.lastName,
+          firstName: parsedUserData.data.firstName,
+          lastName: parsedUserData.data.lastName,
+          gender: parsedUserData.data.gender ?? null,
           isActive: true,
           isAdmin: false,
           preferredLocale,

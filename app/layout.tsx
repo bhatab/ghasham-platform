@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { Tajawal } from "next/font/google";
+import localFont from "next/font/local";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { NextIntlClientProvider } from "next-intl";
 import { Agentation } from "agentation";
@@ -13,10 +13,15 @@ import { siteConfig } from "@/lib/site-config";
 import { ThemeProvider } from "@/components/themeProvider";
 import SessionRefresh from "@/components/auth/SessionRefresh";
 import { ToastProvider } from "@/components/ui/Toast";
+import { EnglishNumericInputs } from "@/components/auth/EnglishNumericInputs";
 
-const tajawal = Tajawal({
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "700", "800"],
+const tajawal = localFont({
+  src: [
+    { path: "../public/fonts/tajawal/Tajawal-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../public/fonts/tajawal/Tajawal-Medium.ttf", weight: "500", style: "normal" },
+    { path: "../public/fonts/tajawal/Tajawal-Bold.ttf", weight: "700", style: "normal" },
+    { path: "../public/fonts/tajawal/Tajawal-ExtraBold.ttf", weight: "800", style: "normal" },
+  ],
   display: "swap",
 });
 
@@ -146,6 +151,7 @@ export default async function RootLayout({
                 accessExpiresAt={accessExpiresAt}
                 refreshImmediately={!accessToken || !user}
               />
+              <EnglishNumericInputs />
               {children}
             </ToastProvider>
           </ThemeProvider>

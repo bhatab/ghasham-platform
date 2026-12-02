@@ -22,4 +22,13 @@ export const registrationCompletionSchema = z.object({
   phone: z.string().trim().min(1).max(64),
   password: z.string().min(1).max(512),
   confirmPassword: z.string().min(1).max(512),
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().min(1).max(80),
+  gender: z.enum(["male", "female"]).nullable().optional(),
+});
+
+export const passwordResetCompletionSchema = z.object({
+  phone: z.string().trim().min(1).max(64),
+  password: z.string().min(1).max(512),
+  confirmPassword: z.string().min(1).max(512),
 });

@@ -18,9 +18,12 @@ interface PhoneFieldProps {
 }
 
 const COUNTRY_OPTIONS: Array<{ value: SupportedPhoneCountry; label: string }> = [
-  { value: "SA", label: "🇸🇦 +966" },
-  { value: "AE", label: "🇦🇪 +971" },
-  { value: "KW", label: "🇰🇼 +965" },
+  { value: "SA", label: "SA · +966" },
+  { value: "AE", label: "AE · +971" },
+  { value: "KW", label: "KW · +965" },
+  { value: "BH", label: "BH · +973" },
+  { value: "OM", label: "OM · +968" },
+  { value: "QA", label: "QA · +974" },
 ];
 
 export function PhoneField({

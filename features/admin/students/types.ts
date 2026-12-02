@@ -29,6 +29,6 @@ export type PendingStudentForm = {
   firstName: string | null;
   lastName: string | null;
   selectedCodes: string[];
-  country: "SA" | "AE" | "KW";
+  country: "SA" | "AE" | "KW" | "BH" | "OM" | "QA";
   localNumber: string;
 };

@@ -1,4 +1,5 @@
-export { login, logout, refreshSession } from "@/features/auth/actions/session-actions";
+export { login, logout, refreshSession, checkPhoneAccount } from "@/features/auth/actions/session-actions";
+export { requestPasswordResetOtp, verifyPasswordResetOtp, completePasswordReset } from "@/features/auth/actions/password-reset-actions";
 export { disableDevice, deleteDisabledDevice, deleteAllDisabledDevices } from "@/features/auth/actions/device-actions";
 export { updateProfile, updateAvatar, requestAccountDeletion } from "@/features/auth/actions/profile-actions";
 export {

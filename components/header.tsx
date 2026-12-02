@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -71,6 +71,7 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [pendingLocale, setPendingLocale] = useState<"ar" | "en" | null>(null);
   const [logoutPending, setLogoutPending] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const toolsActive = pathname === futureLinks.tools || pathname.startsWith(`${futureLinks.tools}/`);
   const freeContentActive = pathname === futureLinks.freeContent || pathname.startsWith(`${futureLinks.freeContent}/`);
 
@@ -78,6 +79,19 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
   const welcomeLabel = t("welcomeAddress", {
     gender: getAddressingGender(user?.gender),
   });
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const refreshUnreadCount = () => void fetch("/api/notifications?count=1", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() as Promise<{ unreadCount?: number }> : null)
+      .then((data) => { if (active && data) setUnreadCount(Number(data.unreadCount) || 0); })
+      .catch(() => undefined);
+    refreshUnreadCount();
+    window.addEventListener("notifications:refresh", refreshUnreadCount);
+    const timer = window.setInterval(refreshUnreadCount, 60_000);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("notifications:refresh", refreshUnreadCount); };
+  }, [user]);
 
   const selectLanguage = (nextLocale: "ar" | "en") => {
     setPendingLocale(nextLocale);
@@ -143,7 +157,7 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
           {user && hasActiveCourse ? <>
           <OfflineAwareLink href={futureLinks.books} data-tour="books" className={desktopNavClass(pathname === "/books")} aria-current={pathname === "/books" ? "page" : undefined}>{t("books")}</OfflineAwareLink>
           <OfflineAwareLink href={futureLinks.lessons} data-tour="lessons" className={desktopNavClass(pathname.startsWith("/lessons"))} aria-current={pathname.startsWith("/lessons") ? "page" : undefined}>{t("lessons")}</OfflineAwareLink>
-          <OfflineAwareLink href={futureLinks.plans} data-tour="plans" className={desktopNavClass(pathname === "/my-content")}>{t("plans")}</OfflineAwareLink>
+          <OfflineAwareLink href={futureLinks.plans} data-tour="plans" className={desktopNavClass(pathname === futureLinks.plans)}>{t("plans")}</OfflineAwareLink>
           <DropdownMenu>
             <DropdownMenuTrigger data-tour="tests" className={`${desktopNavClass(pathname.startsWith("/tests"))} flex items-center gap-1 outline-none`}>
               <span>{t("tests")}</span>
@@ -174,8 +188,9 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
           {user ? (
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
               <DropdownMenuTrigger data-tour="account" className="flex items-center gap-2 rounded-xl p-1.5 outline-none transition-colors hover:bg-muted">
-                <Avatar className="h-9 w-9 overflow-hidden border border-brand/30">
+                <Avatar className="relative h-9 w-9 overflow-visible border border-brand/30">
                   <AvataaarsAvatar avatar={user.avatar} alt={displayName || t("profile")} />
+                  {unreadCount > 0 && <span aria-hidden="true" className="absolute -end-1 -top-1 z-10 grid min-h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9px] font-black leading-none text-white">{unreadCount > 9 ? "9+" : unreadCount}</span>}
                 </Avatar>
                 <div className="hidden flex-col text-start sm:flex">
                   <span className="text-xs font-medium text-muted-foreground">{welcomeLabel}</span>
@@ -190,7 +205,7 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
                   <span>{t("profile")}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigateStudentRoute("/notifications")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname.startsWith("/notifications") ? "bg-accent text-accent-foreground" : ""}`}>
-                  <Bell className="h-4 w-4 text-muted-foreground" />
+                  <span className="relative"><Bell className="h-4 w-4 text-muted-foreground" />{unreadCount > 0 && <span aria-hidden="true" className="absolute -end-2 -top-2 grid size-3.5 place-items-center rounded-full bg-destructive text-[8px] font-black leading-none text-white">{unreadCount > 9 ? "9+" : unreadCount}</span>}</span>
                   <span>{t("notifications")}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => router.push("/my-content")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/my-content" ? "bg-accent text-accent-foreground" : ""}`}>

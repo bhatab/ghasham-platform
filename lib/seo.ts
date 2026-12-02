@@ -109,6 +109,7 @@ type AdminTitleKey =
   | "dashboardTitle"
   | "settingsTitle"
   | "aiGovernanceTitle"
+  | "weightedUniversitiesTitle"
   | "studentsTitle"
   | "studentDetailsPage"
   | "pendingStudentDetails"

@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState, useTransition, type ReactNode } from "rea
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Mars, RotateCcw, Venus } from "lucide-react";
 import { SiWhatsapp } from "react-icons/si";
 
-import { PhoneField, toInternationalPhone, type PhoneCountry } from "@/components/auth/PhoneField";
+import { PhoneField, getPhoneParts, toInternationalPhone, type PhoneCountry } from "@/components/auth/PhoneField";
 import OtpCodeInput from "@/components/auth/OtpCodeInput";
 import StableButtonContent from "@/components/ui/StableButtonContent";
 import {
@@ -49,22 +49,26 @@ function SubmitButton({ pending, disabled = false, children }: { pending: boolea
   );
 }
 
-export default function SignupForm() {
+export default function SignupForm({ initialPhone, initialRetryAfter = 120, initialFirstName = "", initialLastName = "" }: { initialPhone?: string; initialRetryAfter?: number; initialFirstName?: string; initialLastName?: string }) {
   const t = useTranslations("Signup");
   const locale = useLocale();
   const router = useRouter();
   const toast = useToast();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>("SA");
-  const [phone, setPhone] = useState("");
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(initialPhone ? 2 : 1);
+  const initialPhoneParts = initialPhone ? getPhoneParts(initialPhone) : { country: "SA" as PhoneCountry, localNumber: "" };
+  const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>(initialPhoneParts.country);
+  const [phone, setPhone] = useState(initialPhoneParts.localNumber);
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordFocused, setPasswordFocused] = useState(false);
-  const [resendAvailableAt, setResendAvailableAt] = useState(0);
+  const [resendAvailableAt, setResendAvailableAt] = useState(() => initialPhone ? Date.now() + initialRetryAfter * 1000 : 0);
   const [now, setNow] = useState(() => Date.now());
   const [isPending, startTransition] = useTransition();
   const [pendingResendMethod, setPendingResendMethod] = useState<"sms" | "whatsapp" | null>(null);
+  const [firstName, setFirstName] = useState(initialFirstName);
+  const [lastName, setLastName] = useState(initialLastName);
+  const [gender, setGender] = useState<"male" | "female" | null>(null);
 
   const submittedPhone = toInternationalPhone(phoneCountry, phone);
   const passwordRules = passwordRuleState(password);
@@ -148,7 +152,7 @@ export default function SignupForm() {
     }
 
     run(
-      () => completeRegistration({ phone: submittedPhone, password, confirmPassword }),
+      () => completeRegistration({ phone: submittedPhone, password, confirmPassword, firstName, lastName, gender }),
       () => {
         router.replace("/onboarding");
         router.refresh();
@@ -156,7 +160,7 @@ export default function SignupForm() {
     );
   };
 
-  const stepLabels = [t("stepPhone"), t("stepCode"), t("stepPassword")];
+  const stepLabels = [t("stepPhone"), t("stepCode"), t("stepProfile"), t("stepPassword")];
 
   return (
     <div className="w-full">
@@ -269,6 +273,16 @@ export default function SignupForm() {
         )}
 
         {step === 3 && (
+          <form onSubmit={(event) => { event.preventDefault(); if (firstName.trim() && lastName.trim()) setStep(4); }} className="grid gap-4">
+            <p className="text-sm leading-6 text-muted-foreground">{t("identityDescription")}</p>
+            <label className="grid gap-2 text-sm font-bold text-foreground"><span>{t("firstNameLabel")}</span><input autoComplete="given-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} required maxLength={80} disabled={isPending} className="h-12 rounded-2xl border border-border bg-background px-4 outline-none focus:border-brand focus:ring-3 focus:ring-brand/15" /></label>
+            <label className="grid gap-2 text-sm font-bold text-foreground"><span>{t("lastNameLabel")}</span><input autoComplete="family-name" value={lastName} onChange={(event) => setLastName(event.target.value)} required maxLength={80} disabled={isPending} className="h-12 rounded-2xl border border-border bg-background px-4 outline-none focus:border-brand focus:ring-3 focus:ring-brand/15" /></label>
+            <fieldset className="grid gap-2"><legend className="text-sm font-bold">{t("genderLabel")}</legend><div className="grid grid-cols-2 gap-3"><button type="button" aria-pressed={gender === "male"} onClick={() => setGender(gender === "male" ? null : "male")} className={`flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-bold transition ${gender === "male" ? "border-brand bg-brand/10 text-brand" : "border-border hover:bg-muted"}`}><Mars className="size-4"/>{t("male")}</button><button type="button" aria-pressed={gender === "female"} onClick={() => setGender(gender === "female" ? null : "female")} className={`flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-bold transition ${gender === "female" ? "border-brand bg-brand/10 text-brand" : "border-border hover:bg-muted"}`}><Venus className="size-4"/>{t("female")}</button></div><p className="text-xs text-muted-foreground">{t("genderOptional")}</p></fieldset>
+            <SubmitButton pending={isPending} disabled={!firstName.trim() || !lastName.trim()}>{t("next")}</SubmitButton>
+          </form>
+        )}
+
+        {step === 4 && (
           <form onSubmit={(event) => { event.preventDefault(); complete(); }} className="grid gap-4">
             <p className="text-sm leading-6 text-muted-foreground">
               {t("secureAccountDescription")}

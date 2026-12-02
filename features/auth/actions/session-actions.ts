@@ -14,6 +14,22 @@ import { createSession, refreshAccessSession } from "@/features/auth/server/sess
 import { permanentlyDeleteUser } from "@/lib/account-deletion";
 import { loginInputSchema } from "@/features/auth/schemas/actions";
 
+export async function checkPhoneAccount(phoneRaw: string) {
+  const t = await getTranslations("Auth");
+  const phone = normalizePhoneE164(phoneRaw);
+  if (!phone) return { success: false, exists: false, error: t("invalidPhoneNumberOrUnSupportedCountry") };
+
+  const ip = await getClientIp();
+  const [ipLimit, phoneLimit] = await Promise.all([
+    authRateLimit.limit(`account_lookup_ip_${ip}`),
+    authRateLimit.limit(`account_lookup_phone_${phone}`),
+  ]);
+  if (!ipLimit.success || !phoneLimit.success) return { success: false, exists: false, error: t("tooManyRequests") };
+
+  const user = await prisma.user.findUnique({ where: { phone }, select: { id: true } });
+  return { success: true, exists: Boolean(user) };
+}
+
 export async function login(formData: FormData) {
   const t = await getTranslations("Auth");
 

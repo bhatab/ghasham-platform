@@ -20,6 +20,7 @@ import {
   FileQuestion,
   Home,
   Languages,
+  Landmark,
   ListTree,
   LogOut,
   MessageCircleQuestion,
@@ -165,6 +166,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
       ],
     },
     { href: "/admin/notifications", label: t("notifications"), icon: BellRing, permissions: ["SETTINGS_VIEW"] },
+    { href: "/admin/weighted-universities", label: t("weightedUniversities"), icon: Landmark, permissions: ["SETTINGS_VIEW"] },
     {
       href: "/admin/bans",
       label: t("bannedUsers"),

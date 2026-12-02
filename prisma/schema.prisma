@@ -867,6 +867,53 @@ model PendingRegistration {
   @@map("pending_registrations")
 }
 
+model PasswordResetChallenge {
+  phone      String    @id @db.VarChar(32)
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  otpVerified Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+
+  @@index([expiresAt])
+  @@map("password_reset_challenges")
+}
+
+model WeightedUniversity {
+  id           String                    @id @default(cuid())
+  nameAr       String                    @db.VarChar(120)
+  nameEn       String                    @db.VarChar(120)
+  logoMark     String                    @db.VarChar(12)
+  academicYear String                    @db.VarChar(40)
+  sourceUrl    String                    @db.Text
+  isActive     Boolean                   @default(true)
+  rules        WeightedUniversityRule[]
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+
+  @@index([isActive, nameAr])
+  @@map("weighted_universities")
+}
+
+model WeightedUniversityRule {
+  id             String             @id @default(cuid())
+  universityId   String
+  gender         String             @default("ALL") @db.VarChar(10)
+  track          String             @default("ALL") @db.VarChar(20)
+  highSchool     Float
+  qudurat        Float
+  tahsili        Float
+  step           Float              @default(0)
+  noteAr         String?            @db.Text
+  noteEn         String?            @db.Text
+  university     WeightedUniversity @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@unique([universityId, gender, track])
+  @@index([universityId])
+  @@map("weighted_university_rules")
+}
+
 model BookDownload {
   id          String             @id @default(cuid())
   userId      String
