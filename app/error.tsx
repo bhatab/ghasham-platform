@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import * as Sentry from "@sentry/nextjs";
 
 import { ErrorShell } from "@/components/errors/ErrorShell";
 
@@ -19,6 +20,7 @@ export default function ErrorPage({
   const [reference, setReference] = useState<string | null>(error.digest ? `ERR-${error.digest}` : null);
 
   useEffect(() => {
+    Sentry.captureException(error);
     let cancelled = false;
     if (process.env.NODE_ENV === "development") console.error(error);
 
