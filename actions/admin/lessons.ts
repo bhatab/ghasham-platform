@@ -130,11 +130,27 @@ async function getOpenCastWorkflowStatus(eventId: string): Promise<"processing" 
       signal: controller.signal,
     });
     if (!response.ok) return null;
-    const event = await response.json() as { workflow_state?: unknown; workflowState?: unknown };
-    const state = String(event.workflow_state ?? event.workflowState ?? "").toUpperCase();
+    const event = await response.json() as {
+      workflow_state?: unknown;
+      workflowState?: unknown;
+      processing_state?: unknown;
+      processingState?: unknown;
+      publication_status?: unknown;
+      publicationStatus?: unknown;
+    };
+    // OpenCast's Events API exposes `processing_state` (workflow_state is
+    // also used as a sort/filter name in some API versions).
+    const state = String(event.processing_state ?? event.processingState ?? event.workflow_state ?? event.workflowState ?? "").toUpperCase();
     if (["SUCCEEDED", "SUCCEEDED_WITH_WARNINGS"].includes(state)) return "waiting_approval";
     if (["FAILED", "FAILING", "STOPPED"].includes(state)) return "failed";
     if (["RUNNING", "INSTANTIATED", "PAUSED"].includes(state)) return "processing";
+    // Some deployments expose publication state even when no workflow state
+    // is included. A public publication is sufficient to move the video to
+    // review, but never directly to student-visible `ready`.
+    const publicationStatus = event.publication_status ?? event.publicationStatus;
+    if (Array.isArray(publicationStatus) && publicationStatus.some((publication) =>
+      typeof publication === "string" && publication.trim() && publication.toLowerCase() !== "internal"
+    )) return "waiting_approval";
     return null;
   } catch { return null; }
   finally { clearTimeout(timeout); }

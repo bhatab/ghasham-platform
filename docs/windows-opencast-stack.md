@@ -55,6 +55,8 @@ Generate a short sample video and copy it out of the worker:
 
 Then sign in to OpenCast Admin at `http://localhost:8080`, ingest `media\samples\ghasham-demo.mp4`, and wait for processing. In the Ghasham admin panel, register that event for a lesson, approve it when ready, and activate that lesson's course for the demo student. Playback should load HLS from `http://localhost:8090`, not directly from OpenCast.
 
+The presentation node's browser-facing address is `http://localhost:8081`; Docker-only names such as `opencast-presentation` must never appear in a URL opened by the Windows browser. If this address setting changes, events already processed by OpenCast can retain the old host in their media package. Reprocess/re-publish those events, or ingest a fresh test event, after changing the setting. Keep the existing Docker volumes; do not reset the stack to fix a URL.
+
 ## Routine commands
 
 ```powershell

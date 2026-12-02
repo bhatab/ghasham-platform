@@ -91,7 +91,11 @@ services:
     image: quay.io/opencast/presentation:21.0
     environment:
       <<: *opencast-env
-      ORG_OPENCASTPROJECT_SERVER_URL: http://opencast-presentation:8080
+      # This URL is embedded into published event/player links and opened by
+      # the student's browser. Keep Docker DNS for internal service calls in
+      # the other node settings, but publish a browser-resolvable presentation
+      # URL here.
+      ORG_OPENCASTPROJECT_SERVER_URL: ${OPENCAST_PRESENTATION_URL:-http://localhost:8081}
       ORG_OPENCASTPROJECT_DOWNLOAD_URL: ${OPENCAST_DOWNLOAD_URL:-http://localhost:8081/static}
     depends_on:
       mariadb:

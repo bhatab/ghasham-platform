@@ -43,6 +43,7 @@ OPENCAST_API_USERNAME=admin
 OPENCAST_API_PASSWORD=$adminPassword
 OPENCAST_WEBHOOK_SECRET=$(New-RandomHex 32)
 OPENCAST_MEDIA_ORIGINS=http://opencast-presentation:8080
+OPENCAST_PRESENTATION_URL=http://localhost:8081
 OPENCAST_DOWNLOAD_URL=http://localhost:8081/static
 HLS_GATEWAY_URL=http://localhost:8090
 HLS_GATEWAY_PUBLIC_URL=http://localhost:8090
