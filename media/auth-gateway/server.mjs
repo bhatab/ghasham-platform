@@ -58,6 +58,7 @@ async function proxy(req, res, token) {
     // and issued the short-lived, signed gateway grant.
     headers.authorization = `Basic ${Buffer.from(`${upstreamUsername}:${upstreamPassword}`).toString("base64")}`;
     const upstream = await fetch(grant.url, { headers, redirect: "manual", signal: controller.signal });
+    clearTimeout(timeout);
     if (upstream.status >= 300 && upstream.status < 400) { res.writeHead(502, { "Cache-Control": "no-store" }).end("Upstream redirect rejected"); return; }
     if (!upstream.ok) { res.writeHead(upstream.status, { "Cache-Control": "no-store" }).end(); return; }
     const contentType = upstream.headers.get("content-type") || "application/octet-stream";

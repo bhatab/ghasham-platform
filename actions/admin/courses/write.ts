@@ -349,9 +349,7 @@ async function migratePracticeQuestions(
   if (!sourceIds.length || lessonMap.size === 0)
     return { count: 0, questionMap: new Map<string, string>() };
   const sourceQuestions = await prisma.practiceQuestion.findMany({
-    where: {
-      lesson: { section: { curriculum: { courseId: { in: sourceIds } } } },
-    },
+    where: { lesson: { section: { curriculum: { courseId: { in: sourceIds } } } } },
     orderBy: [{ lessonId: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,
@@ -445,13 +443,13 @@ async function migrateExplanations(
   const lessonVideoMap = new Map<string, string>();
   const lessonVideos = await prisma.lessonVideo.findMany({
     where: {
+      provider: "opencast",
       lesson: { section: { curriculum: { courseId: { in: sourceIds } } } },
     },
     select: {
       id: true,
       lessonId: true,
       instructorId: true,
-      youtubeVideoId: true,
       provider: true,
       opencastEventId: true,
       streamingFlavor: true,
@@ -474,7 +472,6 @@ async function migrateExplanations(
       create: {
         lessonId,
         instructorId,
-        youtubeVideoId: video.youtubeVideoId,
         provider: video.provider,
         opencastEventId: video.opencastEventId,
         streamingFlavor: video.streamingFlavor,
@@ -487,7 +484,6 @@ async function migrateExplanations(
         sortOrder: video.sortOrder,
       },
       update: {
-        youtubeVideoId: video.youtubeVideoId,
         provider: video.provider,
         opencastEventId: video.opencastEventId,
         streamingFlavor: video.streamingFlavor,
@@ -509,6 +505,8 @@ async function migrateExplanations(
     const questionVideos =
       await prisma.practiceQuestionExplanationVideo.findMany({
         where: {
+          lessonVideoId: { not: null },
+          lessonVideo: { is: { provider: "opencast" } },
           question: {
             lesson: {
               section: { curriculum: { courseId: { in: sourceIds } } },
@@ -518,7 +516,6 @@ async function migrateExplanations(
         select: {
           questionId: true,
           instructorId: true,
-          youtubeVideoId: true,
           lessonVideoId: true,
           startSeconds: true,
           endSeconds: true,
@@ -536,7 +533,6 @@ async function migrateExplanations(
         create: {
           questionId,
           instructorId,
-          youtubeVideoId: video.youtubeVideoId,
           lessonVideoId: video.lessonVideoId ? lessonVideoMap.get(video.lessonVideoId) ?? null : null,
           startSeconds: video.startSeconds,
           endSeconds: video.endSeconds,
@@ -544,7 +540,6 @@ async function migrateExplanations(
           sortOrder: video.sortOrder,
         },
         update: {
-          youtubeVideoId: video.youtubeVideoId,
           lessonVideoId: video.lessonVideoId ? lessonVideoMap.get(video.lessonVideoId) ?? null : null,
           startSeconds: video.startSeconds,
           endSeconds: video.endSeconds,

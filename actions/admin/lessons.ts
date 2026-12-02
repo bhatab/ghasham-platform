@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unlink } from "node:fs/promises";
+import path from "node:path";
 
 import { BookSubject, type BookSubject as BookSubjectValue } from "@/app/generated/prisma/enums";
 import { getAdminCourseActor } from "@/lib/admin";
 import prisma from "@/lib/prisma";
-import { parseYoutubeVideoId } from "@/lib/youtube";
 import { telegramApi, telegramTokenFromEncrypted } from "@/lib/telegram";
+import { adminVideoUploadRoot } from "@/lib/admin-video-uploads";
 
 function cleanName(value: FormDataEntryValue | null) {
   return String(value ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
@@ -156,31 +158,11 @@ async function getOpenCastWorkflowStatus(eventId: string): Promise<"processing" 
   finally { clearTimeout(timeout); }
 }
 
-export async function saveLessonVideo(formData: FormData): Promise<void> {
-  const lessonId = String(formData.get("lessonId") ?? "");
-  const instructorId = String(formData.get("instructorId") ?? "");
-  const youtubeVideoId = parseYoutubeVideoId(String(formData.get("youtube") ?? "")) ?? "";
-  const context = await getLessonAdminContext(lessonId);
-  if (!context || !instructorId || !youtubeVideoId) return;
-
-  const instructor = await prisma.instructor.findFirst({
-    where: { id: instructorId, courseId: context.lesson.section.curriculum.courseId, subject: context.lesson.section.curriculum.subject, isActive: true },
-    select: { id: true },
-  });
-  if (!instructor) return;
-  const existingCount = await prisma.lessonVideo.count({ where: { lessonId } });
-  await prisma.lessonVideo.upsert({
-    where: { lessonId_instructorId: { lessonId, instructorId } },
-    create: { lessonId, instructorId, youtubeVideoId, provider: "youtube", status: "ready", approvedAt: new Date(), isDefault: false, sortOrder: (existingCount + 1) * 10 },
-    update: { youtubeVideoId, provider: "youtube", opencastEventId: null, streamingFlavor: null, durationSeconds: null, status: "ready", approvedAt: new Date(), processedAt: null, isDefault: false },
-  });
-  refreshCourseLessonAdmin(context.lesson.section.curriculum.courseId, context.lesson.section.curriculumId);
-}
-
 export async function saveOpenCastLessonVideo(formData: FormData): Promise<void> {
   const lessonId = String(formData.get("lessonId") ?? "");
   const instructorId = String(formData.get("instructorId") ?? "");
   const eventId = String(formData.get("opencastEventId") ?? "").trim();
+  const submissionId = String(formData.get("submissionId") ?? "");
   const context = await getLessonAdminContext(lessonId);
   if (!context || !instructorId || !/^[a-zA-Z0-9_-]{1,191}$/.test(eventId)) return;
   const instructor = await prisma.instructor.findFirst({
@@ -196,22 +178,24 @@ export async function saveOpenCastLessonVideo(formData: FormData): Promise<void>
   const workflowStatus = await getOpenCastWorkflowStatus(eventId);
   const sameEvent = existingVideo?.provider === "opencast" && existingVideo.opencastEventId === eventId;
   const nextStatus = workflowStatus ?? (sameEvent ? existingVideo?.status ?? "uploaded" : "uploaded");
-  await prisma.lessonVideo.upsert({
-    where: { lessonId_instructorId: { lessonId, instructorId } },
-    create: { lessonId, instructorId, youtubeVideoId: null, provider: "opencast", opencastEventId: eventId, status: workflowStatus ?? "uploaded", processedAt: workflowStatus === "waiting_approval" ? new Date() : null, approvedAt: null, isDefault: false, sortOrder: (existingCount + 1) * 10 },
-    update: {
-      youtubeVideoId: null,
-      provider: "opencast",
-      opencastEventId: eventId,
-      streamingFlavor: null,
-      durationSeconds: null,
-      ...((workflowStatus || !sameEvent) ? {
-        status: nextStatus,
-        processedAt: workflowStatus === "waiting_approval" ? new Date() : null,
-        approvedAt: null,
-      } : {}),
-      isDefault: false,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.lessonVideo.upsert({
+      where: { lessonId_instructorId: { lessonId, instructorId } },
+      create: { lessonId, instructorId, youtubeVideoId: null, provider: "opencast", opencastEventId: eventId, status: workflowStatus ?? "uploaded", processedAt: workflowStatus === "waiting_approval" ? new Date() : null, approvedAt: null, isDefault: false, sortOrder: (existingCount + 1) * 10 },
+      update: {
+        provider: "opencast",
+        opencastEventId: eventId,
+        streamingFlavor: null,
+        durationSeconds: null,
+        ...((workflowStatus || !sameEvent) ? {
+          status: nextStatus,
+          processedAt: workflowStatus === "waiting_approval" ? new Date() : null,
+          approvedAt: null,
+        } : {}),
+        isDefault: false,
+      },
+    });
+    if (submissionId) await tx.telegramTeacherSubmission.updateMany({ where: { id: submissionId, lessonId, status: "pending" }, data: { status: "approved", rejectionReason: null } });
   });
   refreshCourseLessonAdmin(context.lesson.section.curriculum.courseId, context.lesson.section.curriculumId);
 }
@@ -249,27 +233,6 @@ export async function approveOpenCastLessonVideo(formData: FormData): Promise<vo
   refreshCourseLessonAdmin(courseId, video.lesson.section.curriculumId);
 }
 
-export async function approveTeacherExplanation(formData: FormData): Promise<void> {
-  const lessonId = String(formData.get("lessonId") ?? "");
-  const instructorId = String(formData.get("instructorId") ?? "");
-  const submissionId = String(formData.get("submissionId") ?? "");
-  const youtubeVideoId = parseYoutubeVideoId(String(formData.get("youtube") ?? "")) ?? "";
-  const context = await getLessonAdminContext(lessonId);
-  if (!context || !instructorId || !youtubeVideoId) return;
-  const instructor = await prisma.instructor.findFirst({ where: { id: instructorId, courseId: context.lesson.section.curriculum.courseId, subject: context.lesson.section.curriculum.subject, isActive: true }, select: { id: true } });
-  if (!instructor) return;
-  const existingCount = await prisma.lessonVideo.count({ where: { lessonId } });
-  await prisma.$transaction(async (tx) => {
-    await tx.lessonVideo.upsert({
-      where: { lessonId_instructorId: { lessonId, instructorId } },
-      create: { lessonId, instructorId, youtubeVideoId, provider: "youtube", status: "ready", approvedAt: new Date(), isDefault: false, sortOrder: (existingCount + 1) * 10 },
-      update: { youtubeVideoId, provider: "youtube", opencastEventId: null, streamingFlavor: null, durationSeconds: null, status: "ready", approvedAt: new Date(), processedAt: null, isDefault: false },
-    });
-    if (submissionId) await tx.telegramTeacherSubmission.updateMany({ where: { id: submissionId, lessonId, status: "pending" }, data: { status: "approved", rejectionReason: null } });
-  });
-  refreshCourseLessonAdmin(context.lesson.section.curriculum.courseId, context.lesson.section.curriculumId);
-}
-
 export async function rejectTeacherExplanation(formData: FormData): Promise<void> {
   const submissionId = String(formData.get("submissionId") ?? "");
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 500);
@@ -291,12 +254,26 @@ export async function rejectTeacherExplanation(formData: FormData): Promise<void
 
 export async function deleteLessonVideo(formData: FormData): Promise<void> {
   const videoId = String(formData.get("videoId") ?? "");
-  const video = await prisma.lessonVideo.findUnique({ where: { id: videoId }, select: { lesson: { select: { section: { select: { curriculumId: true, curriculum: { select: { courseId: true } } } } } } } });
+  const video = await prisma.lessonVideo.findUnique({ where: { id: videoId }, select: { provider: true, opencastEventId: true, originalFilePath: true, lesson: { select: { section: { select: { curriculumId: true, curriculum: { select: { courseId: true } } } } } } } });
   if (!video) return;
   const courseId = video.lesson.section.curriculum.courseId;
   const guard = await getAdminCourseActor(courseId, { permission: "COURSES_EDIT" });
   if (!guard) return;
+  if (video.provider === "opencast" && video.opencastEventId) {
+    const apiBase = process.env.OPENCAST_API_URL?.trim();
+    const username = process.env.OPENCAST_API_USERNAME;
+    const password = process.env.OPENCAST_API_PASSWORD;
+    if (!apiBase || !username || !password) return;
+    try {
+      const endpoint = new URL(`api/events/${encodeURIComponent(video.opencastEventId)}`, apiBase.endsWith("/") ? apiBase : `${apiBase}/`);
+      const response = await fetch(endpoint, { method: "DELETE", headers: { Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}` }, cache: "no-store", signal: AbortSignal.timeout(10000) });
+      if (!response.ok && response.status !== 404) return;
+    } catch { return; }
+  }
   await prisma.lessonVideo.delete({ where: { id: videoId } });
+  if (video.originalFilePath && path.resolve(video.originalFilePath).startsWith(`${path.resolve(adminVideoUploadRoot)}${path.sep}`)) {
+    await unlink(video.originalFilePath).catch(() => undefined);
+  }
   refreshCourseLessonAdmin(courseId, video.lesson.section.curriculumId);
 }
 

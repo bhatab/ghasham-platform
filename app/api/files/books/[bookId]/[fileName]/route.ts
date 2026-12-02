@@ -102,6 +102,7 @@ export async function GET(
   const sessionUser = await getCurrentUser();
   if (!sessionUser) return errorResponse("UNAUTHORIZED", 401);
   const { bookId, fileName } = await params;
+  const viewOnly = request.nextUrl.searchParams.get("view") === "1";
   const downloadLimit = await bookDownloadRateLimit.limit(
     `${sessionUser.id}:${bookId}`,
   );
@@ -256,17 +257,19 @@ export async function GET(
     return errorResponse("NOT_FOUND", 404);
   }
 
-  const download = await prisma.bookDownload.create({
-    data: {
-      userId: user.id,
-      bookId: book.id,
-      fileName,
-      ipAddress,
-      userAgent,
-      status: "preparing",
-    },
-    select: { id: true, createdAt: true },
-  });
+  const download = viewOnly
+    ? { id: randomUUID(), createdAt: new Date() }
+    : await prisma.bookDownload.create({
+        data: {
+          userId: user.id,
+          bookId: book.id,
+          fileName,
+          ipAddress,
+          userAgent,
+          status: "preparing",
+        },
+        select: { id: true, createdAt: true },
+      });
   try {
     let body: BodyInit;
     let contentLength: number;
@@ -299,11 +302,11 @@ export async function GET(
       contentLength = raw.length;
     }
 
-    await prisma.bookDownload.update({
+    if (!viewOnly) await prisma.bookDownload.update({
       where: { id: download.id },
       data: { status: "success", completedAt: new Date(), failureCode: null },
     });
-    after(async () => {
+    if (!viewOnly) after(async () => {
       await Promise.all([
         logEvent("BOOK_DOWNLOADED", {
           downloadId: download.id,
@@ -328,14 +331,14 @@ export async function GET(
       headers: {
         "Content-Type": mimeType,
         "Content-Length": String(contentLength),
-        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+        "Content-Disposition": `${viewOnly ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(fileName)}`,
         "Cache-Control": "private, no-store, max-age=0",
         "X-Content-Type-Options": "nosniff",
-        "X-Ghasham-Download-Id": download.id,
+        ...(viewOnly ? {} : { "X-Ghasham-Download-Id": download.id }),
       },
     });
   } catch (error) {
-    await prisma.bookDownload.update({
+    if (!viewOnly) await prisma.bookDownload.update({
       where: { id: download.id },
       data: {
         status: "failed",
@@ -343,7 +346,7 @@ export async function GET(
         completedAt: new Date(),
       },
     });
-    after(() =>
+    if (!viewOnly) after(() =>
       logEvent("BOOK_DOWNLOAD_FAILED", {
         downloadId: download.id,
         userId: user.id,

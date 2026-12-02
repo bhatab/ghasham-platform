@@ -52,7 +52,7 @@ function createPlaybackUrl(url: string, videoId: string, gatewayUrl: string, sec
   return `${gatewayUrl.replace(/\/$/, "")}/hls/${payload}.${signature}`;
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ videoId: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ videoId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return apiError("UNAUTHORIZED", 401);
   const { videoId } = await params;
@@ -66,6 +66,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ vid
   });
   if (!video || video.provider !== "opencast" || !video.opencastEventId) return apiError("VIDEO_NOT_FOUND", 404);
   if (video.status !== "ready" || !video.approvedAt) return apiError("VIDEO_NOT_READY", 409);
+  if (new URL(request.url).searchParams.get("download") === "1" && !video.downloadAllowed) return apiError("VIDEO_DOWNLOAD_NOT_ALLOWED", 403);
 
   const courseId = video.lesson.section.curriculum.courseId;
   if (!user.isAdmin) {
@@ -143,7 +144,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ vid
     const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
     return NextResponse.json({
       sources: protectedSources,
-      downloadUrl: video.downloadAllowed ? protectedSources.find((source) => /video\/mp4/i.test(source.mimeType))?.url ?? null : null,
       durationSeconds: video.durationSeconds,
       watermark: { name: displayName, phone: user.phone },
     }, { headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });

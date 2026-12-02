@@ -42,7 +42,7 @@ export default async function CurriculumLessonsPage({ params }: { params: Promis
     prisma.curriculumSection.findMany({
       where: { curriculumId: curriculum.id },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      select: { id: true, title: true, lessons: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, title: true }, take: 250 } },
+      select: { id: true, title: true, lessons: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, title: true, bookPageStart: true, bookPageEnd: true }, take: 250 } },
       take: 100,
     }),
   ]);
@@ -114,10 +114,10 @@ function SectionMenu({ t, section }: { t: Translator; section: { id: string; tit
   </AdminActionsMenu>;
 }
 
-function LessonMenu({ t, lesson }: { t: Translator; lesson: { id: string; title: string } }) {
+function LessonMenu({ t, lesson }: { t: Translator; lesson: { id: string; title: string; bookPageStart: number | null; bookPageEnd: number | null } }) {
   return <AdminActionsMenu label={t("actionsColumn")}>
     <AdminModal title={t("editLesson")} size="md" trigger={<Button size="sm" variant="ghost">{t("editLabel")}</Button>}>
-      <form action={renameLesson} className="grid gap-4"><input type="hidden" name="lessonId" value={lesson.id} /><label className="grid gap-2 text-sm font-bold"><span>{t("lessonName")}</span><input name="title" required maxLength={180} defaultValue={lesson.title} /></label><Button type="submit" color="brand">{t("saveChanges")}</Button></form>
+      <form action={renameLesson} className="grid gap-4"><input type="hidden" name="lessonId" value={lesson.id} /><label className="grid gap-2 text-sm font-bold"><span>{t("lessonName")}</span><input name="title" required maxLength={180} defaultValue={lesson.title} /></label><div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-2 text-sm font-bold"><span>{t("bookPageStart")}</span><input name="bookPageStart" type="number" min={1} step={1} defaultValue={lesson.bookPageStart ?? ""} /></label><label className="grid gap-2 text-sm font-bold"><span>{t("bookPageEnd")}</span><input name="bookPageEnd" type="number" min={1} step={1} defaultValue={lesson.bookPageEnd ?? ""} /></label></div><p className="text-xs leading-5 text-muted-foreground">{t("bookPageRangeHelp")}</p><Button type="submit" color="brand">{t("saveChanges")}</Button></form>
     </AdminModal>
     <AdminModal title={t("delete")} size="sm" trigger={<Button size="sm" variant="ghost" color="destructive">{t("delete")}</Button>}>
       <form action={deleteLesson} className="grid gap-4"><input type="hidden" name="lessonId" value={lesson.id} /><HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} showIcon={false} /></form>

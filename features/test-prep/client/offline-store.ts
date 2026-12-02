@@ -43,7 +43,7 @@ export type OfflineAttempt = {
 
 type EncryptedRecord = {
   id: string;
-  kind: "book" | "question" | "attempt" | "event";
+  kind: "book" | "video" | "question" | "attempt" | "event";
   courseId: string;
   groupId?: string;
   resourceId?: string;
@@ -209,6 +209,72 @@ export async function readBook(bookId: string) {
   } finally {
     database.close();
   }
+}
+
+export type OfflineVideoInfo = {
+  videoId: string;
+  mediaVideoId?: string;
+  courseId: string;
+  title: string;
+  instructorName: string;
+  version: string;
+  mimeType: string;
+  sizeBytes: number;
+  chunkCount: number;
+  subject?: string;
+  curriculumId?: string;
+  instructorId?: string;
+  curriculumTitle?: string;
+  sectionTitle?: string;
+  lessonTitle?: string;
+  watermark?: { name: string; phone: string };
+};
+
+/** Video payloads are encrypted in independently verifiable IndexedDB chunks. */
+export async function saveOfflineVideoChunk(courseId: string, videoId: string, version: string, index: number, data: ArrayBuffer) {
+  const encrypted = await encryptBytes(data);
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction(RECORDS_STORE, "readwrite");
+    transaction.objectStore(RECORDS_STORE).put(makeRecord(`video:${videoId}:${version}:${index}`, "video", courseId, encrypted, { resourceId: videoId, groupId: String(index), version }));
+    await transactionDone(transaction);
+  } finally { database.close(); }
+}
+
+export async function readOfflineVideo(videoId: string) {
+  const database = await openDatabase();
+  try {
+    const [records, metadataRecord] = await Promise.all([
+      requestValue<EncryptedRecord[]>(database.transaction(RECORDS_STORE, "readonly").objectStore(RECORDS_STORE).getAll()),
+      requestValue<{ value: OfflineVideoInfo } | undefined>(database.transaction(SETTINGS_STORE, "readonly").objectStore(SETTINGS_STORE).get(`offline-video:${videoId}`)),
+    ]);
+    const metadata = metadataRecord?.value;
+    if (!metadata) return null;
+    const chunks = records.filter((record) => record.kind === "video" && record.resourceId === videoId && record.version === metadata.version)
+      .sort((a, b) => Number(a.groupId) - Number(b.groupId));
+    if (chunks.length !== metadata.chunkCount) return null;
+    const key = await getDeviceKey();
+    const decrypted = await Promise.all(chunks.map((record) => crypto.subtle.decrypt({ name: "AES-GCM", iv: record.iv }, key, record.ciphertext)));
+    return { metadata, blob: new Blob(decrypted, { type: metadata.mimeType || "video/mp4" }) };
+  } finally { database.close(); }
+}
+
+export async function getOfflineVideoInfo(videoId: string) {
+  const database = await openDatabase();
+  try {
+    const [records, metadataRecord] = await Promise.all([
+      requestValue<EncryptedRecord[]>(database.transaction(RECORDS_STORE, "readonly").objectStore(RECORDS_STORE).getAll()),
+      requestValue<{ value: OfflineVideoInfo } | undefined>(database.transaction(SETTINGS_STORE, "readonly").objectStore(SETTINGS_STORE).get(`offline-video:${videoId}`)),
+    ]);
+    const info = metadataRecord?.value;
+    if (!info) return null;
+    const chunks = records.filter((record) => record.kind === "video" && record.resourceId === videoId && record.version === info.version);
+    return chunks.length === info.chunkCount ? info : null;
+  } finally { database.close(); }
+}
+
+export async function saveOfflineVideoInfo(info: OfflineVideoInfo) {
+  await saveSetting(`offline-video:${info.videoId}`, info);
 }
 
 export async function saveQuestion(courseId: string, groupId: string, question: OfflineQuestion) {

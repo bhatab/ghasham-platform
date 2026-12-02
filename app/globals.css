@@ -190,6 +190,13 @@ html.font-sans {
   font-family: var(--font-tajawal), sans-serif;
 }
 
+/* Tajawal's Arabic letter dots extend below the compact line boxes used by
+   leading-none/leading-3. Preserve them throughout Arabic UI labels. */
+html[lang="ar"] .leading-none,
+html[lang="ar"] .leading-3 {
+  line-height: 1.35 !important;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

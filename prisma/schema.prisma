@@ -305,6 +305,8 @@ model Lesson {
   sectionId String
   title     String   @db.VarChar(180)
   sortOrder Int      @default(0)
+  bookPageStart Int?
+  bookPageEnd   Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -604,6 +606,8 @@ model LessonVideo {
   opencastEventId String? @db.VarChar(191)
   streamingFlavor String? @db.VarChar(120)
   durationSeconds Float?
+  originalFilePath String?  @db.VarChar(500)
+  originalFileName String?  @db.VarChar(255)
   status          String   @default("ready") @db.VarChar(32)
   processedAt     DateTime?
   approvedAt      DateTime?

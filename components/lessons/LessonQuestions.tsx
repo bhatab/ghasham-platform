@@ -18,7 +18,7 @@ export type LessonQuestionItem = {
   answer: null | { content: string; createdAt: string };
 };
 
-export function LessonQuestions({ lessonId, questions }: { lessonId: string; questions: LessonQuestionItem[] }) {
+export function LessonQuestions({ lessonId, questions, canAsk = true }: { lessonId: string; questions: LessonQuestionItem[]; canAsk?: boolean }) {
   const t = useTranslations("Lessons");
   const toast = useToast();
   const router = useRouter();
@@ -61,7 +61,7 @@ export function LessonQuestions({ lessonId, questions }: { lessonId: string; que
         <h2 className="font-black">{t("questions")}</h2>
       </div>
 
-      <div className="flex items-center gap-2 rounded-2xl bg-background p-2 ring-1 ring-border transition-shadow focus-within:ring-2 focus-within:ring-brand/45">
+      {canAsk && <div className="flex items-center gap-2 rounded-2xl bg-background p-2 ring-1 ring-border transition-shadow focus-within:ring-2 focus-within:ring-brand/45">
         <textarea
           ref={textareaRef}
           value={content}
@@ -78,7 +78,7 @@ export function LessonQuestions({ lessonId, questions }: { lessonId: string; que
         <button type="button" disabled={pending || content.trim().length < 3} onClick={submit} className="inline-flex h-10 shrink-0 self-center cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-3.5 text-sm font-black text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-45">
           <StableButtonContent loading={pending}><Send className="size-4" /><span className="hidden sm:inline">{t("sendQuestion")}</span></StableButtonContent>
         </button>
-      </div>
+      </div>}
 
       <div className="mt-5 space-y-3">
         {questions.map((question) => (

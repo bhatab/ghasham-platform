@@ -45,7 +45,7 @@ type QuestionRow = {
   optionDContent: unknown;
   correctOption: number;
   imageFileName: string | null;
-  explanationVideos: Array<{ instructorId: string; youtubeVideoId: string | null; lessonVideoId: string | null; startSeconds: number | null; endSeconds: number | null }>;
+  explanationVideos: Array<{ instructorId: string; lessonVideoId: string | null; startSeconds: number | null; endSeconds: number | null }>;
   difficulty: "easy" | "medium" | "hard";
   isActive: boolean;
   _count: { testItems: number };
@@ -140,7 +140,7 @@ export default async function TestQuestionBankPage({
             optionDContent: true,
             correctOption: true,
             imageFileName: true,
-            explanationVideos: { select: { instructorId: true, youtubeVideoId: true, lessonVideoId: true, startSeconds: true, endSeconds: true } },
+            explanationVideos: { select: { instructorId: true, lessonVideoId: true, startSeconds: true, endSeconds: true } },
             difficulty: true,
             isActive: true,
             _count: { select: { testItems: true } },
@@ -298,9 +298,8 @@ function QuestionModal({ t, lessonId, question, instructors, lessonVideos, title
               const availableVideos = lessonVideos.filter((video) => video.instructorId === instructor.id);
               return <div key={instructor.id} className="grid content-start gap-2 rounded-xl border border-border bg-card p-3 text-sm font-bold">
                 <span>{instructor.name}</span>
-                <input name={`teacherVideo_${instructor.id}`} maxLength={500} defaultValue={explanation?.youtubeVideoId ?? ""} placeholder="https://youtu.be/..." aria-label={`${instructor.name} YouTube URL`} />
                 <select name={`teacherLessonVideo_${instructor.id}`} defaultValue={explanation?.lessonVideoId ?? ""} className="h-10 rounded-xl border border-border bg-background px-3 text-xs font-semibold">
-                  <option value="">يوتيوب أو بدون شرح زمني</option>
+                  <option value="">بدون فيديو مربوط</option>
                   {availableVideos.map((video) => <option key={video.id} value={video.id}>فيديو الدرس{video.durationSeconds ? ` · ${Math.floor(video.durationSeconds / 60)}:${String(Math.floor(video.durationSeconds % 60)).padStart(2, "0")}` : ""}</option>)}
                 </select>
                 <div className="grid grid-cols-2 gap-2">

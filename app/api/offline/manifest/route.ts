@@ -12,7 +12,7 @@ export async function GET() {
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) return NextResponse.json({ error: "NO_ACTIVE_COURSE" }, { status: 403 });
 
-  const [curricula, questions, questionSizes] = await Promise.all([
+  const [curricula, questions, questionSizes, lessonVideos] = await Promise.all([
     prisma.curriculum.findMany({
       where: { courseId: selectedCourse.id, isVisible: true, hasLessons: true, hasOnlineTests: true },
       orderBy: [{ subject: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
@@ -67,6 +67,31 @@ export async function GET() {
         AND curriculum.isVisible = 1 AND curriculum.hasLessons = 1 AND curriculum.hasOnlineTests = 1
         AND pq.isActive = 1
     `,
+    prisma.lessonVideo.findMany({
+      where: {
+        provider: "opencast", status: "ready", approvedAt: { not: null }, opencastEventId: { not: null }, downloadAllowed: true,
+        instructor: { isActive: true },
+        lesson: { section: { curriculum: { courseId: selectedCourse.id, isVisible: true, hasLessons: true, hasExplanations: true } } },
+      },
+      orderBy: [{ lesson: { section: { curriculum: { subject: "asc" } } } }, { lesson: { section: { sortOrder: "asc" } } }, { lesson: { sortOrder: "asc" } }, { createdAt: "asc" }],
+      select: {
+        id: true, durationSeconds: true, updatedAt: true,
+        instructor: { select: { id: true, name: true } },
+        lesson: {
+          select: {
+            id: true,
+            title: true,
+            section: {
+              select: {
+                id: true,
+                title: true,
+                curriculum: { select: { id: true, name: true, groupName: true, subject: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
   ]);
   const sizeByQuestionId = new Map(questionSizes.map((item) => [item.id, Number(item.sizeBytes)] as const));
 
@@ -122,6 +147,28 @@ export async function GET() {
       questionVersions: section.questionVersions.sort((a, b) => a.id.localeCompare(b.id)),
       estimatedBytes: section.questionVersions.reduce((sum, question) => sum + question.sizeBytes, 0),
     })),
-    videos: { enabled: false },
+    videos: {
+      enabled: true,
+      items: lessonVideos.map((video) => ({
+        id: video.id,
+        videoId: video.id,
+        mediaVideoId: video.id,
+        courseId: selectedCourse.id,
+        version: video.updatedAt.toISOString(),
+        title: `${video.lesson.title} · ${video.instructor.name}`,
+        instructorId: video.instructor.id,
+        instructorName: video.instructor.name,
+        subject: video.lesson.section.curriculum.subject,
+        curriculumId: video.lesson.section.curriculum.id,
+        curriculumTitle: video.lesson.section.curriculum.groupName?.trim() || video.lesson.section.curriculum.name,
+        sectionId: video.lesson.section.id,
+        sectionTitle: video.lesson.section.title,
+        lessonId: video.lesson.id,
+        lessonTitle: video.lesson.title,
+        durationSeconds: video.durationSeconds,
+        estimatedBytes: video.durationSeconds ? Math.ceil(video.durationSeconds * 250_000) : null,
+        playbackUrl: `/api/media/lesson-videos/${encodeURIComponent(video.id)}/playback`,
+      })),
+    },
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

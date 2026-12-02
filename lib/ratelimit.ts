@@ -252,7 +252,14 @@ export const aiAccountDailyRateLimit = resilientLimiter({
 
 export const lessonQuestionRateLimit = resilientLimiter({
   prefix: "ratelimit:lesson-question",
-  limit: 5,
+  limit: 3,
+  window: "10 m",
+  windowMs: 10 * 60 * 1_000,
+});
+
+export const lessonQuestionAccountRateLimit = resilientLimiter({
+  prefix: "ratelimit:lesson-question-account",
+  limit: 10,
   window: "10 m",
   windowMs: 10 * 60 * 1_000,
 });

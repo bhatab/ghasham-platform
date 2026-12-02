@@ -1,0 +1,3 @@
+ALTER TABLE `lessons`
+  ADD COLUMN `bookPageStart` INTEGER NULL,
+  ADD COLUMN `bookPageEnd` INTEGER NULL;

@@ -20,7 +20,7 @@ type LessonOption = {
   curriculumName: string;
   subject: Subject;
 };
-type Video = { id: string; youtubeVideoId: string | null; provider?: string; mediaVideoId?: string | null; durationSeconds?: number | null; startSeconds?: number | null; endSeconds?: number | null; instructorId: string; instructorName: string; isDefault: boolean };
+type Video = { id: string; provider?: string; mediaVideoId?: string | null; durationSeconds?: number | null; startSeconds?: number | null; endSeconds?: number | null; instructorId: string; instructorName: string; isDefault: boolean };
 
 const subjectIcons = { math: Calculator, physics: Atom, chemistry: FlaskConical, biology: Dna } as const;
 const subjectTone = {
@@ -128,7 +128,7 @@ export default function ExplanationFinderClient({ lessons }: { lessons: LessonOp
         <section className="overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <p className="mb-4 text-sm font-black"><LatexText text={result.question.prompt} /></p>
           {result.videos.length ? (
-            <LessonPlayerPanel lessonId={`tool-question-${result.question.id}`} curriculumName={t("videoTitle")} sectionName="" lessonName="" videos={result.videos} initialWatchedSeconds={0} initiallyCompleted={false} trackProgress={false} showLessonTest={false} />
+            <LessonPlayerPanel lessonId={`tool-question-${result.question.id}`} curriculumName={t("videoTitle")} sectionName="" lessonName="" videos={result.videos} initiallyCompleted={false} trackProgress={false} showLessonTest={false} />
           ) : <div className="grid min-h-40 place-items-center rounded-2xl border border-dashed border-border text-sm font-bold text-muted-foreground">{t("noVideo")}</div>}
         </section>
       )}

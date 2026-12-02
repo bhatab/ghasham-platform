@@ -8,7 +8,6 @@ import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/
 
 type ExplanationVideo = {
   id: string;
-  youtubeVideoId: string | null;
   provider?: string;
   mediaVideoId?: string | null;
   durationSeconds?: number | null;
@@ -73,7 +72,7 @@ export default function QuestionExplanationModal({
           {open && (videos === null ? (
             <div className="grid min-h-72 place-items-center rounded-2xl border border-border bg-card text-sm font-bold text-muted-foreground">{t("loadingExplanation")}</div>
           ) : videos.length ? (
-            <LessonPlayerPanel lessonId={`question-${questionId}`} curriculumName={t("explanation")} sectionName="" lessonName="" videos={videos} initialWatchedSeconds={0} initiallyCompleted={false} trackProgress={false} showLessonTest={false} />
+            <LessonPlayerPanel lessonId={`question-${questionId}`} curriculumName={t("explanation")} sectionName="" lessonName="" videos={videos} initiallyCompleted={false} trackProgress={false} showLessonTest={false} />
           ) : (
             <div className="grid min-h-72 place-items-center rounded-2xl border border-border bg-card text-sm font-bold text-muted-foreground">{t("explanationUnavailable")}</div>
           ))}

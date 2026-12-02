@@ -29,6 +29,7 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'self'",
+  "frame-src 'self' blob:",
   "form-action 'self'",
   "img-src 'self' data: blob: https://ghasham1.cc https://api.dicebear.com",
   "font-src 'self' data: https://cdn.jsdelivr.net",

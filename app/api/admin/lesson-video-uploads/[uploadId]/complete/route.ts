@@ -1,0 +1,109 @@
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { Readable } from "node:stream";
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+
+import { readVideoUpload, uploadVideoPath, writeVideoUpload } from "@/lib/admin-video-uploads";
+import { getAdminCourseActor } from "@/lib/admin";
+import { getCurrentUser } from "@/lib/auth";
+import prisma from "@/lib/prisma";
+
+export const maxDuration = 3600;
+
+async function authorized(uploadId: string) {
+  const user = await getCurrentUser();
+  if (!user) return { response: NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 }) };
+  const upload = await readVideoUpload(uploadId);
+  if (!upload || upload.userId !== user.id) return { response: NextResponse.json({ error: "UPLOAD_NOT_FOUND" }, { status: 404 }) };
+  const lesson = await prisma.lesson.findUnique({ where: { id: upload.lessonId }, select: { id: true, section: { select: { curriculumId: true, curriculum: { select: { courseId: true, subject: true } } } } } });
+  if (!lesson || !(await getAdminCourseActor(lesson.section.curriculum.courseId, { permission: "COURSES_EDIT" }))) return { response: NextResponse.json({ error: "FORBIDDEN" }, { status: 403 }) };
+  const instructor = await prisma.instructor.findFirst({ where: { id: upload.instructorId, courseId: lesson.section.curriculum.courseId, subject: lesson.section.curriculum.subject, isActive: true }, select: { id: true, name: true } });
+  if (!instructor) return { response: NextResponse.json({ error: "INSTRUCTOR_NOT_FOUND" }, { status: 404 }) };
+  return { user, upload, lesson, instructor };
+}
+
+function multipartStream(fields: Array<[string, string]>, filePath: string, fileName: string, boundary: string) {
+  async function* generate() {
+    for (const [name, value] of fields) yield Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`);
+    yield Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="BODY"; filename="${fileName.replace(/["\\\r\n]/g, "_")}"\r\nContent-Type: application/octet-stream\r\n\r\n`);
+    for await (const chunk of createReadStream(filePath)) yield chunk;
+    yield Buffer.from(`\r\n--${boundary}--\r\n`);
+  }
+  return generate();
+}
+
+export async function POST(_: Request, { params }: { params: Promise<{ uploadId: string }> }) {
+  const { uploadId } = await params;
+  const context = await authorized(uploadId);
+  if ("response" in context) return context.response;
+  const { upload, instructor, lesson, user } = context;
+  if (upload.state === "processing" && upload.eventId) return NextResponse.json({ id: upload.id, state: upload.state, eventId: upload.eventId }, { status: 202 });
+  if (upload.state !== "uploading" || upload.offset !== upload.fileSize) return NextResponse.json({ error: "UPLOAD_INCOMPLETE", offset: upload.offset, fileSize: upload.fileSize }, { status: 409 });
+  const filePath = uploadVideoPath(upload.id);
+  const info = await stat(filePath).catch(() => null);
+  if (!info || info.size !== upload.fileSize) return NextResponse.json({ error: "UPLOAD_FILE_MISMATCH" }, { status: 409 });
+  const apiBase = process.env.OPENCAST_API_URL?.trim();
+  const username = process.env.OPENCAST_API_USERNAME;
+  const password = process.env.OPENCAST_API_PASSWORD;
+  if (!apiBase || !username || !password) return NextResponse.json({ error: "VIDEO_SERVICE_UNAVAILABLE" }, { status: 503 });
+  const eventId = upload.eventId ?? crypto.randomUUID();
+  if (!upload.eventId) await writeVideoUpload({ ...upload, eventId, updatedAt: new Date().toISOString() });
+  else {
+    // A lost response must not create a second OpenCast event. The fixed event
+    // identifier is checked before retrying a previously ambiguous ingest.
+    try {
+      const knownEvent = new URL(`api/events/${encodeURIComponent(eventId)}`, apiBase.endsWith("/") ? apiBase : `${apiBase}/`);
+      const check = await fetch(knownEvent, { headers: { Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (check.ok) {
+        const updated = { ...upload, eventId, state: "processing" as const, updatedAt: new Date().toISOString() };
+        await writeVideoUpload(updated);
+        return NextResponse.json({ id: upload.id, state: "processing", eventId }, { status: 202 });
+      }
+      if (check.status !== 404) return NextResponse.json({ error: "VIDEO_SERVICE_UNAVAILABLE", reference: upload.id }, { status: 503 });
+    } catch { return NextResponse.json({ error: "VIDEO_SERVICE_UNAVAILABLE", reference: upload.id }, { status: 503 }); }
+  }
+  const endpoint = new URL(`ingest/addMediaPackage/schedule-and-upload`, apiBase.endsWith("/") ? apiBase : `${apiBase}/`);
+  const boundary = `----ghasham-${crypto.randomUUID().replaceAll("-", "")}`;
+  const fields: Array<[string, string]> = [
+    ["title", upload.fileName.replace(/\.[^.]+$/, "").slice(0, 180)],
+    ["creator", [user.firstName, user.lastName].filter(Boolean).join(" ") || instructor.name],
+    ["identifier", eventId],
+    ["flavor", "presenter/source"],
+    // This workflow parameter publishes admin-managed content without the
+    // teacher approval step. The event is still hidden from students until
+    // workflow completion is verified below.
+    ["straightToPublishing", "true"],
+  ];
+  const prefixBytes = fields.reduce((sum, [name, value]) => sum + Buffer.byteLength(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`), 0)
+    + Buffer.byteLength(`--${boundary}\r\nContent-Disposition: form-data; name="BODY"; filename="${upload.fileName.replace(/["\\\r\n]/g, "_")}"\r\nContent-Type: application/octet-stream\r\n\r\n`)
+    + Buffer.byteLength(`\r\n--${boundary}--\r\n`);
+  const body = Readable.toWeb(Readable.from(multipartStream(fields, filePath, upload.fileName, boundary)));
+  try {
+    const init = {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`,
+        "Content-Type": `multipart/form-data; boundary=${boundary}`,
+        "Content-Length": String(info.size + prefixBytes),
+        Accept: "application/xml, text/xml",
+      },
+      body: body as unknown as BodyInit,
+      duplex: "half",
+      signal: AbortSignal.timeout(60 * 60 * 1000),
+      cache: "no-store",
+    } as RequestInit & { duplex: "half" };
+    const response = await fetch(endpoint, init);
+    const responseText = await response.text();
+    if (!response.ok) return NextResponse.json({ error: "OPENCAST_INGEST_FAILED", status: response.status, reference: upload.id }, { status: 502 });
+    const updated = { ...upload, state: "processing" as const, eventId, updatedAt: new Date().toISOString() };
+    await writeVideoUpload(updated);
+    return NextResponse.json({ id: upload.id, state: "processing", eventId, workflowAccepted: /workflow|mediapackage/i.test(responseText) }, { status: 202, headers: { "Cache-Control": "no-store" } });
+  } catch {
+    // Keep the complete, fsync-confirmed upload so the administrator can
+    // retry after a transient outage without choosing and uploading the file
+    // again. A stable identifier lets Opencast reject a duplicate ingest.
+    await writeVideoUpload({ ...upload, eventId, updatedAt: new Date().toISOString() });
+    return NextResponse.json({ error: "OPENCAST_UNREACHABLE", reference: upload.id }, { status: 503 });
+  }
+}

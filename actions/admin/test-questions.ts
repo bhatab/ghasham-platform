@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 
 import { getAdminCourseActor } from "@/lib/admin";
 import prisma from "@/lib/prisma";
-import { parseYoutubeVideoId } from "@/lib/youtube";
 import { parseQuestionContent, questionContentAssetIds, questionContentFromText, replaceQuestionContentAssetIds, type QuestionContentDocument } from "@/features/question-content/model/content";
 import { randomUUID } from "node:crypto";
 
@@ -65,19 +64,16 @@ async function inlineContent(formData: FormData, values: Record<(typeof CONTENT_
 }
 
 async function teacherExplanationPayload(formData: FormData, courseId: string, lessonId: string) {
-  type Candidate = { instructorId: string; lessonVideoId: string | null; startSeconds: number | null; endSeconds: number | null; youtubeVideoId: string | null };
+  type Candidate = { instructorId: string; lessonVideoId: string; startSeconds: number; endSeconds: number };
   const candidates = Array.from(formData.entries()).flatMap<Candidate>(([key, value]) => {
-    if (!key.startsWith("teacherVideo_")) return [];
-    const instructorId = key.slice("teacherVideo_".length);
-    const lessonVideoId = cleanText(formData.get(`teacherLessonVideo_${instructorId}`), 191);
-    if (lessonVideoId) {
-      const startSeconds = Number(formData.get(`teacherStart_${instructorId}`));
-      const endSeconds = Number(formData.get(`teacherEnd_${instructorId}`));
-      if (!Number.isFinite(startSeconds) || !Number.isFinite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds) return [];
-      return [{ instructorId, lessonVideoId, startSeconds, endSeconds, youtubeVideoId: null }];
-    }
-    const youtubeVideoId = parseYoutubeVideoId(cleanText(value, 500));
-    return instructorId && youtubeVideoId ? [{ instructorId, lessonVideoId: null, startSeconds: null, endSeconds: null, youtubeVideoId }] : [];
+    if (!key.startsWith("teacherLessonVideo_")) return [];
+    const instructorId = key.slice("teacherLessonVideo_".length);
+    const lessonVideoId = cleanText(value, 191);
+    if (!lessonVideoId) return [];
+    const startSeconds = Number(formData.get(`teacherStart_${instructorId}`));
+    const endSeconds = Number(formData.get(`teacherEnd_${instructorId}`));
+    if (!Number.isFinite(startSeconds) || !Number.isFinite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds) return [];
+    return [{ instructorId, lessonVideoId, startSeconds, endSeconds }];
   });
   if (!candidates.length) return [];
   const allowed = await prisma.instructor.findMany({
@@ -92,7 +88,6 @@ async function teacherExplanationPayload(formData: FormData, courseId: string, l
   const videosById = new Map(selectedVideos.map((video) => [video.id, video]));
   return candidates.filter((item) => {
     if (!allowedIds.has(item.instructorId)) return false;
-    if (!item.lessonVideoId) return true;
     const video = videosById.get(item.lessonVideoId);
     if (!video || video.instructorId !== item.instructorId) return false;
     return video.durationSeconds === null || (item.endSeconds !== null && item.endSeconds <= video.durationSeconds);
@@ -301,7 +296,7 @@ export async function updatePracticeQuestion(formData: FormData): Promise<boolea
         where: { id: questionId },
         data: {
           ...sharedData,
-          explanationVideos: { deleteMany: {}, ...(teacherVideos.length ? { create: teacherVideos } : {}) },
+          explanationVideos: { deleteMany: { youtubeVideoId: null }, ...(teacherVideos.length ? { create: teacherVideos } : {}) },
           ...(removeImage ? { imageData: null, imageMimeType: null, imageFileName: null } : image ?? {}),
         },
       });

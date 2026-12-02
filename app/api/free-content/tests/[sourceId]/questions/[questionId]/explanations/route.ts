@@ -14,11 +14,18 @@ export async function GET(
     return NextResponse.json({ videos: [] }, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
   const videos = await prisma.practiceQuestionExplanationVideo.findMany({
-    where: { questionId, instructor: { isActive: true } },
+    where: {
+      questionId,
+      instructor: { isActive: true },
+      lessonVideo: { is: { provider: "opencast", status: "ready", approvedAt: { not: null }, opencastEventId: { not: null } } },
+    },
     orderBy: [{ isDefault: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,
-      youtubeVideoId: true,
+      lessonVideoId: true,
+      startSeconds: true,
+      endSeconds: true,
+      lessonVideo: { select: { durationSeconds: true } },
       instructorId: true,
       isDefault: true,
       instructor: { select: { name: true } },
@@ -28,7 +35,11 @@ export async function GET(
     {
       videos: videos.map((video) => ({
         id: video.id,
-        youtubeVideoId: video.youtubeVideoId,
+        provider: "opencast",
+        mediaVideoId: video.lessonVideoId,
+        durationSeconds: video.lessonVideo?.durationSeconds ?? null,
+        startSeconds: video.startSeconds,
+        endSeconds: video.endSeconds,
         instructorId: video.instructorId,
         instructorName: video.instructor.name,
         isDefault: video.isDefault,

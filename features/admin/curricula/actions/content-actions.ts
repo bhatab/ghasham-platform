@@ -74,11 +74,17 @@ export async function createLesson(formData: FormData): Promise<void> {
 export async function renameLesson(formData: FormData): Promise<void> {
   const lessonId = String(formData.get("lessonId") ?? "");
   const title = String(formData.get("title") ?? "").trim().slice(0, 180);
+  const rawStart = String(formData.get("bookPageStart") ?? "").trim();
+  const rawEnd = String(formData.get("bookPageEnd") ?? "").trim();
+  const bookPageStart = rawStart ? Number(rawStart) : null;
+  const bookPageEnd = rawEnd ? Number(rawEnd) : null;
+  if ((bookPageStart !== null && (!Number.isInteger(bookPageStart) || bookPageStart < 1)) || (bookPageEnd !== null && (!Number.isInteger(bookPageEnd) || bookPageEnd < 1))) return;
+  if ((bookPageStart === null) !== (bookPageEnd === null) || (bookPageStart !== null && bookPageEnd !== null && bookPageStart > bookPageEnd)) return;
   const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { section: { select: { curriculumId: true, curriculum: { select: { courseId: true, lessonsSourceId: true } } } } } });
   if (!lesson || lesson.section.curriculum.lessonsSourceId || !title) return;
   const guard = await getAdminCourseActor(lesson.section.curriculum.courseId, { permission: "COURSES_EDIT" });
   if (!guard) return;
-  await prisma.lesson.update({ where: { id: lessonId }, data: { title } });
+  await prisma.lesson.update({ where: { id: lessonId }, data: { title, bookPageStart, bookPageEnd } });
   refreshCurriculumPaths(lesson.section.curriculum.courseId, lesson.section.curriculumId);
 }
 

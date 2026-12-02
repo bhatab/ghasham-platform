@@ -22,6 +22,7 @@ services:
     restart: unless-stopped
     shm_size: "256mb"
     environment:
+      GHASHAM_DATA_PATH: /data/video-uploads
       # Limits are read inside the container to size Node, MariaDB and Redis.
       GHASHAM_MEMORY_BUDGET_MB: ${GHASHAM_MEMORY_BUDGET_MB:-2048}
       GHASHAM_QA_INSTANCE: ${GHASHAM_QA_INSTANCE:-}

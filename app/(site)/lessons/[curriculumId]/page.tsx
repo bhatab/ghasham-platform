@@ -6,10 +6,12 @@ import { notFound, redirect } from "next/navigation";
 import { getDateLocale } from "@/i18n/format";
 import { LessonCurriculumSidebar } from "@/components/lessons/LessonCurriculumSidebar";
 import { LessonPlayerPanel } from "@/components/lessons/LessonPlayerPanel";
+import { LessonWorkspace } from "@/components/lessons/LessonWorkspace";
 import { LessonQuestions, type LessonQuestionItem } from "@/components/lessons/LessonQuestions";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
 import { countEquivalentLessonQuestions } from "@/lib/lesson-question-source";
+import { getProtectedBookUrl } from "@/lib/book-files";
 import prisma from "@/lib/prisma";
 import { getPrivatePageMetadata } from "@/lib/seo";
 
@@ -43,7 +45,7 @@ export default async function LessonViewerPage({
 
   const curriculum = await prisma.curriculum.findFirst({
     where: { id: curriculumId, courseId: selectedCourse.id, isVisible: true, hasLessons: true },
-    select: { id: true, name: true, subject: true, lessonsSourceId: true, hasOnlineTests: true, hasExplanations: true },
+    select: { id: true, name: true, subject: true, lessonsSourceId: true, hasOnlineTests: true, hasExplanations: true, hasBooks: true, bookVisible: true, book: { select: { id: true, title: true, filePath: true, isVisible: true } } },
   });
   if (!curriculum) notFound();
 
@@ -58,6 +60,8 @@ export default async function LessonViewerPage({
         select: {
           id: true,
           title: true,
+          bookPageStart: true,
+          bookPageEnd: true,
           progress: {
             where: { userId: user.id },
             take: 1,
@@ -67,16 +71,15 @@ export default async function LessonViewerPage({
             where: {
               instructor: { isActive: true },
               OR: [
-                { provider: "youtube", youtubeVideoId: { not: null } },
                 { provider: "opencast", status: "ready", approvedAt: { not: null }, opencastEventId: { not: null } },
               ],
             },
             orderBy: [{ isDefault: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
             select: {
               id: true,
-              youtubeVideoId: true,
               provider: true,
               durationSeconds: true,
+              updatedAt: true,
               instructorId: true,
               isDefault: true,
               instructor: { select: { name: true } },
@@ -134,9 +137,8 @@ export default async function LessonViewerPage({
       <section className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-5 lg:px-8 lg:py-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-black sm:text-3xl">
-              {t(curriculum.subject)}: {curriculum.name}
-            </h1>
+            <h1 className="truncate text-2xl font-black sm:text-3xl">{t("title")}</h1>
+            <p className="mt-1 truncate text-sm font-bold text-muted-foreground">{t(curriculum.subject)}: {curriculum.name}</p>
           </div>
           <Link
             href="/lessons"
@@ -148,44 +150,52 @@ export default async function LessonViewerPage({
         </div>
 
         {selectedLesson ? (
-          <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-6">
-            <div className="min-w-0 space-y-5">
-              <LessonPlayerPanel
+          <LessonWorkspace
+            book={curriculum.hasBooks && curriculum.bookVisible && curriculum.book?.isVisible && curriculum.book.filePath ? {
+              id: curriculum.book.id,
+              title: `${t(curriculum.subject)}: ${curriculum.name}`,
+              url: getProtectedBookUrl({ id: curriculum.book.id, filePath: curriculum.book.filePath }) ?? "",
+              startPage: selectedLesson.bookPageStart,
+              endPage: selectedLesson.bookPageEnd,
+            } : null}
+            player={<div className="min-w-0"><LessonPlayerPanel
                 lessonId={selectedLesson.id}
+                courseId={selectedCourse.id}
                 curriculumName={curriculum.name}
                 sectionName={selectedLesson.sectionTitle}
                 lessonName={selectedLesson.title}
+                bookTitle={curriculum.hasBooks && curriculum.bookVisible && curriculum.book?.isVisible && curriculum.book.filePath ? curriculum.book.title : null}
+                bookPageStart={selectedLesson.bookPageStart}
+                bookPageEnd={selectedLesson.bookPageEnd}
                 videos={(curriculum.hasExplanations ? selectedLesson.videos : []).map((video) => ({
                   id: video.id,
-                  youtubeVideoId: video.youtubeVideoId,
                   provider: video.provider,
                   mediaVideoId: video.provider === "opencast" ? video.id : null,
                   durationSeconds: video.durationSeconds,
+                  version: video.updatedAt.toISOString(),
                   instructorId: video.instructorId,
                   instructorName: video.instructor.name,
                   isDefault: video.isDefault,
                 }))}
-                initialWatchedSeconds={selectedLesson.progress[0]?.watchedSeconds ?? 0}
                 initiallyCompleted={selectedLesson.progress[0]?.isCompleted ?? false}
                 lessonTestAvailable={lessonTestAvailable}
               />
-              <LessonQuestions lessonId={selectedLesson.id} questions={questions} />
-            </div>
-
-            <LessonCurriculumSidebar
-              curriculumId={curriculum.id}
-              selectedLessonId={selectedLesson.id}
-              sections={sections.map((section) => ({
-                id: section.id,
-                title: section.title,
-                lessons: section.lessons.map((lesson) => ({
-                  id: lesson.id,
-                  title: lesson.title,
-                  completed: lesson.progress[0]?.isCompleted ?? false,
-                })),
-              }))}
-            />
-          </div>
+            </div>}
+            questions={<LessonQuestions lessonId={selectedLesson.id} questions={questions} canAsk={curriculum.hasExplanations && selectedLesson.videos.length > 0} />}
+            sidebar={<LessonCurriculumSidebar
+                curriculumId={curriculum.id}
+                selectedLessonId={selectedLesson.id}
+                sections={sections.map((section) => ({
+                  id: section.id,
+                  title: section.title,
+                  lessons: section.lessons.map((lesson) => ({
+                    id: lesson.id,
+                    title: lesson.title,
+                    completed: lesson.progress[0]?.isCompleted ?? false,
+                  })),
+                }))}
+              />}
+          />
         ) : (
           <div className="grid min-h-[55vh] place-items-center rounded-3xl border border-dashed border-border bg-card p-8 text-center">
             <div>

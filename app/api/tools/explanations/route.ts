@@ -36,15 +36,11 @@ export async function GET(request: NextRequest) {
         explanationVideos: {
             where: {
               instructor: { isActive: true },
-              OR: [
-                { youtubeVideoId: { not: null } },
-                { lessonVideo: { is: { provider: "opencast", status: "ready", approvedAt: { not: null }, opencastEventId: { not: null } } } },
-              ],
+              lessonVideo: { is: { provider: "opencast", status: "ready", approvedAt: { not: null }, opencastEventId: { not: null } } },
             },
           orderBy: [{ isDefault: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
           select: {
             id: true,
-            youtubeVideoId: true,
               startSeconds: true,
               endSeconds: true,
               lessonVideoId: true,
@@ -61,8 +57,7 @@ export async function GET(request: NextRequest) {
       question: { id: question.id, prompt: question.prompt, number },
       videos: question.explanationVideos.map((video) => ({
         id: video.id,
-        youtubeVideoId: video.youtubeVideoId,
-        provider: video.lessonVideoId ? (video.lessonVideo?.provider ?? "opencast") : "youtube",
+        provider: "opencast",
         mediaVideoId: video.lessonVideoId,
         durationSeconds: video.lessonVideo?.durationSeconds ?? null,
         startSeconds: video.startSeconds,

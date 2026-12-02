@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { lessonQuestionRateLimit } from "@/lib/ratelimit";
+import { lessonQuestionAccountRateLimit, lessonQuestionRateLimit } from "@/lib/ratelimit";
 import { validateLessonQuestionText } from "@/lib/lesson-question-text";
+import { containsLessonProfanity } from "@/lib/lesson-question-moderation";
 import { awardXpOnce, XP_SOURCE } from "@/lib/xp";
 import { dispatchLessonQuestionToTelegram } from "@/lib/telegram-question-dispatch";
 
@@ -134,11 +135,28 @@ export async function askLessonQuestion(
 
   const parsed = validateLessonQuestionText(content);
   if (!parsed.ok) return { ok: false, error: parsed.reason };
+  if (containsLessonProfanity(parsed.clean)) return { ok: false, error: "FORBIDDEN_CONTENT" };
 
-  const rate = await lessonQuestionRateLimit.limit(
-    `${access.user.id}:${lessonId}`,
-  );
-  if (!rate.success) return { ok: false, error: "RATE_LIMITED" };
+  const availableVideo = await prisma.lessonVideo.findFirst({
+    where: {
+      lessonId,
+      provider: "opencast",
+      status: "ready",
+      approvedAt: { not: null },
+      opencastEventId: { not: null },
+      instructor: { isActive: true },
+      lesson: { section: { curriculum: { hasExplanations: true } } },
+    },
+    select: { id: true },
+  });
+  if (!availableVideo) return { ok: false, error: "INVALID_CONTENT" };
+
+  const [accountRate, lessonRate] = await Promise.all([
+    lessonQuestionAccountRateLimit.limit(access.user.id),
+    lessonQuestionRateLimit.limit(`${access.user.id}:${lessonId}`),
+  ]);
+  if (!accountRate.success || !lessonRate.success)
+    return { ok: false, error: "RATE_LIMITED" };
 
   const recentDuplicate = await prisma.lessonQuestion.findFirst({
     where: {
