@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 
 const port = Number(process.env.PORT || 8090);
 const secret = process.env.HLS_GATEWAY_SECRET || "";
+const upstreamUsername = process.env.OPENCAST_UPSTREAM_USERNAME || "";
+const upstreamPassword = process.env.OPENCAST_UPSTREAM_PASSWORD || "";
 const allowedWebOrigins = new Set((process.env.HLS_ALLOWED_ORIGINS || "").split(",").map((entry) => {
   try { return new URL(entry.trim()).origin; } catch { return ""; }
 }).filter(Boolean));
@@ -10,8 +12,8 @@ const allowedOrigins = new Set((process.env.HLS_UPSTREAM_ORIGINS || "").split(",
   try { return new URL(entry.trim()).origin; } catch { return ""; }
 }).filter(Boolean));
 
-if (secret.length < 32 || allowedOrigins.size === 0 || allowedWebOrigins.size === 0) {
-  throw new Error("HLS_GATEWAY_SECRET (32+ chars), HLS_UPSTREAM_ORIGINS, and HLS_ALLOWED_ORIGINS are required");
+if (secret.length < 32 || !upstreamUsername || !upstreamPassword || allowedOrigins.size === 0 || allowedWebOrigins.size === 0) {
+  throw new Error("HLS_GATEWAY_SECRET (32+ chars), OpenCast upstream credentials, HLS_UPSTREAM_ORIGINS, and HLS_ALLOWED_ORIGINS are required");
 }
 
 function sign(payload) {
@@ -50,6 +52,11 @@ async function proxy(req, res, token) {
   try {
     const headers = {};
     for (const name of ["range", "if-range"]) if (req.headers[name]) headers[name] = req.headers[name];
+    // OpenCast protects its distributed static media. Browser-facing search
+    // results may contain unsigned URLs, so authenticate this private
+    // server-to-server fetch after the platform has authorized the student
+    // and issued the short-lived, signed gateway grant.
+    headers.authorization = `Basic ${Buffer.from(`${upstreamUsername}:${upstreamPassword}`).toString("base64")}`;
     const upstream = await fetch(grant.url, { headers, redirect: "manual", signal: controller.signal });
     if (upstream.status >= 300 && upstream.status < 400) { res.writeHead(502, { "Cache-Control": "no-store" }).end("Upstream redirect rejected"); return; }
     if (!upstream.ok) { res.writeHead(upstream.status, { "Cache-Control": "no-store" }).end(); return; }
