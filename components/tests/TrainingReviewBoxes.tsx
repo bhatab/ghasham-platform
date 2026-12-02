@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookMarked, ChevronLeft, ChevronRight, FilePlus2, Plus, Search } from "lucide-react";
+import { Box, ChevronLeft, ChevronRight, FilePlus2, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -78,7 +78,7 @@ export default function TrainingReviewBoxes({ initialBoxes }: { initialBoxes: Re
               {filtered.map((box) => (
                 <button key={box.id} type="button" onClick={() => router.push(`/tests/training/review-boxes/${box.id}`)} className="group flex w-full items-center justify-between gap-3 p-4 text-start transition hover:bg-muted/30">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><BookMarked className="size-5" /></span>
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><Box className="size-5" /></span>
                     <div className="min-w-0"><p className="truncate text-sm font-black text-foreground">{box.name}</p><p className="mt-1 text-xs font-bold text-muted-foreground">{box.questionCount} {copyT("question")}</p></div>
                   </div>
                   <ChevronLeft className="size-4 shrink-0 text-muted-foreground transition group-hover:-translate-x-0.5 group-hover:text-brand rtl:rotate-0 ltr:rotate-180" />
@@ -87,7 +87,7 @@ export default function TrainingReviewBoxes({ initialBoxes }: { initialBoxes: Re
             </div>
           ) : (
             <div className="grid min-h-64 place-items-center p-6 text-center">
-              <div><BookMarked className="mx-auto size-9 text-muted-foreground/60" /><p className="mt-3 text-sm font-black text-muted-foreground">{boxes.length ? copyT("noMatch") : copyT("empty")}</p>{!boxes.length && <button type="button" onClick={() => setCreateOpen(true)} className="mt-4 h-10 rounded-xl bg-brand px-4 text-sm font-black text-white">{copyT("createBox")}</button>}</div>
+              <div><Box className="mx-auto size-9 text-muted-foreground/60" /><p className="mt-3 text-sm font-black text-muted-foreground">{boxes.length ? copyT("noMatch") : copyT("empty")}</p>{!boxes.length && <button type="button" onClick={() => setCreateOpen(true)} className="mt-4 h-10 rounded-xl bg-brand px-4 text-sm font-black text-white">{copyT("createBox")}</button>}</div>
             </div>
           )}
         </section>

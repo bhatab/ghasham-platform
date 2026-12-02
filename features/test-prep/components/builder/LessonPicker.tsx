@@ -1,6 +1,6 @@
 "use client";
 
-import { Atom, Beaker, Calculator, FlaskConical, type LucideIcon } from "lucide-react";
+import { Atom, Beaker, Calculator, Dna, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import type { TestPrepContentSubject, TestPrepSubjectKey } from "@/features/test-prep/model/content-contract";
@@ -29,7 +29,7 @@ const subjectVisuals: Record<TestPrepSubjectKey, SubjectVisual> = {
     selectedLessonClass: "border-chemistry bg-chemistry/10 text-chemistry",
   },
   biology: {
-    icon: FlaskConical,
+    icon: Dna,
     iconClass: "bg-biology/10 text-biology",
     selectedLessonClass: "border-biology bg-biology/10 text-biology",
   },

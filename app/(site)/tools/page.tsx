@@ -1,4 +1,4 @@
-import { BookOpen, Bot, Calculator, ChevronLeft, Search, Video, Timer } from "lucide-react";
+import { BookOpen, Bot, Calculator, ChevronLeft, Search, Video, Timer, Ruler, Atom, Sigma } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
@@ -16,6 +16,9 @@ const tools = [
   { key: "ai", href: "/tools/ai", icon: Bot },
   { key: "weightedGrade", href: "/tools/weighted-grade", icon: Calculator },
   { key: "studyTimer", href: "/tools/study-timer", icon: Timer },
+  { key: "unitConverter", href: "/tools/unit-converter", icon: Ruler },
+  { key: "scientificCalculator", href: "/tools/scientific-calculator", icon: Sigma },
+  { key: "periodicTable", href: "/tools/periodic-table", icon: Atom },
 ] as const;
 
 export async function generateMetadata() {

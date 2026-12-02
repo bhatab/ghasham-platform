@@ -58,7 +58,8 @@ test("notes download captures the real test typography LaTeX options image and h
 test("AI tutor uses neutral tool icon compact growing composer typing replies and a real sliding drawer", () => {
   const tools = source("features/test-prep/components/runner/TrainingToolsPanel.tsx");
   assert.match(tools, /HandwritingBoard/);
-  assert.match(tools, /border border-border px-3/);
+  assert.match(tools, /min-w-10 items-center justify-center/);
+  assert.match(tools, /sm:px-3/);
   assert.match(tools, /<AiAssistantButton/);
   assert.match(source("components/ai/AiAssistantButton.tsx"), /<Bot className="size-4 shrink-0"/);
   assert.doesNotMatch(tools, /grid size-6 place-items-center rounded-lg bg-muted/);

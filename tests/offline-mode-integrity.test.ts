@@ -11,8 +11,8 @@ test("offline pages detect an unreachable app origin and invalidate stale shell 
   ]);
   assert.match(guard, /fetch\("\/api\/health",\s*\{[\s\S]*?cache: "no-store"/);
   assert.match(guard, /setInterval\(updateAvailability, 15000\)/);
-  assert.match(worker, /ghasham-app-shell-v2/);
-  assert.match(worker, /ghasham-static-assets-v2/);
+  assert.match(worker, /ghasham-app-shell-v3/);
+  assert.match(worker, /ghasham-static-assets-v3/);
 });
 
 test("offline exam schema and migration are additive and idempotency is database-enforced", async () => {

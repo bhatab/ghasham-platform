@@ -52,7 +52,7 @@ test("every app page declares page metadata", () => {
 test("Arabic SEO titles match the visible navigation/page names", () => {
   const messages = JSON.parse(read("messages/ar.json"));
   assert.equal(messages.Seo.home.title, "منصة أ. غشام التعليمية");
-  assert.equal(messages.Seo.books.title, "صندوقي");
+  assert.equal(messages.Seo.books.title, "كتبي");
   assert.equal(messages.Seo.lessons.title, "شروحاتي");
   assert.equal(messages.Home.foundationTitle, "كتب التأسيس");
   assert.equal(messages.Home.collectionsTitle, "كتب التجميعات");

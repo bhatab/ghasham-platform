@@ -1,7 +1,7 @@
 "use client";
 
-import { Coffee, Pause, Play, RotateCcw, SkipForward, TimerReset, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useMemo, useReducer } from "react";
+import { Coffee, Pause, Play, RotateCcw, SkipForward, TimerReset, Volume2, VolumeX, TreePine } from "lucide-react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
 type PresetKey = "pomodoro" | "focus" | "deep" | "custom";
@@ -130,16 +130,68 @@ function formatClock(totalSeconds: number) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
+type StudyRecord = { date: string; minutes: number };
+const HISTORY_KEY = "ghasham-study-history-v1";
+
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 
 export default function StudyTimer() {
   const t = useTranslations("Tools.studyTimer");
   const [state, dispatch] = useReducer(reducer, initialState);
+  const [showStats, setShowStats] = useState(false);
+  const [history, setHistory] = useState<StudyRecord[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const previousRounds = useRef(0);
   const durations = durationsFor(state);
   const phaseDurationSeconds = durations[state.phase] * 60;
   const progress = useMemo(() => {
     if (phaseDurationSeconds <= 0) return 0;
     return Math.min(100, Math.max(0, ((phaseDurationSeconds - state.remainingSeconds) / phaseDurationSeconds) * 100));
   }, [phaseDurationSeconds, state.remainingSeconds]);
+
+  useEffect(() => {
+    if (!showStats) {
+      return;
+    }
+    const handle = window.setTimeout(() => {
+      try {
+        const saved: unknown = JSON.parse(window.localStorage.getItem(HISTORY_KEY) ?? "[]");
+        if (Array.isArray(saved)) setHistory(saved.filter((item): item is StudyRecord => Boolean(item && typeof item.date === "string" && Number.isFinite(item.minutes))));
+      } catch { /* A damaged local history does not affect timer use. */ }
+      setHistoryLoaded(true);
+    }, 0);
+    return () => window.clearTimeout(handle);
+  }, [showStats]);
+
+  useEffect(() => {
+    if (!historyLoaded || !showStats) {
+      previousRounds.current = state.completedFocusSessions;
+      return;
+    }
+    if (state.completedFocusSessions > previousRounds.current) {
+      const count = state.completedFocusSessions - previousRounds.current;
+      setHistory((current) => {
+        const next = [...current, ...Array.from({ length: count }, () => ({ date: localDateKey(new Date()), minutes: durations.focus }))].slice(-500);
+        try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch { /* Storage may be unavailable or full. */ }
+        return next;
+      });
+    }
+    previousRounds.current = state.completedFocusSessions;
+  }, [durations.focus, historyLoaded, showStats, state.completedFocusSessions]);
+
+  const week = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, offset) => {
+      const date = new Date(); date.setDate(date.getDate() - (6 - offset));
+      const key = localDateKey(date);
+      const records = history.filter((item) => item.date === key);
+      return { key, minutes: records.reduce((sum, item) => sum + item.minutes, 0), rounds: records.length };
+    });
+    return { days, minutes: days.reduce((sum, day) => sum + day.minutes, 0), rounds: days.reduce((sum, day) => sum + day.rounds, 0) };
+  }, [history]);
+  const trees = Math.floor(week.minutes / 60);
 
   useEffect(() => {
     if (!state.running) return;
@@ -248,6 +300,16 @@ export default function StudyTimer() {
             <Stat label={t("focusedMinutes")} value={`${Math.floor(state.focusedSeconds / 60)} ${t("minuteUnit")}`} />
             <Stat label={t("completedSessions")} value={String(state.completedFocusSessions)} />
           </div>
+        </section>
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <label className="flex cursor-pointer items-center gap-3 text-sm font-black"><input type="checkbox" checked={showStats} onChange={(event) => setShowStats(event.target.checked)} className="size-4 accent-[var(--brand)]" />{t("statsToggle")}</label>
+          {showStats && <div className="mt-5 border-t border-border pt-4">
+            <h2 className="font-black">{t("weeklyStats")}</h2>
+            <div className="mt-3 grid grid-cols-2 gap-3"><Stat label={t("weeklyMinutes")} value={String(week.minutes)} /><Stat label={t("weeklyRounds")} value={String(week.rounds)} /></div>
+            <div className="mt-4 flex h-24 items-end gap-1" aria-label={t("weeklyStats")}>{week.days.map((day) => <div key={day.key} title={`${day.key}: ${day.minutes}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><div className="w-full min-h-1 rounded-t bg-brand" style={{ height: `${Math.max(4, week.minutes ? day.minutes / Math.max(...week.days.map((d) => d.minutes), 1) * 88 : 4)}%` }} /><span className="text-[9px] text-muted-foreground">{day.key.slice(8)}</span></div>)}</div>
+            <div className="mt-5 rounded-xl bg-emerald-500/10 p-4"><h3 className="flex items-center gap-2 text-sm font-black"><TreePine className="size-4 text-emerald-600" />{t("forestTitle")}</h3>{trees ? <div className="mt-3 flex flex-wrap gap-2" aria-label={`${trees} ${t("trees")}`}>{Array.from({ length: Math.min(trees, 36) }, (_, index) => <TreePine key={index} className="size-6 text-emerald-600" />)}<span className="self-center text-xs font-bold">{trees} {t("trees")}</span></div> : <p className="mt-2 text-xs text-muted-foreground">{t("forestEmpty")}</p>}</div>
+            <p className="mt-3 text-[11px] text-muted-foreground">{t("localHistoryNote")}</p>
+          </div>}
         </section>
       </aside>
     </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Atom, Beaker, Calculator, ChevronLeft, FlaskConical, PlayCircle } from "lucide-react";
+import { Atom, Beaker, Calculator, ChevronLeft, Dna, PlayCircle } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import type { BookSubject } from "@/app/generated/prisma/enums";
@@ -18,7 +18,7 @@ const SUBJECTS: Subject[] = [
   { key: "math", icon: Calculator, color: "bg-math", soft: "bg-math/10 text-math" },
   { key: "physics", icon: Atom, color: "bg-physics", soft: "bg-physics/10 text-physics" },
   { key: "chemistry", icon: Beaker, color: "bg-chemistry", soft: "bg-chemistry/10 text-chemistry" },
-  { key: "biology", icon: FlaskConical, color: "bg-biology", soft: "bg-biology/10 text-biology" },
+  { key: "biology", icon: Dna, color: "bg-biology", soft: "bg-biology/10 text-biology" },
 ];
 
 export default async function LessonsPage() {

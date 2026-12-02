@@ -46,7 +46,7 @@ export function TrainingQuestionCard({
     <>
       <div className="p-5 sm:p-7">
         {question ? (
-          <div className="mx-auto max-w-4xl">
+          <div className="relative isolate mx-auto max-w-4xl">
             <div className={cn("grid items-start gap-5", question.imageUrl && "sm:grid-cols-[minmax(0,1fr)_220px]") }>
               <div className="text-lg font-black leading-9 sm:text-xl"><QuestionContent content={question.promptContent} fallbackText={question.prompt} /></div>
               {question.imageUrl && (
@@ -57,6 +57,7 @@ export function TrainingQuestionCard({
               )}
             </div>
 
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[22%] z-30 flex justify-center opacity-[0.10] dark:opacity-[0.14]"><Image src="/brand/logo.svg" alt="" width={220} height={100} className="h-auto w-36 object-contain dark:hidden sm:w-48"/><Image src="/brand/logo-white.svg" alt="" width={220} height={100} className="hidden h-auto w-36 object-contain dark:block sm:w-48"/></div>
             <div className="mt-6 grid gap-3">
               {question.options.map((option, index) => {
                 const selected = answer?.selectedDisplayIndex === index;

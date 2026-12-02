@@ -36,11 +36,14 @@ export function LessonPlayerPanel(props: Props) {
 
   useEffect(() => {
     if (!playableVideos.length) return;
-    try {
-      const stored = localStorage.getItem(`ghasham:selected-instructor:${props.lessonId}`);
-      if (stored && playableVideos.some((video) => video.id === stored)) setSelectedVideoId(stored);
-      else if (defaultVideo) setSelectedVideoId(defaultVideo.id);
-    } catch { if (defaultVideo) setSelectedVideoId(defaultVideo.id); }
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const stored = localStorage.getItem(`ghasham:selected-instructor:${props.lessonId}`);
+        if (stored && playableVideos.some((video) => video.id === stored)) setSelectedVideoId(stored);
+        else if (defaultVideo) setSelectedVideoId(defaultVideo.id);
+      } catch { if (defaultVideo) setSelectedVideoId(defaultVideo.id); }
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [defaultVideo, playableVideos, props.lessonId]);
 
   return <div className="space-y-3">

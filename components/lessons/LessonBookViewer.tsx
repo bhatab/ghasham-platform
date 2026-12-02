@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { BookOpen, Eraser, LoaderCircle, Minus, Pencil, Plus, X } from "lucide-react";
 import { getDocument, GlobalWorkerOptions, type PDFDocumentLoadingTask, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist";
 import { useTranslations } from "next-intl";
@@ -83,7 +83,7 @@ export function LessonBookViewer({
     const observer = new ResizeObserver(([entry]) => setHostWidth(entry.contentRect.width));
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [loading, error]);
 
   useEffect(() => {
     if (!document || !canvasRef.current || !hostWidth) return;
@@ -97,7 +97,7 @@ export function LessonBookViewer({
       const viewport = pdfPage.getViewport({ scale });
       const outputScale = Math.min(window.devicePixelRatio || 1, 2);
       const canvas = canvasRef.current;
-      if (!canvas) return;
+      if (!canvas || cancelled) return;
       if (!canvas.getContext("2d", { alpha: false })) throw new Error("CANVAS_UNAVAILABLE");
       canvas.width = Math.floor(viewport.width * outputScale);
       canvas.height = Math.floor(viewport.height * outputScale);
@@ -125,6 +125,7 @@ export function LessonBookViewer({
   };
   const moveStroke = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (eraser) {
+      if (!event.currentTarget.hasPointerCapture(event.pointerId) || !(event.buttons & 1)) return;
       const rect = event.currentTarget.getBoundingClientRect();
       const [x, y] = [((event.clientX - rect.left) / rect.width) * 1000, ((event.clientY - rect.top) / rect.height) * 1000];
       setStrokes((current) => current.filter((stroke) => stroke.page !== page || !stroke.points.some(([px, py]) => Math.hypot(px - x, py - y) < 25)));
@@ -178,7 +179,10 @@ export function LessonBookViewer({
   };
 
   const pageStrokes = strokes.filter((stroke) => stroke.page === page);
-  useEffect(() => { setPageInput(String(page)); }, [page]);
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setPageInput(String(page)));
+    return () => window.cancelAnimationFrame(frame);
+  }, [page]);
   const commitPage = () => {
     const next = Number(pageInput);
     if (Number.isInteger(next)) setPage(Math.max(1, Math.min(pageCount || 1, next)));
@@ -192,7 +196,7 @@ export function LessonBookViewer({
     <button type="button" title={t("zoomIn")} disabled={zoom >= 3.5} onClick={() => setZoom((value) => Math.min(3.5, value + 0.1))} className="grid size-9 place-items-center rounded-xl border border-border hover:bg-muted disabled:opacity-40"><Plus className="size-4"/></button>
     <span className="mx-1 h-6 w-px bg-border" />
     <button type="button" aria-pressed={pen} title={t("penTool")} onClick={() => { setPen((value) => !value); setEraser(false); }} className={`grid size-9 place-items-center rounded-xl border transition ${pen ? "border-brand bg-brand text-white" : "border-border hover:bg-muted"}`}><Pencil className="size-4"/></button>
-    <button type="button" aria-pressed={eraser} title={t("eraserTool")} onClick={() => { setEraser(true); setPen(false); }} className={`grid size-9 place-items-center rounded-xl border transition ${eraser ? "border-brand bg-brand text-white" : "border-border hover:bg-muted"}`}><Eraser className="size-4"/></button>
+    <button type="button" aria-pressed={eraser} title={t("eraserTool")} onClick={() => { setEraser((value) => !value); setPen(false); }} className={`grid size-9 place-items-center rounded-xl border transition ${eraser ? "border-brand bg-brand text-white" : "border-border hover:bg-muted"}`}><Eraser className="size-4"/></button>
     <ColorPickerPopover value={penColor} onChange={setPenColor} label={t("penColor")}/>
   </div>;
 

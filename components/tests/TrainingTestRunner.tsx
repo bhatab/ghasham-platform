@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
-  BookMarked,
+  Box,
   ChevronDown,
-  CircleHelp,
+  Video,
   Flag,
   Maximize2,
   Minimize2,
@@ -677,7 +677,7 @@ export default function TrainingTestRunner({
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
         <div className="flex h-16 w-full items-center gap-4 px-4 sm:px-6 xl:px-8">
           <Link href={homeHref} className="shrink-0" aria-label={copyT("backAria")}>
-            <Image src="/brand/logo.svg" alt={copyT("logoAlt")} width={82} height={38} className="h-9 w-auto object-contain" priority />
+            <Image src="/brand/logo.svg" alt={copyT("logoAlt")} width={82} height={38} className="h-9 w-auto object-contain dark:hidden" priority /><Image src="/brand/logo-white.svg" alt="" width={82} height={38} className="hidden h-9 w-auto object-contain dark:block" priority />
           </Link>
           <div className="min-w-0 flex-1 border-s border-border ps-4">
             {editingTitle ? (
@@ -707,7 +707,6 @@ export default function TrainingTestRunner({
 
       <div className="grid w-full gap-5 p-4 sm:p-6 xl:p-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="relative order-last h-max min-w-0 self-start overflow-hidden rounded-3xl border border-border bg-card shadow-sm lg:order-first">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 grid place-items-center opacity-[0.055] dark:opacity-[0.075]"><Image src="/brand/logo.svg" alt="" width={220} height={120} className="h-auto w-40 object-contain dark:hidden sm:w-52"/><Image src="/brand/logo-white.svg" alt="" width={220} height={120} className="hidden h-auto w-40 object-contain dark:block sm:w-52"/></div>
           <div className="relative z-10">
           <div className="flex w-full items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6" style={{ direction: "ltr" }}>
             <div dir={isArabicLocale(locale) ? "rtl" : "ltr"} className="flex min-w-0 flex-wrap items-center justify-end gap-2">
@@ -725,10 +724,10 @@ export default function TrainingTestRunner({
                 <>
                   <DropdownMenu onOpenChange={(open) => { if (open && questionId) void loadReviewBoxes(questionId); }}>
                     <DropdownMenuTrigger asChild>
-                      <button type="button" disabled={!questionId} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", reviewBoxes.some((box) => box.containsQuestion) ? "border-brand/35 bg-brand/5 text-brand" : "border-border hover:bg-muted")}>
-                        <BookMarked className="size-4" />{copyT("reviewBox")}
+                      <button type="button" disabled={!questionId} className={cn("inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-black transition sm:px-3", reviewBoxes.some((box) => box.containsQuestion) ? "border-brand/35 bg-brand/5 text-brand" : "border-border hover:bg-muted")}>
+                        <Box className="size-4 shrink-0" /><span className="sr-only sm:not-sr-only">{copyT("reviewBox")}</span>
                         {reviewBoxes.some((box) => box.containsQuestion) && <span className="rounded-md bg-brand/10 px-1.5 py-0.5 text-[9px]">{reviewBoxes.filter((box) => box.containsQuestion).length}</span>}
-                        <ChevronDown className="size-3.5 opacity-60" />
+                        <ChevronDown className="hidden size-3.5 opacity-60 sm:block" />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent dir={isArabicLocale(locale) ? "rtl" : "ltr"} align="start" className="w-72">
@@ -756,10 +755,10 @@ export default function TrainingTestRunner({
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <button type="button" disabled={!currentQuestion?.hasExplanation} onClick={() => setExplanationOpen(true)} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border border-border px-3 text-xs font-black transition", currentQuestion?.hasExplanation ? "text-foreground hover:bg-muted" : "cursor-not-allowed text-muted-foreground opacity-45")}><CircleHelp className="size-4" />{copyT("explanation")}</button>
+                  <button type="button" disabled={!currentQuestion?.hasExplanation} onClick={() => setExplanationOpen(true)} className={cn("inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-border px-2 text-xs font-black transition sm:px-3", currentQuestion?.hasExplanation ? "text-foreground hover:bg-muted" : "cursor-not-allowed text-muted-foreground opacity-45")}><Video className="size-4 shrink-0" /><span className="sr-only sm:not-sr-only">{copyT("explanation")}</span></button>
                 </>
               ) : null}
-              <button type="button" onClick={toggleFlag} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", questionId && flags[questionId] ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-muted")}><Flag className="size-4" />{copyT("flag")}</button>
+              <button type="button" onClick={toggleFlag} className={cn("inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-black transition sm:px-3", questionId && flags[questionId] ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-muted")}><Flag className="size-4 shrink-0" /><span className="sr-only sm:not-sr-only">{copyT("flag")}</span></button>
             </div>
             <p dir={isArabicLocale(locale) ? "rtl" : "ltr"} className="shrink-0 text-xs font-black text-muted-foreground sm:text-sm">{copyT("questionNumber")} {currentPosition + 1} {copyT("of")} {initialSession.questionCount}</p>
           </div>

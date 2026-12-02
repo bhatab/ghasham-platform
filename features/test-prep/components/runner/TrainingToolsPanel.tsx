@@ -128,7 +128,7 @@ export function TrainingToolsPanel({
       {showCoach && (
         <AiAssistantButton
           assistantName={assistantName}
-          askLabel={t("askCoach")}
+          askLabel={t("askCoach")} compact
           onClick={openCoach}
           disabled={disabled || !questionId}
         />
@@ -137,9 +137,9 @@ export function TrainingToolsPanel({
         type="button"
         onClick={() => setPanel("notes")}
         disabled={disabled || !questionId}
-        className="inline-flex h-9 items-center gap-2 rounded-xl border border-border px-3 text-xs font-black transition hover:bg-muted disabled:opacity-50"
+        className="inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-border px-2 text-xs font-black transition hover:bg-muted disabled:opacity-50 sm:px-3"
       >
-        <NotebookPen className="size-4" />{t("notes")}
+        <NotebookPen className="size-4" /><span className="sr-only sm:not-sr-only">{t("notes")}</span>
       </button>
 
       <HandwritingBoard

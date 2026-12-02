@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Download, LoaderCircle, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -16,15 +16,14 @@ export function OfflineVideoButton({ video }: { video: OfflineVideoDownload }) {
   const [online, setOnline] = useState(true);
   const [progress, setProgress] = useState<{ downloaded: number; total: number | null } | null>(null);
 
-  const refresh = async () => setSaved(await getOfflineVideoInfo(video.videoId));
+  const refresh = useCallback(async () => setSaved(await getOfflineVideoInfo(video.videoId)), [video.videoId]);
   useEffect(() => {
-    setOnline(navigator.onLine);
     const update = () => setOnline(navigator.onLine);
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
-    void refresh();
-    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
-  }, [video.videoId, video.version]);
+    const frame = window.requestAnimationFrame(() => { setOnline(navigator.onLine); void refresh(); });
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, [refresh, video.version]);
   const installed = Boolean(saved);
   const percent = progress?.total ? Math.min(100, Math.floor(progress.downloaded / progress.total * 100)) : null;
 

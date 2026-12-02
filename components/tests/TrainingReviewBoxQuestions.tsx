@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { BookMarked, ChevronRight, Eye, EyeOff, Search, Trash2 } from "lucide-react";
+import { Box, ChevronRight, Eye, EyeOff, Search, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -143,7 +143,7 @@ export default function TrainingReviewBoxQuestions({ boxId, boxName, questions: 
               ))}
             </div>
           ) : (
-            <div className="grid min-h-56 place-items-center p-6 text-center"><div><BookMarked className="mx-auto size-8 text-muted-foreground/60" /><p className="mt-3 text-sm font-black text-muted-foreground">{copyT("empty")}</p></div></div>
+            <div className="grid min-h-56 place-items-center p-6 text-center"><div><Box className="mx-auto size-8 text-muted-foreground/60" /><p className="mt-3 text-sm font-black text-muted-foreground">{copyT("empty")}</p></div></div>
           )}
         </section>
       </section>

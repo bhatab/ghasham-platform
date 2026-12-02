@@ -34,9 +34,9 @@ test("lesson test can use questions from an explicitly linked copied curriculum"
 
 test("lesson and question explanation videos never autoplay", () => {
   const player = source("components/lessons/LessonPlayerPanel.tsx");
-  assert.match(player, /autoplay: 0/);
-  assert.match(player, /onReady:[\s\S]*player\.pauseVideo\(\)/);
-  assert.doesNotMatch(player, /onReady:[\s\S]{0,500}playVideo\(\)/);
-  assert.doesNotMatch(player, /onReady:[\s\S]{0,500}seekTo\(initialWatchedSeconds/);
-  assert.match(player, /if \(!started && resumeAtRef\.current > 3\)/);
+  assert.match(player, /<OpenCastPlayer/);
+  assert.doesNotMatch(player, /\bautoPlay\b|\bautoplay\b/);
+  const openCast = source("components/media/OpenCastPlayer.tsx");
+  assert.doesNotMatch(openCast, /<video[^>]*\bautoPlay\b/);
+  assert.match(openCast, /onClick=\{togglePlay\}/);
 });

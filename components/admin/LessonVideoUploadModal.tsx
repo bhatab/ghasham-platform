@@ -45,7 +45,10 @@ export function LessonVideoUploadModal({ lessonId, instructorId, hasVideo = fals
     }
   }, [instructorId, lessonId]);
 
-  useEffect(() => { void loadExisting(); }, [loadExisting]);
+  useEffect(() => {
+    const handle = window.setTimeout(() => { void loadExisting(); }, 0);
+    return () => window.clearTimeout(handle);
+  }, [loadExisting]);
 
   useEffect(() => {
     if (upload?.state !== "processing") return;

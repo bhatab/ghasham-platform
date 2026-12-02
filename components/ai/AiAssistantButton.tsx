@@ -5,6 +5,7 @@ interface AiAssistantButtonProps {
   askLabel: string;
   onClick: () => void;
   disabled?: boolean;
+  compact?: boolean;
 }
 
 export function AiAssistantName({ assistantName }: { assistantName: string }) {
@@ -17,18 +18,18 @@ export function AiAssistantName({ assistantName }: { assistantName: string }) {
 }
 
 /** Shared exam tutor trigger; only the assistant name gets the animated treatment. */
-export function AiAssistantButton({ assistantName, askLabel, onClick, disabled = false }: AiAssistantButtonProps) {
+export function AiAssistantButton({ assistantName, askLabel, onClick, disabled = false, compact = false }: AiAssistantButtonProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       aria-label={`${askLabel} ${assistantName}`}
-      className="ai-assistant-button inline-flex h-9 items-center gap-2 rounded-xl border border-border px-3 text-xs font-black transition hover:bg-muted disabled:opacity-50"
+      className={`ai-assistant-button inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-border px-2 text-xs font-black transition hover:bg-muted disabled:opacity-50 sm:px-3`}
     >
       <Bot className="size-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-      <span>{askLabel}</span>
-      <AiAssistantName assistantName={assistantName} />
+      <span className={compact ? "sr-only sm:not-sr-only" : undefined}>{askLabel}</span>
+      <span className={compact ? "sr-only sm:not-sr-only" : undefined}><AiAssistantName assistantName={assistantName} /></span>
     </button>
   );
 }

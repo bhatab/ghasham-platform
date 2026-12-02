@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { BookMarked, ChevronDown, CircleHelp, Flag, Maximize2, Minimize2, Pencil, Save, X } from "lucide-react";
+import { Box, ChevronDown, Video, Flag, Maximize2, Minimize2, Pencil, Save, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import QuestionExplanationModal from "@/components/tests/QuestionExplanationModal";
@@ -397,7 +397,7 @@ export default function FreeTestRunner({
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
         <div className="flex h-16 w-full items-center gap-4 px-4 sm:px-6 xl:px-8">
           <Link href="/free-content" className="shrink-0" aria-label={copyT("backAria")}>
-            <Image src="/brand/logo.svg" alt={copyT("logoAlt")} width={82} height={38} className="h-9 w-auto object-contain" priority />
+            <Image src="/brand/logo.svg" alt={copyT("logoAlt")} width={82} height={38} className="h-9 w-auto object-contain dark:hidden" priority /><Image src="/brand/logo-white.svg" alt="" width={82} height={38} className="hidden h-9 w-auto object-contain dark:block" priority />
           </Link>
           <div className="min-w-0 flex-1 border-s border-border ps-4">
             {editingTitle ? (
@@ -445,10 +445,10 @@ export default function FreeTestRunner({
                   {authenticated ? (
                     <DropdownMenu onOpenChange={(open) => { if (open && currentMetadata?.questionId) void loadReviewBoxes(currentMetadata.questionId); }}>
                       <DropdownMenuTrigger asChild>
-                        <button type="button" disabled={!currentMetadata?.questionId} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", reviewBoxes.some((box) => box.containsQuestion) ? "border-brand/35 bg-brand/5 text-brand" : "border-border hover:bg-muted")}>
-                          <BookMarked className="size-4" />{copyT("reviewBox")}
+                        <button type="button" disabled={!currentMetadata?.questionId} className={cn("inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-black transition sm:px-3", reviewBoxes.some((box) => box.containsQuestion) ? "border-brand/35 bg-brand/5 text-brand" : "border-border hover:bg-muted")}>
+                          <Box className="size-4 shrink-0" /><span className="sr-only sm:not-sr-only">{copyT("reviewBox")}</span>
                           {reviewBoxes.some((box) => box.containsQuestion) && <span className="rounded-md bg-brand/10 px-1.5 py-0.5 text-[9px]">{reviewBoxes.filter((box) => box.containsQuestion).length}</span>}
-                          <ChevronDown className="size-3.5 opacity-60" />
+                          <ChevronDown className="hidden size-3.5 opacity-60 sm:block" />
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent dir={isArabicLocale(locale) ? "rtl" : "ltr"} align="start" className="w-72">
@@ -469,13 +469,13 @@ export default function FreeTestRunner({
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : null}
-                  <button type="button" disabled={!currentQuestion?.hasExplanation} onClick={() => setExplanationOpen(true)} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border border-border px-3 text-xs font-black transition", currentQuestion?.hasExplanation ? "text-foreground hover:bg-muted" : "cursor-not-allowed text-muted-foreground opacity-45")}>
-                    <CircleHelp className="size-4" />{copyT("explanation")}
+                  <button type="button" disabled={!currentQuestion?.hasExplanation} onClick={() => setExplanationOpen(true)} className={cn("inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-border px-2 text-xs font-black transition sm:px-3", currentQuestion?.hasExplanation ? "text-foreground hover:bg-muted" : "cursor-not-allowed text-muted-foreground opacity-45")}>
+                    <Video className="size-4 shrink-0" /><span className="sr-only sm:not-sr-only">{copyT("explanation")}</span>
                   </button>
                 </>
               ) : null}
-              <button type="button" onClick={toggleFlag} className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition", currentQuestionId && flags[currentQuestionId] ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-muted")}>
-                <Flag className="size-4" />{copyT("flag")}
+              <button type="button" onClick={toggleFlag} className={cn("inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-black transition sm:px-3", currentQuestionId && flags[currentQuestionId] ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-muted")}>
+                <Flag className="size-4 shrink-0" /><span className="sr-only sm:not-sr-only">{copyT("flag")}</span>
               </button>
             </div>
             <p dir={isArabicLocale(locale) ? "rtl" : "ltr"} className="shrink-0 text-xs font-black text-muted-foreground sm:text-sm">{copyT("questionNumber")} {currentPosition + 1} {copyT("of")} {questionIds.length}</p>

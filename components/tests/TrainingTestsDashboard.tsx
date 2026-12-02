@@ -9,11 +9,11 @@ import {
   Atom,
   BarChart3,
   Beaker,
-  BookMarked,
+  Box,
   Calculator,
   ChevronLeft,
   Clock3,
-  FlaskConical,
+  Dna,
   History,
   ListChecks,
   Plus,
@@ -89,7 +89,7 @@ const SUBJECTS: Array<{
   { key: "math", icon: Calculator, soft: "bg-math/10 text-math" },
   { key: "physics", icon: Atom, soft: "bg-physics/10 text-physics" },
   { key: "chemistry", icon: Beaker, soft: "bg-chemistry/10 text-chemistry" },
-  { key: "biology", icon: FlaskConical, soft: "bg-biology/10 text-biology" },
+  { key: "biology", icon: Dna, soft: "bg-biology/10 text-biology" },
 ];
 
 function revealModeFromCookie() {
@@ -177,7 +177,7 @@ export default function TrainingTestsDashboard({ initialTests, initialReviewBoxe
     },
     {
       key: "reviewBoxes",
-      icon: BookMarked,
+      icon: Box,
       entries: reviewBoxes.slice(0, 3).map((box) => ({ title: box.name, meta: `${box.questionCount} ${copyT("boxQuestions")}`, href: `/tests/training/review-boxes/${box.id}` })),
     },
   ];
