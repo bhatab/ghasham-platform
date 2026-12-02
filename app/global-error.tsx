@@ -4,6 +4,7 @@ import "./globals.css";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import * as Sentry from "@sentry/nextjs";
 
 import { ErrorShell } from "@/components/errors/ErrorShell";
 import { getGlobalErrorMessages } from "@/i18n/bootstrap";
@@ -19,6 +20,7 @@ export default function GlobalError({
   const [reference, setReference] = useState<string | null>(error.digest ? `ERR-${error.digest}` : null);
 
   useEffect(() => {
+    Sentry.captureException(error);
     fetch("/api/errors/report", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
