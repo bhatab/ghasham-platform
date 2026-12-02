@@ -1,6 +1,7 @@
 import { networkInterfaces } from "node:os";
 
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const configuredDevOrigins = (process.env.NEXT_ALLOWED_DEV_ORIGINS ?? "")
@@ -20,9 +21,12 @@ const allowedDevOrigins = Array.from(
 const hlsGatewayOrigin = (() => {
   try { return new URL(process.env.HLS_GATEWAY_PUBLIC_URL ?? "").origin; } catch { return ""; }
 })();
+const sentryIngestOrigin = (() => {
+  try { return new URL(process.env.NEXT_PUBLIC_SENTRY_DSN ?? "").origin; } catch { return ""; }
+})();
 // The browser must never contact Opencast directly; all manifests and segments
 // go through the signed HLS gateway. Keep upstream origins server-side only.
-const browserMediaOrigins = Array.from(new Set([hlsGatewayOrigin].filter(Boolean)));
+const browserServiceOrigins = Array.from(new Set([hlsGatewayOrigin, sentryIngestOrigin].filter(Boolean)));
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -35,8 +39,8 @@ const contentSecurityPolicy = [
   "font-src 'self' data: https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
   "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
-  `connect-src 'self' ${browserMediaOrigins.join(" ")}`,
-  `media-src 'self' blob: ${browserMediaOrigins.join(" ")}`,
+  `connect-src 'self' ${browserServiceOrigins.join(" ")}`,
+  `media-src 'self' blob: ${hlsGatewayOrigin}`,
   "worker-src 'self' blob:",
 ].join("; ");
 
@@ -102,4 +106,8 @@ const nextConfig: NextConfig = {
 };
 
 const withNextIntl = createNextIntlPlugin();
-export default withNextIntl(nextConfig);
+export default withSentryConfig(withNextIntl(nextConfig), {
+  telemetry: false,
+  silent: true,
+  sourcemaps: { disable: "disable-upload" },
+});
