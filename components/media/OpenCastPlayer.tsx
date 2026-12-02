@@ -78,17 +78,43 @@ export function OpenCastPlayer({ videoId, startSeconds = 0, endSeconds = null, l
         const displayName = payload.watermark?.name?.trim();
         const phone = payload.watermark?.phone ? phoneForWatermark(payload.watermark.phone) : "";
         setWatermark([displayName, phone].filter(Boolean).join(" · "));
-        const shaka = (await import("shaka-player")).default;
-        shaka.polyfill.installAll();
-        if (!shaka.Player.isBrowserSupported()) throw new Error("Unsupported browser");
-        const player = new shaka.Player();
-        playerRef.current = player;
-        await player.attach(video);
-        player.configure({ streaming: { retryParameters: { maxAttempts: 4 }, alwaysStreamText: false } });
-        player.addEventListener("error", () => setError(true));
-        await player.load(source.url);
-        if (disposed) { await player.destroy(); return; }
-        const tracks = player.getVariantTracks().map((track) => ({ id: track.id, height: track.height, bandwidth: track.bandwidth, active: track.active }));
+        const isAdaptiveSource = /mpegurl|dash\+xml/i.test(source.mimeType);
+        let player: import("shaka-player").default.Player | null = null;
+        if (isAdaptiveSource) {
+          const shaka = (await import("shaka-player")).default;
+          shaka.polyfill.installAll();
+          if (!shaka.Player.isBrowserSupported()) throw new Error("Unsupported browser");
+          player = new shaka.Player();
+          playerRef.current = player;
+          await player.attach(video);
+          player.configure({ streaming: { retryParameters: { maxAttempts: 4 }, alwaysStreamText: false } });
+          player.addEventListener("error", () => setError(true));
+          await player.load(source.url);
+        } else if (/video\/mp4/i.test(source.mimeType) || /\.mp4(?:$|[?#])/i.test(source.url)) {
+          // OpenCast may publish only a progressive MP4 when straight-to-
+          // publishing is selected. Keep it behind the signed gateway and let
+          // the browser's native media pipeline play it; Shaka expects an
+          // adaptive HLS/DASH manifest and cannot use this as one.
+          video.src = source.url;
+          await new Promise<void>((resolve, reject) => {
+            const cleanup = () => {
+              video.removeEventListener("loadedmetadata", onLoaded);
+              video.removeEventListener("error", onError);
+            };
+            const onLoaded = () => { cleanup(); resolve(); };
+            const onError = () => { cleanup(); reject(new Error("MP4 media failed to load")); };
+            video.addEventListener("loadedmetadata", onLoaded, { once: true });
+            video.addEventListener("error", onError, { once: true });
+            video.load();
+          });
+        } else {
+          throw new Error("Unsupported media source");
+        }
+        if (disposed) {
+          if (player) await player.destroy();
+          return;
+        }
+        const tracks = player?.getVariantTracks().map((track) => ({ id: track.id, height: track.height, bandwidth: track.bandwidth, active: track.active })) ?? [];
         setVariants(tracks);
         video.currentTime = Math.max(startSeconds, initialWatchedSeconds);
         setDuration(endSeconds ?? video.duration ?? payload.durationSeconds ?? 0);
@@ -107,11 +133,30 @@ export function OpenCastPlayer({ videoId, startSeconds = 0, endSeconds = null, l
             if (!nextSource || disposed) return;
             const position = video.currentTime;
             const wasPlaying = !video.paused;
-            await player.load(nextSource.url, position);
+            const activePlayer = playerRef.current;
+            if (activePlayer) {
+              await activePlayer.load(nextSource.url, position);
+            } else {
+              // Renew the expiring signed grant for progressive MP4 playback
+              // without losing the student's position or play state.
+              video.src = nextSource.url;
+              await new Promise<void>((resolve, reject) => {
+                const cleanup = () => {
+                  video.removeEventListener("loadedmetadata", onLoaded);
+                  video.removeEventListener("error", onError);
+                };
+                const onLoaded = () => { cleanup(); resolve(); };
+                const onError = () => { cleanup(); reject(new Error("MP4 renewal failed")); };
+                video.addEventListener("loadedmetadata", onLoaded, { once: true });
+                video.addEventListener("error", onError, { once: true });
+                video.load();
+              });
+              video.currentTime = position;
+            }
             if (disposed) return;
             lastRenewalAt = Date.now();
             setDownloadUrl(nextPayload.downloadUrl ?? null);
-            setVariants(player.getVariantTracks().map((track) => ({ id: track.id, height: track.height, bandwidth: track.bandwidth, active: track.active })));
+            setVariants(activePlayer?.getVariantTracks().map((track) => ({ id: track.id, height: track.height, bandwidth: track.bandwidth, active: track.active })) ?? []);
             if (wasPlaying) await video.play();
           } catch {
             // Leave the current media session alone and retry at the next
@@ -163,6 +208,7 @@ export function OpenCastPlayer({ videoId, startSeconds = 0, endSeconds = null, l
       const player = playerRef.current;
       playerRef.current = null;
       if (player) void player.destroy();
+      else { video.pause(); video.removeAttribute("src"); video.load(); }
     };
   }, [endSeconds, initialWatchedSeconds, moveWatermark, saveProgress, startSeconds, trackProgress, videoId]);
 
