@@ -23,7 +23,7 @@ test("tools dashboard exposes course tools and free content without noisy card d
   assert.match(dashboard, /key === "freeContent"/);
   assert.doesNotMatch(dashboard, /cardDescription/);
   assert.match(dashboard, /assistantName/);
-  const header = read("components/Header.tsx");
+  const header = read("components/header.tsx");
   assert.match(header, /tools: "\/tools"/);
   assert.match(header, /const toolsActive = pathname === futureLinks\.tools/);
   assert.match(header, /desktopNavClass\(toolsActive\)/);

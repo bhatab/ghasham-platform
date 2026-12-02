@@ -103,5 +103,5 @@ test("free books force admin to choose upload or external URL", () => {
 });
 
 test("header routes free content to the dedicated section", () => {
-  assert.match(source("components/Header.tsx"), /freeContent: "\/free-content"/);
+  assert.match(source("components/header.tsx"), /freeContent: "\/free-content"/);
 });

@@ -46,7 +46,7 @@ test("search indexing stays focused on public landing content", () => {
 
 test("platform logos no longer depend on the legacy remote logo asset", () => {
   for (const path of [
-    "components/Header.tsx",
+    "components/header.tsx",
     "components/Footer.tsx",
     "components/admin/AdminSidebar.tsx",
     "components/errors/ErrorShell.tsx",

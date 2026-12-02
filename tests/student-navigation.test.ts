@@ -7,7 +7,7 @@ const read = (path: string) => readFile(`${root}/${path}`, "utf8");
 
 test("signed-in course navigation is personal and guest navigation only offers Shop and Free Content", async () => {
   const [header, layout, messages, arabicMessages] = await Promise.all([
-    read("components/Header.tsx"),
+    read("components/header.tsx"),
     read("app/(site)/layout.tsx"),
     read("messages/en.json").then(JSON.parse),
     read("messages/ar.json").then(JSON.parse),
@@ -47,7 +47,7 @@ test("signed-in course navigation is personal and guest navigation only offers S
 test("online navigation stays client-side and offline navigation can use the cached document shell", async () => {
   const [link, header, offlinePage] = await Promise.all([
     read("components/OfflineAwareLink.tsx"),
-    read("components/Header.tsx"),
+    read("components/header.tsx"),
     read("app/(site)/offline/page.tsx"),
   ]);
   assert.match(link, /import Link from "next\/link"/);

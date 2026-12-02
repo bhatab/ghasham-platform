@@ -13,7 +13,9 @@ const publicVariables = [
 test("public configuration is present at both build and runtime", () => {
   const compose = read("compose.yaml");
   const dockerfile = read("Dockerfile");
-  const example = read(".env.docker.example");
+  // .env.docker.example is intentionally gitignored because local deployments
+  // may customize it; CI validates the tracked, secret-free template instead.
+  const example = read(".env.example");
   for (const name of publicVariables) {
     const composeEntry = `${name}: \${${name}:-}`;
     assert.equal(compose.split(composeEntry).length - 1, 2, `${name} must be passed at build and runtime`);

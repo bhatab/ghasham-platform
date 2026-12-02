@@ -25,7 +25,7 @@ test("homepage is calm, telegram-forward, and uses content-first cards", () => {
 });
 
 test("header switches to the white brand logo in dark mode", () => {
-  const source = read("components/Header.tsx");
+  const source = read("components/header.tsx");
   assert.match(source, /src="\/brand\/logo\.svg"/);
   assert.match(source, /src="\/brand\/logo-white\.svg"/);
   assert.match(source, /dark:hidden/);
