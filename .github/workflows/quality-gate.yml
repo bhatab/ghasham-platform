@@ -19,7 +19,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
       - name: Configure build-only environment
         run: |
           echo 'DATABASE_URL=mysql://user:password@127.0.0.1:3306/database' >> "$GITHUB_ENV"
