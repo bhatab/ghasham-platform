@@ -2,7 +2,7 @@
 
 import { ChevronDown, Save } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { RefObject, UIEventHandler } from "react";
+import { useEffect, useState, type RefObject, type UIEventHandler } from "react";
 
 import { RunnerStat } from "@/features/test-prep/components/runner/RunnerStat";
 import type { LocalAnswer } from "@/features/test-prep/components/runner/types";
@@ -32,6 +32,8 @@ export function QuestionNavigator({
   saveExitLabel,
   showSaveExitIcon = true,
   onFinish,
+  timeLabel,
+  timeValue,
 }: {
   questionIds: string[];
   positionOffset?: number;
@@ -56,22 +58,35 @@ export function QuestionNavigator({
   saveExitLabel?: string;
   showSaveExitIcon?: boolean;
   onFinish: () => void;
+  timeLabel?: string;
+  timeValue?: string;
 }) {
   const t = useTranslations("TestPrep.ui.runner");
+  const [listOpen, setListOpen] = useState(false);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const update = () => setListOpen(desktop.matches);
+    update();
+    desktop.addEventListener("change", update);
+    return () => desktop.removeEventListener("change", update);
+  }, []);
 
   return (
-    <aside className="h-max rounded-3xl border border-border bg-card p-5 shadow-sm lg:sticky lg:top-[84px]">
-      <h2 className="text-base font-black">{t("panel")}</h2>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <RunnerStat label={t("total")} value={String(questionIds.length)} />
-        <RunnerStat label={t("answered")} value={String(answeredCount)} />
-        <RunnerStat label={t("left")} value={String(unansweredCount)} />
-        <RunnerStat label={t("flagged")} value={String(flaggedCount)} />
+    <aside className="order-first h-max rounded-3xl border border-border bg-card p-3 shadow-sm sm:p-5 lg:order-last lg:sticky lg:top-[84px]">
+      <h2 className="mb-2 hidden text-base text-center font-black sm:block">{t("panel")}</h2>
+      {timeLabel && timeValue && <div className="mb-2 rounded-xl border border-border bg-background px-3 py-2 text-center sm:hidden"><span className="text-xs font-bold text-muted-foreground">{timeLabel}</span><span className="ms-2 text-sm font-black tabular-nums">{timeValue}</span></div>}
+      <div className="grid grid-cols-4 gap-1.5 sm:mt-4 sm:gap-2">
+        <RunnerStat label={t("total")} value={String(questionIds.length)} centered />
+        <RunnerStat label={t("answeredShort")} value={String(answeredCount)} centered />
+        <RunnerStat label={t("leftShort")} value={String(unansweredCount)} centered />
+        <RunnerStat label={t("flaggedShort")} value={String(flaggedCount)} centered />
       </div>
 
-      <div className="my-4 h-px bg-border" />
-      <h3 className="text-sm font-black">{t("questionList")}</h3>
-      <div className="relative mt-3">
+      <div className="my-3 h-px bg-border sm:my-4" />
+      <button type="button" aria-expanded={listOpen} onClick={() => setListOpen((value) => !value)} className="flex w-full items-center justify-between text-sm font-black">
+        <span>{t("questionList")}</span><ChevronDown className={`size-4 transition-transform ${listOpen ? "rotate-180" : ""}`} />
+      </button>
+      {listOpen && <div className="relative mt-3">
         {canScroll && !atStart && (
           <button type="button" onClick={() => onScrollList("up")} className="absolute inset-x-0 top-0 z-10 flex h-11 items-start justify-center bg-gradient-to-b from-card via-card/95 to-transparent pt-1">
             <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-[10px] font-black text-muted-foreground"><ChevronDown className="size-3 rotate-180" />{t("moreAbove")}</span>
@@ -118,20 +133,20 @@ export function QuestionNavigator({
             <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-[10px] font-black text-muted-foreground">{t("moreBelow")} <ChevronDown className="size-3" /></span>
           </button>
         )}
+      </div>}
+      <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 border-t border-border pt-3 text-[10px] font-bold text-muted-foreground sm:mt-5 sm:grid sm:justify-start sm:gap-2 sm:text-xs sm:pt-0 sm:border-0">
+        <Legend dot="bg-brand" label={t("answeredLegendShort")} />
+        <Legend dot="bg-muted-foreground/30" label={t("unansweredLegendShort")} />
+        <Legend dot="bg-amber-500" label={t("flaggedLegendShort")} />
       </div>
-      <div className="mt-5 grid gap-2 text-xs font-bold text-muted-foreground">
-        <Legend dot="bg-brand" label={t("answeredLegend")} />
-        <Legend dot="bg-muted-foreground/30" label={t("unansweredLegend")} />
-        <Legend dot="bg-amber-500" label={t("flaggedLegend")} />
-      </div>
-      <div className="mt-5 grid gap-2 border-t border-border pt-4">
-        <button type="button" disabled={savingExit || finishing} onClick={onSaveExit} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-black text-foreground transition hover:bg-muted disabled:opacity-60">{showSaveExitIcon ? <Save className="size-4" /> : null}{saveExitLabel ?? t("saveExit")}</button>
-        <button type="button" disabled={finishing || savingExit} onClick={onFinish} className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-destructive/30 text-sm font-black text-destructive transition hover:bg-destructive/10 disabled:opacity-60">{finishLabel ?? t("finish")}</button>
+      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 sm:mt-5 sm:grid-cols-1 sm:pt-4">
+        <button type="button" disabled={savingExit || finishing} onClick={onSaveExit} className="inline-flex h-10 w-full items-center justify-center gap-1 rounded-xl border border-border px-1 text-xs font-black text-foreground transition hover:bg-muted disabled:opacity-60 sm:gap-2 sm:text-sm">{showSaveExitIcon ? <Save className="size-4" /> : null}<span className="truncate">{saveExitLabel ?? t("saveShort")}</span></button>
+        <button type="button" disabled={finishing || savingExit} onClick={onFinish} className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-destructive/30 px-1 text-xs font-black text-destructive transition hover:bg-destructive/10 disabled:opacity-60 sm:text-sm"><span className="truncate">{finishLabel ?? t("finishShort")}</span></button>
       </div>
     </aside>
   );
 }
 
 function Legend({ dot, label }: { dot: string; label: string }) {
-  return <span className="flex items-center gap-2"><span className={cn("size-2 rounded-full", dot)} />{label}</span>;
+  return <span className="inline-flex items-center gap-1.5"><span className={cn("size-2 shrink-0 rounded-full", dot)} />{label}</span>;
 }

@@ -88,6 +88,7 @@ export default function TrainingTestsHistory({ mode = "training", embedded = fal
   const [subject, setSubject] = useState<"all" | SubjectKey>("all");
   const [sort, setSort] = useState<"newest" | "oldest" | "score">("newest");
   const [loading, setLoading] = useState(true);
+  const [isOnline, setIsOnline] = useState<boolean | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [total, setTotal] = useState(0);
@@ -101,6 +102,14 @@ export default function TrainingTestsHistory({ mode = "training", embedded = fal
   const [retryLoading, setRetryLoading] = useState(false);
   const [retryCreating, setRetryCreating] = useState(false);
 
+  useEffect(() => {
+    const update = () => setIsOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
+
   const makeQuery = (offset: number) => {
     const params = new URLSearchParams({ offset: String(offset), limit: "20", status, delivery, subject, sort });
     if (isMock) params.set("mode", "mock");
@@ -112,6 +121,10 @@ export default function TrainingTestsHistory({ mode = "training", embedded = fal
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setLoading(true);
+      if (!navigator.onLine) {
+        setTests([]); setTotal(0); setHasMore(false); setLoading(false);
+        return;
+      }
       try {
         const response = await fetch(`/api/tests/training/history?${makeQuery(0)}`, { cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error("history failed");
@@ -130,7 +143,7 @@ export default function TrainingTestsHistory({ mode = "training", embedded = fal
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [delivery, search, sort, status, subject]);
+  }, [delivery, search, sort, status, subject, isOnline]);
 
   const loadMore = async () => {
     if (loadingMore || !hasMore) return;
@@ -315,7 +328,7 @@ export default function TrainingTestsHistory({ mode = "training", embedded = fal
                 ))}
                 {hasMore && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mt-2 h-10 rounded-xl border border-border text-sm font-black text-brand transition hover:bg-muted disabled:opacity-60">{loadingMore ? copyT("loadingMore") : `${copyT("viewMore")} (${n(Math.max(0, total - tests.length))})`}</button>}
               </div>
-            ) : <div className="grid min-h-48 place-items-center text-sm font-bold text-muted-foreground">{copyT("empty")}</div>}
+            ) : <div className="grid min-h-48 place-items-center text-center text-sm font-bold text-muted-foreground">{isOnline === false ? copyT("offlineEmpty") : copyT("empty")}</div>}
           </div>
         </section>
       </section>

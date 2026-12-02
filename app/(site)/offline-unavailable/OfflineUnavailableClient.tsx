@@ -1,10 +1,35 @@
 "use client";
 
 import { WifiOff } from "lucide-react";
+import { useCallback, useEffect } from "react";
 import { useTranslations } from "next-intl";
 
 export default function OfflineUnavailablePage({ target }: { target: string }) {
   const t = useTranslations("Offline");
+
+  const returnToTargetWhenOnline = useCallback(async () => {
+    if (!navigator.onLine) return;
+    try {
+      const health = await fetch("/api/health", { cache: "no-store" });
+      if (!health.ok) return;
+      const queryTarget = new URLSearchParams(window.location.search).get("target");
+      const safeTarget = normalizeLocalTarget(queryTarget || target);
+      if (!safeTarget || safeTarget === "/offline-unavailable") return;
+      window.location.replace(safeTarget);
+    } catch {
+      // Keep the offline notice visible until the platform itself is reachable.
+    }
+  }, [target]);
+
+  useEffect(() => {
+    void returnToTargetWhenOnline();
+    window.addEventListener("online", returnToTargetWhenOnline);
+    const retryInterval = window.setInterval(returnToTargetWhenOnline, 5000);
+    return () => {
+      window.removeEventListener("online", returnToTargetWhenOnline);
+      window.clearInterval(retryInterval);
+    };
+  }, [returnToTargetWhenOnline]);
 
   const messageKey = target.startsWith("/books") ? "booksNeedInternet"
     : target.startsWith("/lessons") ? "lessonsNeedInternet"
@@ -19,4 +44,15 @@ export default function OfflineUnavailablePage({ target }: { target: string }) {
       <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{t(`${messageKey}Description`)}</p>
     </section>
   </main>;
+}
+
+function normalizeLocalTarget(value: string) {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
+  try {
+    const url = new URL(value, window.location.origin);
+    if (url.origin !== window.location.origin) return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return null;
+  }
 }

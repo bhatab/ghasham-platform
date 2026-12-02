@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Ban, Monitor, Smartphone, Tablet, Trash2 } from "lucide-react";
 
-import { deleteDisabledDevice, disableDevice } from "@/actions/auth";
+import { deleteDisabledDevice, deleteAllDisabledDevices, disableDevice } from "@/actions/auth";
 import { BrandLoader } from "@/components/ui/BrandMark";
 
 interface DeviceItem {
@@ -34,6 +34,7 @@ interface DeviceListProps {
     disabledBySystem: string;
     disabledByUser: string;
     disabledByAdmin: string;
+    deleteAllDisabled: string;
   };
 }
 
@@ -181,7 +182,8 @@ export default function DeviceList({
           {labels.disabledDevices}
         </h2>
         {disabledDevices.length ? (
-          disabledDevices.map((device) => (
+          <>
+          {disabledDevices.map((device) => (
             <DeviceCard
               key={device.id}
               device={device}
@@ -191,7 +193,9 @@ export default function DeviceList({
               onDelete={(id) => runAction(deleteDisabledDevice, id)}
               isPending={isPending && pendingDeviceId === device.id}
             />
-          ))
+          ))}
+          {disabledDevices.length > 2 && <div className="flex justify-end"><button type="button" aria-label={labels.deleteAllDisabled} title={labels.deleteAllDisabled} disabled={isPending} onClick={() => { setError(null); startTransition(async () => { const result = await deleteAllDisabledDevices(); if (result.error) setError(result.error); else router.refresh(); }); }} className="grid size-10 place-items-center rounded-xl border border-destructive/30 text-destructive transition hover:bg-destructive/10 disabled:opacity-50"><Trash2 className="size-4" /></button></div>}
+          </>
         ) : (
           <p className="rounded-2xl border border-dashed border-border p-6 text-sm text-muted-foreground">
             {labels.noDevices}

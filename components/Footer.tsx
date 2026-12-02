@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Cookie, Scale, ShieldCheck } from "lucide-react";
+import { BadgeCheck, Cookie, Scale, ShieldCheck } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { SiSnapchat, SiTelegram, SiWhatsapp, SiX } from "react-icons/si";
 
@@ -28,9 +28,10 @@ export default async function Footer() {
               </span>
             </Link>
 
-            <p className="max-w-md text-xs leading-6 text-muted-foreground">
-              {t("description")}
-            </p>
+            <div className="flex flex-col gap-2">
+              <Link href="/about" className="text-xs font-bold text-foreground transition-colors hover:text-brand">{t("about")}</Link>
+              <p className="max-w-md text-xs leading-6 text-muted-foreground">{t("aboutDescription")}</p>
+            </div>
           </div>
 
           <div className="flex flex-col gap-3">
@@ -54,7 +55,16 @@ export default async function Footer() {
                   <span>{t("cookies")}</span>
                 </Link>
               </li>
+              <li><Link href="/refund-policy" className="inline-flex items-center gap-2 transition-colors hover:text-brand"><Scale className="h-3.5 w-3.5 opacity-70" aria-hidden="true" /><span>{t("refund")}</span></Link></li>
             </ul>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-3 lg:flex-row lg:items-center lg:justify-between lg:border-t lg:border-border/50 lg:pt-5">
+            <a href="https://business.sa" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-xs font-bold text-muted-foreground transition-colors hover:text-brand">
+              <BadgeCheck className="size-4 text-brand" aria-hidden="true" />{t("businessCenter")}
+            </a>
+            <p className="text-xs text-muted-foreground">{t("licensePlaceholder")}</p>
+            <p className="text-xs text-muted-foreground">{t("commercialRegisterPlaceholder")}</p>
           </div>
 
           <div className="flex flex-col gap-3">

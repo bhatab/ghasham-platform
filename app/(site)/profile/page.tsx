@@ -80,7 +80,6 @@ export default async function ProfilePage() {
               editProfile: t("editProfile"),
               editName: t("editName"),
               passwordTitle: t("passwordTitle"),
-              passwordDescription: t("passwordDescription"),
               cancel: t("cancel"),
               firstName: t("firstName"),
               lastName: t("lastName"),
@@ -100,16 +99,6 @@ export default async function ProfilePage() {
               passwordInvalid: t("passwordInvalid"),
               passwordMatch: t("passwordMatch"),
               passwordMismatch: t("passwordMismatch"),
-              deleteTitle: t("deleteTitle"),
-              deleteAccount: t("deleteAccount"),
-              deleteConfirmTitle: t("deleteConfirmTitle"),
-              deleteGrace: t("deleteGrace"),
-              deletePrivacy: t("deletePrivacy"),
-              deletePasswordLabel: t("deletePasswordLabel"),
-              deletePasswordPlaceholder: t("deletePasswordPlaceholder"),
-              deleteFinalButton: t("deleteFinalButton"),
-              deleting: t("deleting"),
-              deletionScheduled: t("deletionScheduled"),
             }}
           />
         </div>

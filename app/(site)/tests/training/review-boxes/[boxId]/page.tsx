@@ -1,19 +1,21 @@
 import { notFound, redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import TrainingReviewBoxQuestions from "@/components/tests/TrainingReviewBoxQuestions";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getPrivatePageMetadata } from "@/lib/seo";
+import { reviewBoxDisplayName } from "@/lib/automatic-error-box";
 
 export async function generateMetadata({ params }: { params: Promise<{ boxId: string }> }) {
   const user = await getCurrentUser();
   const { boxId } = await params;
-  const [box, t] = await Promise.all([
+  const [box, locale, t] = await Promise.all([
     user ? prisma.reviewBox.findFirst({ where: { id: boxId, userId: user.id }, select: { name: true } }) : null,
+    getLocale(),
     getTranslations("TestPrep.ui.reviewBoxes"),
   ]);
-  return getPrivatePageMetadata(box?.name ?? t("title"));
+  return getPrivatePageMetadata(box ? reviewBoxDisplayName(box.name, locale) : t("title"));
 }
 
 export default async function TrainingReviewBoxQuestionsPage({ params }: { params: Promise<{ boxId: string }> }) {
@@ -53,11 +55,12 @@ export default async function TrainingReviewBoxQuestionsPage({ params }: { param
     },
   });
   if (!box) notFound();
+  const locale = await getLocale();
 
   return (
     <TrainingReviewBoxQuestions
       boxId={box.id}
-      boxName={box.name}
+      boxName={reviewBoxDisplayName(box.name, locale)}
       questions={box.items.map(({ question }) => ({
         id: question.id,
         prompt: question.prompt,

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import TrainingTestsDashboard from "@/components/tests/TrainingTestsDashboard";
 import { getCurrentUser } from "@/lib/auth";
@@ -7,6 +7,7 @@ import { getPrivatePageMetadata } from "@/lib/seo";
 import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
 import { getStudentAnalytics } from "@/lib/student-analytics";
+import { reviewBoxDisplayName } from "@/lib/automatic-error-box";
 import { finalizeExpiredTrainingTests, normalizeSubjectKeys } from "@/lib/training-tests";
 
 export async function generateMetadata() {
@@ -21,6 +22,7 @@ export default async function TrainingTestsPage() {
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) redirect("/my-content");
   await finalizeExpiredTrainingTests(user.id, selectedCourse.id);
+  const locale = await getLocale();
 
   const [tests, reviewBoxes, analytics] = await Promise.all([
     prisma.trainingTest.findMany({
@@ -73,7 +75,7 @@ export default async function TrainingTestsPage() {
         topRepeatedSubject: analytics.topRepeatedSubject,
         topRepeatedLesson: analytics.topRepeatedLesson,
       }}
-      initialReviewBoxes={reviewBoxes.map((box) => ({ id: box.id, name: box.name, questionCount: box._count.items }))}
+      initialReviewBoxes={reviewBoxes.map((box) => ({ id: box.id, name: reviewBoxDisplayName(box.name, locale), questionCount: box._count.items }))}
       initialTests={tests.map((test) => ({
         ...test,
         status: test.status as "active" | "completed",

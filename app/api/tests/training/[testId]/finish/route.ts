@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { finalizeTrainingTest } from "@/lib/training-tests";
 import { testMutationRateLimit } from "@/lib/ratelimit";
+import { addTestMistakesToAutomaticBox } from "@/lib/automatic-error-box";
 
 export async function POST(_request: Request, { params }: { params: Promise<{ testId: string }> }) {
   const user = await getCurrentUser();
@@ -23,6 +24,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ te
 
   const completed = await finalizeTrainingTest({ testId, userId: user.id, force: true });
   if (!completed) return NextResponse.json({ error: "TEST_NOT_ACTIVE" }, { status: 409 });
+  await addTestMistakesToAutomaticBox(user.id, testId);
 
   return NextResponse.json({ test: completed }, { headers: { "Cache-Control": "no-store" } });
 }

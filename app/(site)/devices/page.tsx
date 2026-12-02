@@ -66,6 +66,7 @@ export default async function DevicesPage() {
             disabledBySystem: t("disabledBySystem"),
             disabledByUser: t("disabledByUser"),
             disabledByAdmin: t("disabledByAdmin"),
+            deleteAllDisabled: t("deleteAllDisabled"),
           }}
         />
       </section>

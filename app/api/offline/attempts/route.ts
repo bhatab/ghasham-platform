@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { ensureTrainingTestXp } from "@/lib/training-tests";
+import { AUTOMATIC_ERROR_BOX_KEY } from "@/lib/automatic-error-box";
 import { MOCK_TEST_DURATION_SECONDS, MOCK_TEST_QUESTION_COUNT, MOCK_TEST_SECTION_COUNT, MOCK_TEST_SECTION_QUESTIONS, MOCK_TEST_SUBJECTS, MOCK_TEST_SUBJECT_PER_SECTION, MOCK_TEST_SUBJECT_TOTALS } from "@/features/test-prep/model/mock-test-contract";
 
 const permutation = z.array(z.number().int().min(0).max(3)).length(4).refine((values) => new Set(values).size === 4);
@@ -228,6 +229,19 @@ export async function POST(request: NextRequest) {
             selectedOptionExact: true,
           })),
         });
+        const wrongQuestionIds = answerRows.filter((answer) => !answer.isCorrect).map((answer) => answer.questionId);
+        if (wrongQuestionIds.length) {
+          const errorBox = await tx.reviewBox.upsert({
+            where: { userId_name: { userId: user.id, name: AUTOMATIC_ERROR_BOX_KEY } },
+            create: { userId: user.id, name: AUTOMATIC_ERROR_BOX_KEY },
+            update: { updatedAt: completedAt },
+            select: { id: true },
+          });
+          await tx.reviewBoxQuestion.createMany({
+            data: wrongQuestionIds.map((questionId) => ({ reviewBoxId: errorBox.id, questionId })),
+            skipDuplicates: true,
+          });
+        }
       }
 
       return tx.trainingTest.findUniqueOrThrow({

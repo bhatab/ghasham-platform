@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Atom, Beaker, BookOpen, Calculator, FlaskConical } from "lucide-react";
+import { Atom, Beaker, BookOpen, Calculator, Dna } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import type { BookSubject } from "@/app/generated/prisma/enums";
@@ -20,7 +20,7 @@ const SUBJECTS: SubjectConfig[] = [
   { key: "math", color: "bg-math", soft: "bg-math/10 text-math", icon: Calculator },
   { key: "physics", color: "bg-physics", soft: "bg-physics/10 text-physics", icon: Atom },
   { key: "chemistry", color: "bg-chemistry", soft: "bg-chemistry/10 text-chemistry", icon: Beaker },
-  { key: "biology", color: "bg-biology", soft: "bg-biology/10 text-biology", icon: FlaskConical },
+  { key: "biology", color: "bg-biology", soft: "bg-biology/10 text-biology", icon: Dna },
 ];
 
 export default async function BooksPage() {

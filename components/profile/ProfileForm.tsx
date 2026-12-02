@@ -1,19 +1,16 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   Check,
   CheckCircle2,
   Pencil,
-  Trash2,
   X,
   XCircle,
 } from "lucide-react";
 
-import { requestAccountDeletion, updateProfile } from "@/actions/auth";
-import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
+import { updateProfile } from "@/actions/auth";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import StableButtonContent from "@/components/ui/StableButtonContent";
@@ -27,7 +24,6 @@ interface ProfileFormProps {
     editProfile: string;
     editName: string;
     passwordTitle: string;
-    passwordDescription: string;
     cancel: string;
     firstName: string;
     lastName: string;
@@ -47,16 +43,6 @@ interface ProfileFormProps {
     passwordInvalid: string;
     passwordMatch: string;
     passwordMismatch: string;
-    deleteTitle: string;
-    deleteAccount: string;
-    deleteConfirmTitle: string;
-    deleteGrace: string;
-    deletePrivacy: string;
-    deletePasswordLabel: string;
-    deletePasswordPlaceholder: string;
-    deleteFinalButton: string;
-    deleting: string;
-    deletionScheduled: string;
   };
 }
 
@@ -86,9 +72,6 @@ export default function ProfileForm({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [newPasswordFocused, setNewPasswordFocused] = useState(false);
   const [confirmFocused, setConfirmFocused] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deletePassword, setDeletePassword] = useState("");
-  const [isDeletePending, startDeleteTransition] = useTransition();
 
   const rules = passwordRuleState(newPassword);
   const isPasswordValid = rules.every(Boolean);
@@ -129,22 +112,6 @@ export default function ProfileForm({
     setNewPassword("");
     setConfirmPassword("");
     toast.success(labels.passwordSaved);
-  };
-
-  const handleDelete = () => {
-    startDeleteTransition(async () => {
-      const result = await requestAccountDeletion(deletePassword);
-      if (!result?.success) {
-        toast.error(labels.updateFailed, result?.error);
-        return;
-      }
-
-      toast.warning(labels.deletionScheduled, labels.deleteGrace);
-      setDeleteOpen(false);
-      setDeletePassword("");
-      router.replace("/login");
-      router.refresh();
-    });
   };
 
   return (
@@ -221,7 +188,6 @@ export default function ProfileForm({
       <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm">
         <div>
           <h2 className="text-lg font-black text-foreground">{labels.passwordTitle}</h2>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">{labels.passwordDescription}</p>
         </div>
 
         <form action={handlePasswordSubmit} className="mt-5 grid gap-4">
@@ -295,74 +261,6 @@ export default function ProfileForm({
         </form>
       </section>
 
-      <section className="rounded-3xl border border-destructive/25 bg-card p-6 shadow-sm">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive">
-              <Trash2 className="size-5" />
-            </div>
-            <h2 className="font-black text-foreground">{labels.deleteTitle}</h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => setDeleteOpen(true)}
-            className="shrink-0 rounded-xl border border-destructive/30 px-4 py-2.5 text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
-          >
-            {labels.deleteAccount}
-          </button>
-        </div>
-      </section>
-
-      <Dialog open={deleteOpen} onOpenChange={(nextOpen) => !isDeletePending && setDeleteOpen(nextOpen)}>
-        <DialogContent className="max-w-md" overlayClassName="backdrop-blur-sm" showClose closeLabel={labels.cancel}>
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-destructive/10 text-destructive">
-                <AlertTriangle className="size-5" />
-              </div>
-              <DialogTitle>{labels.deleteConfirmTitle}</DialogTitle>
-            </div>
-          </DialogHeader>
-
-          <DialogBody>
-            <div className="grid gap-2 rounded-2xl border border-destructive/15 bg-destructive/5 p-4 text-sm leading-6">
-              <p className="font-bold text-foreground">{labels.deleteGrace}</p>
-              <p className="text-muted-foreground">{labels.deletePrivacy}</p>
-            </div>
-
-            <label className="mt-5 grid gap-2 text-sm font-bold text-foreground">
-              {labels.deletePasswordLabel}
-              <Input
-                type="password"
-                autoComplete="current-password"
-                value={deletePassword}
-                onChange={(event) => setDeletePassword(event.target.value)}
-                placeholder={labels.deletePasswordPlaceholder}
-                className="h-11 focus-visible:border-destructive focus-visible:ring-destructive/10"
-              />
-            </label>
-          </DialogBody>
-
-          <DialogFooter>
-            <button
-              type="button"
-              onClick={() => setDeleteOpen(false)}
-              disabled={isDeletePending}
-              className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground hover:bg-muted disabled:opacity-50"
-            >
-              {labels.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={isDeletePending || !deletePassword}
-              className="flex-1 rounded-xl bg-destructive px-4 py-2.5 text-sm font-bold text-white transition-opacity disabled:pointer-events-none disabled:opacity-50"
-            >
-              <StableButtonContent loading={isDeletePending}>{labels.deleteFinalButton}</StableButtonContent>
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

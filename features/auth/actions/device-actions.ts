@@ -41,3 +41,13 @@ export async function deleteDisabledDevice(deviceId: string) {
   return { success: result.count > 0 };
 }
 
+export async function deleteAllDisabledDevices() {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return { error: "UNAUTHORIZED", status: 401 };
+  const result = await prisma.refreshToken.deleteMany({
+    where: { userId, OR: [{ isRevoked: true }, { expiresAt: { lte: new Date() } }] },
+  });
+  revalidatePath("/devices");
+  return { success: true, deletedCount: result.count };
+}
+

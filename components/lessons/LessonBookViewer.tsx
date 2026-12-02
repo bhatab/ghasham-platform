@@ -185,7 +185,7 @@ export function LessonBookViewer({
     else setPageInput(String(page));
   };
   const controls = <div className="flex min-h-14 shrink-0 flex-wrap items-center justify-center gap-2 border-t border-border bg-card px-2 py-2 sm:gap-3 sm:px-4">
-    <label className="flex items-center gap-2 text-xs font-bold text-muted-foreground"><span>{t("pageNumber")}</span><input type="number" min={1} max={pageCount || 1} value={pageInput} onChange={(event) => setPageInput(event.target.value)} onBlur={commitPage} onKeyDown={(event) => { if (event.key === "Enter") { commitPage(); event.currentTarget.blur(); } }} className="w-16 rounded-lg border border-border bg-background px-2 py-1.5 text-center font-black text-foreground" dir="ltr"/><span dir="ltr">/ {pageCount || "—"}</span></label>
+    <label dir="rtl" className="flex items-center gap-2 text-xs font-bold text-muted-foreground"><span>{t("pageNumber")}</span><input type="text" inputMode="numeric" pattern="[0-9]*" value={pageInput} onChange={(event) => setPageInput(event.target.value.replace(/[^0-9]/g, ""))} onBlur={commitPage} onKeyDown={(event) => { if (event.key === "Enter") { commitPage(); event.currentTarget.blur(); } }} className="w-16 rounded-lg border border-border bg-background px-2 py-1.5 text-center font-black text-foreground" dir="ltr"/><span dir="ltr" className="whitespace-nowrap"><bdi>{page}</bdi> / <bdi>{pageCount || "—"}</bdi></span></label>
     <span className="mx-1 h-6 w-px bg-border" />
     <button type="button" title={t("zoomOut")} disabled={zoom <= 0.5} onClick={() => setZoom((value) => Math.max(0.5, value - 0.1))} className="grid size-9 place-items-center rounded-xl border border-border hover:bg-muted disabled:opacity-40"><Minus className="size-4"/></button>
     <span className="w-12 text-center text-xs font-black tabular-nums" dir="ltr">{Math.round(zoom * 100)}%</span>
@@ -194,7 +194,6 @@ export function LessonBookViewer({
     <button type="button" aria-pressed={pen} title={t("penTool")} onClick={() => { setPen((value) => !value); setEraser(false); }} className={`grid size-9 place-items-center rounded-xl border transition ${pen ? "border-brand bg-brand text-white" : "border-border hover:bg-muted"}`}><Pencil className="size-4"/></button>
     <button type="button" aria-pressed={eraser} title={t("eraserTool")} onClick={() => { setEraser(true); setPen(false); }} className={`grid size-9 place-items-center rounded-xl border transition ${eraser ? "border-brand bg-brand text-white" : "border-border hover:bg-muted"}`}><Eraser className="size-4"/></button>
     <ColorPickerPopover value={penColor} onChange={setPenColor} label={t("penColor")}/>
-    {pageStrokes.length > 0 && <button type="button" title={t("clearAnnotations")} onClick={() => setStrokes((current) => current.filter((stroke) => stroke.page !== page))} className="px-2 text-xs font-bold text-muted-foreground hover:text-destructive">{t("clearAnnotations")}</button>}
   </div>;
 
   return <div className={embedded ? "flex h-full min-h-0 flex-col bg-background" : "fixed inset-0 z-[120] flex animate-in fade-in-0 duration-200 flex-col bg-background"}>

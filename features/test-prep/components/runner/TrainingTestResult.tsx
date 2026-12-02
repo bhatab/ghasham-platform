@@ -6,6 +6,7 @@ import {
   CircleMinus,
   Clock3,
   Flag,
+  MessageSquareWarning,
   Hash,
   TimerReset,
   Trophy,
@@ -20,6 +21,7 @@ import CornerConfetti from "@/components/ui/CornerConfetti";
 import { formatElapsedTime } from "@/features/test-prep/components/runner/runner-format";
 import type { FinishResult } from "@/features/test-prep/components/runner/types";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/components/ui/Toast";
 
 type SubjectKey = "math" | "physics" | "chemistry" | "biology";
 
@@ -96,11 +98,15 @@ export function TrainingTestResult({
 }) {
   const t = useTranslations("TestPrep.ui.result");
   const subjectT = useTranslations("TestPrep.subjects");
+  const toast = useToast();
   const locale = useLocale();
   const [detailsState, setDetailsState] = useState<{ testId: string | null; details: ResultDetails | null }>(() => initialDetails ? { testId, details: initialDetails } : { testId: null, details: null });
   const details = detailsState.testId === testId ? detailsState.details : null;
   const loading = detailsState.testId !== testId;
   const [tab, setTab] = useState<Tab>("summary");
+  const [reportQuestionId, setReportQuestionId] = useState<string | null>(null);
+  const [reportNote, setReportNote] = useState("");
+  const [reportBusy, setReportBusy] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>("all");
   const score = Math.round(result.scorePercent ?? 0);
@@ -133,6 +139,26 @@ export function TrainingTestResult({
       return statusMatches && subjectMatches;
     });
   }, [details, filter, subjectFilter]);
+
+  const submitQuestionReport = async () => {
+    if (!reportQuestionId || !reportNote.trim() || reportBusy) return;
+    setReportBusy(true);
+    try {
+      const response = await fetch("/api/tests/questions/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questionId: reportQuestionId, note: reportNote.trim() }),
+      });
+      if (!response.ok) throw new Error("QUESTION_REPORT_FAILED");
+      setReportQuestionId(null);
+      setReportNote("");
+      toast.success(t("reportSuccess"));
+    } catch {
+      toast.error(t("reportFailed"));
+    } finally {
+      setReportBusy(false);
+    }
+  };
 
   const strongest = details ? chooseStrongest(details.lessons) : null;
   const weakest = details ? chooseWeakest(details.lessons) : null;
@@ -248,6 +274,16 @@ export function TrainingTestResult({
                           </div>
                         );
                       })}
+                    </div>
+                    <div className="mt-3">
+                      {reportQuestionId === question.id ? (
+                        <div className="flex flex-col gap-2 rounded-xl border border-border p-3 sm:flex-row">
+                          <textarea value={reportNote} onChange={(event) => setReportNote(event.target.value.slice(0, 1000))} maxLength={1000} rows={2} placeholder={t("reportNotePlaceholder")} className="min-h-16 min-w-0 flex-1 resize-y rounded-lg border border-border bg-card px-3 py-2 text-xs outline-none focus:border-brand" />
+                          <div className="flex shrink-0 gap-2 sm:flex-col"><button type="button" disabled={reportBusy || !reportNote.trim()} onClick={() => void submitQuestionReport()} className="rounded-lg bg-brand px-3 py-2 text-xs font-black text-white disabled:opacity-50">{reportBusy ? t("reportSending") : t("reportSend")}</button><button type="button" onClick={() => { setReportQuestionId(null); setReportNote(""); }} className="rounded-lg border border-border px-3 py-2 text-xs font-black">{t("reportCancel")}</button></div>
+                        </div>
+                      ) : (
+                        <button type="button" onClick={() => setReportQuestionId(question.id)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-bold text-muted-foreground transition hover:bg-muted hover:text-foreground"><MessageSquareWarning className="size-4" />{t("reportQuestion")}</button>
+                      )}
                     </div>
                   </article>
                 ))}

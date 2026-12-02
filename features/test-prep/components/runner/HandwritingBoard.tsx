@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Download, Eraser, LoaderCircle, PenLine, Redo2, Trash2, Undo2, X } from "lucide-react";
+import { Download, Eraser, LoaderCircle, Palette, PenLine, Redo2, Trash2, Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
@@ -10,6 +10,7 @@ import LatexText from "@/components/math/LatexText";
 import { useToast } from "@/components/ui/Toast";
 import ExportBrandHeader from "@/components/ui/ExportBrandHeader";
 import { cn } from "@/lib/utils";
+import { Popover as PopoverPrimitive } from "radix-ui";
 
 type Point = [number, number];
 type Stroke = { p: Point[]; w: number; c: string };
@@ -439,7 +440,7 @@ export function HandwritingBoard({
   };
 
   const startMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || window.innerWidth < 640) return;
+    if (event.button !== 0) return;
     event.preventDefault();
     const startX = event.clientX;
     const startY = event.clientY;
@@ -531,7 +532,7 @@ export function HandwritingBoard({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[140] bg-transparent" role="presentation" onMouseDown={() => { void save(); onClose(); }}>
+    <div className="fixed inset-0 z-[140] bg-transparent" role="presentation">
       <section
         role="dialog"
         aria-modal="true"
@@ -546,7 +547,7 @@ export function HandwritingBoard({
       >
         <button type="button" onClick={() => { void save(true); onClose(); }} className="absolute -top-0 end-1.5 z-30 grid size-9 place-items-center rounded-xl border border-border bg-background shadow-sm transition hover:bg-muted" aria-label={t("close")}><X className="size-4" /></button>
 
-        <div onPointerDown={startMove} className="flex h-9 shrink-0 cursor-move items-center justify-center border-b border-border bg-muted/35 text-muted-foreground select-none">
+        <div onPointerDown={startMove} className="flex h-9 shrink-0 touch-none cursor-move items-center justify-center border-b border-border bg-muted/35 text-muted-foreground select-none">
           <span className="h-1 w-12 rounded-full bg-muted-foreground/35" />
         </div>
 
@@ -554,31 +555,26 @@ export function HandwritingBoard({
           <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1">
             <ToolButton active={tool === "pen"} label={t("pen")} onClick={() => setTool("pen")}><PenLine className="size-4" /></ToolButton>
             <ToolButton active={tool === "eraser"} label={t("eraser")} onClick={() => setTool("eraser")}><Eraser className="size-4" /></ToolButton>
-            {[2, 4, 7].map((width) => (
-              <button key={width} type="button" onClick={() => { setTool("pen"); setPenWidth(width); }} className={cn("grid size-8 place-items-center rounded-lg transition", tool === "pen" && penWidth === width ? "bg-muted" : "hover:bg-muted/60")} aria-label={t("penSize", { size: width })}>
-                <span className="rounded-full bg-foreground" style={{ width: Math.max(3, width), height: Math.max(3, width) }} />
-              </button>
-            ))}
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1" aria-label={t("penColors")}>
-            {PEN_COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                onClick={() => { setTool("pen"); setPenColor(color); }}
-                className={cn("grid size-8 place-items-center rounded-lg transition", tool === "pen" && penColor === color && "bg-muted ring-1 ring-border")}
-                aria-label={t("penColor")}
-              >
-                <span className="size-4 rounded-full border border-black/10" style={{ backgroundColor: color }} />
-              </button>
-            ))}
-          </div>
+          <PopoverPrimitive.Root>
+            <PopoverPrimitive.Trigger asChild><button type="button" onClick={() => setTool("pen")} className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-2.5 text-xs font-black" aria-label={t("penSize", { size: penWidth })}><span className="size-4 rounded-full bg-foreground" style={{ transform: `scale(${Math.max(.5, penWidth / 5)})` }} />{t("penSize", { size: penWidth })}</button></PopoverPrimitive.Trigger>
+            <PopoverPrimitive.Portal><PopoverPrimitive.Content sideOffset={8} align="center" collisionPadding={12} className="z-[150] flex gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl">
+              {[2, 4, 7].map((width) => <button key={width} type="button" onClick={() => { setTool("pen"); setPenWidth(width); }} className={cn("grid size-9 place-items-center rounded-lg", penWidth === width ? "bg-muted" : "hover:bg-muted")} aria-label={t("penSize", { size: width })}><span className="rounded-full bg-foreground" style={{ width: Math.max(3, width), height: Math.max(3, width) }} /></button>)}
+            </PopoverPrimitive.Content></PopoverPrimitive.Portal>
+          </PopoverPrimitive.Root>
+
+          <PopoverPrimitive.Root>
+            <PopoverPrimitive.Trigger asChild><button type="button" onClick={() => setTool("pen")} className="relative grid size-9 place-items-center rounded-xl border border-border bg-card" aria-label={t("penColor")}><Palette className="size-4" /><span className="absolute size-2.5 translate-x-2 translate-y-2 rounded-full border border-background" style={{ backgroundColor: penColor }} /></button></PopoverPrimitive.Trigger>
+            <PopoverPrimitive.Portal><PopoverPrimitive.Content sideOffset={8} align="center" collisionPadding={12} className="z-[150] grid grid-cols-5 gap-2 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-xl">
+              {PEN_COLORS.map((color) => <button key={color} type="button" onClick={() => { setTool("pen"); setPenColor(color); }} className={cn("size-7 rounded-full border", penColor === color ? "border-foreground ring-2 ring-brand/40" : "border-border")} style={{ backgroundColor: color }} aria-label={`${t("penColor")} ${color}`} />)}
+            </PopoverPrimitive.Content></PopoverPrimitive.Portal>
+          </PopoverPrimitive.Root>
 
           <button type="button" onClick={undo} disabled={!strokes.length} className="grid size-9 place-items-center rounded-xl border border-border bg-card transition hover:bg-muted disabled:opacity-40" aria-label={t("undo")}><Undo2 className="size-4" /></button>
           <button type="button" onClick={redo} disabled={!redoStack.length} className="grid size-9 place-items-center rounded-xl border border-border bg-card transition hover:bg-muted disabled:opacity-40" aria-label={t("redo")}><Redo2 className="size-4" /></button>
           <button type="button" onClick={clear} disabled={!strokes.length} className="grid size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted hover:text-destructive disabled:opacity-40" aria-label={t("clearBoard")}><Trash2 className="size-4" /></button>
-          <button type="button" onClick={() => void download()} disabled={loading || exporting} className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-black transition hover:bg-muted disabled:opacity-45">{exporting ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}{t("downloadNotes")}</button>
+          <button type="button" onClick={() => void download()} disabled={loading || exporting} aria-label={t("downloadNotes")} title={t("downloadNotes")} className="grid size-9 place-items-center rounded-xl border border-border bg-card transition hover:bg-muted disabled:opacity-45">{exporting ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}</button>
           {saving && <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-label={t("saving")} />}
         </div>
 

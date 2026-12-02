@@ -1,7 +1,7 @@
 // Bump cache names when offline behavior or cached route markup changes so an
 // already-installed service worker does not keep serving the previous UI.
-const APP_CACHE = "ghasham-app-shell-v2";
-const ASSET_CACHE = "ghasham-static-assets-v2";
+const APP_CACHE = "ghasham-app-shell-v3";
+const ASSET_CACHE = "ghasham-static-assets-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -31,7 +31,9 @@ self.addEventListener("message", (event) => {
           const response = await fetch(path, { credentials: "include", cache: "no-store" });
           if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) return;
           const html = await response.clone().text();
-          await cache.put(path, response.clone());
+          // This route is target-specific. Caching it under the bare path can
+          // replay another page's offline message and discard its target query.
+          if (path !== "/offline-unavailable") await cache.put(path, response.clone());
           cachedPaths.push(path);
           const assetCache = await caches.open(ASSET_CACHE);
           const assets = [...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)]
@@ -97,7 +99,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        if (response.ok) {
+          if (response.ok && url.pathname !== "/offline-unavailable") {
           const cache = await caches.open(APP_CACHE);
           await cache.put(url.pathname, response.clone());
         }
@@ -106,7 +108,8 @@ self.addEventListener("fetch", (event) => {
         const cached = await caches.match(url.pathname);
         if (cached) return cached;
         if (url.pathname !== "/offline-unavailable") {
-          return Response.redirect(new URL(`/offline-unavailable?target=${encodeURIComponent(url.pathname)}`, self.location.origin), 302);
+          const target = `${url.pathname}${url.search}`;
+          return Response.redirect(new URL(`/offline-unavailable?target=${encodeURIComponent(target)}`, self.location.origin), 302);
         }
         const fallback = await caches.match("/offline-generic.html");
         if (fallback) return fallback;
@@ -119,7 +122,8 @@ self.addEventListener("fetch", (event) => {
   event.respondWith((async () => {
     try { return await fetch(request); }
     catch {
-      return Response.redirect(new URL(`/offline-unavailable?target=${encodeURIComponent(url.pathname)}`, self.location.origin), 302);
+      const target = `${url.pathname}${url.search}`;
+      return Response.redirect(new URL(`/offline-unavailable?target=${encodeURIComponent(target)}`, self.location.origin), 302);
     }
   })());
 });

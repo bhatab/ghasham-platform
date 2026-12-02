@@ -349,7 +349,7 @@ export default function TrainingTestRunner({
   }, [copyT, toast]);
 
   useEffect(() => {
-    if (initialSession.status !== "active") return;
+    if (initialSession.status !== "active" || finishResult || (reviewingBeforeFinish && !isElectronicMock)) return;
     const timer = window.setInterval(() => {
       if (initialSession.expiresAt) {
         const remaining = Math.max(0, Math.ceil((new Date(initialSession.expiresAt).getTime() - Date.now()) / 1000));
@@ -360,7 +360,7 @@ export default function TrainingTestRunner({
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [initialSession.durationSeconds, initialSession.expiresAt, initialSession.status]);
+  }, [finishResult, initialSession.durationSeconds, initialSession.expiresAt, initialSession.status, isElectronicMock, reviewingBeforeFinish]);
 
   useEffect(() => {
     currentPositionRef.current = currentPosition;
@@ -698,7 +698,7 @@ export default function TrainingTestRunner({
               <p className="text-xs font-bold text-muted-foreground">{remainingSeconds !== null ? copyT(isElectronicMock ? "sectionRemaining" : "remaining") : copyT("elapsed")}</p>
               <p className={cn("text-sm font-black tabular-nums", remainingSeconds !== null && remainingSeconds <= 60 && "text-destructive")}>{formatElapsedTime(remainingSeconds ?? elapsedSeconds)}</p>
             </div>
-            <button type="button" onClick={() => void toggleFullscreen()} className="grid size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label={fullscreen ? copyT("exitFullscreen") : copyT("fullscreen")} title={fullscreen ? copyT("exitFullscreen") : copyT("fullscreen")}>
+            <button type="button" onClick={() => void toggleFullscreen()} className="hidden size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:bg-muted hover:text-foreground sm:grid" aria-label={fullscreen ? copyT("exitFullscreen") : copyT("fullscreen")} title={fullscreen ? copyT("exitFullscreen") : copyT("fullscreen")}>
               {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
             </button>
           </div>
@@ -706,7 +706,9 @@ export default function TrainingTestRunner({
       </header>
 
       <div className="grid w-full gap-5 p-4 sm:p-6 xl:p-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <section className="h-max min-w-0 self-start overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+        <section className="relative order-last h-max min-w-0 self-start overflow-hidden rounded-3xl border border-border bg-card shadow-sm lg:order-first">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 grid place-items-center opacity-[0.055] dark:opacity-[0.075]"><Image src="/brand/logo.svg" alt="" width={220} height={120} className="h-auto w-40 object-contain dark:hidden sm:w-52"/><Image src="/brand/logo-white.svg" alt="" width={220} height={120} className="hidden h-auto w-40 object-contain dark:block sm:w-52"/></div>
+          <div className="relative z-10">
           <div className="flex w-full items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6" style={{ direction: "ltr" }}>
             <div dir={isArabicLocale(locale) ? "rtl" : "ltr"} className="flex min-w-0 flex-wrap items-center justify-end gap-2">
               <TrainingToolsPanel
@@ -778,6 +780,7 @@ export default function TrainingTestRunner({
             onMove={moveTo}
             onFinish={openFinishReview}
           />
+          </div>
         </section>
 
         <QuestionNavigator
@@ -802,6 +805,8 @@ export default function TrainingTestRunner({
           onScrollList={scrollQuestionList}
           onSaveExit={() => void saveAndExit()}
           onFinish={openFinishReview}
+          timeLabel={remainingSeconds !== null ? copyT(isElectronicMock ? "sectionRemaining" : "remaining") : copyT("elapsed")}
+          timeValue={formatElapsedTime(remainingSeconds ?? elapsedSeconds)}
         />
       </div>
 

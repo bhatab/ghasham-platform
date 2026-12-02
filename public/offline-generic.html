@@ -17,5 +17,17 @@
 <script>
 const locale=(document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=([^;]+)/)?.[1]||navigator.language||"en").toLowerCase();
 if(locale.startsWith("ar")){document.documentElement.lang="ar";document.documentElement.dir="rtl";document.getElementById("title").textContent="أنت غير متصل بالإنترنت";document.getElementById("description").textContent="اتصل بالإنترنت لفتح هذه الصفحة. تبقى الصفحة الرئيسية والأدوات التي تعمل محليًا متاحة.";document.getElementById("home").textContent="العودة إلى الرئيسية";}
+const requestedTarget=new URLSearchParams(location.search).get("target");
+let checking=false;
+async function returnToRequestedPage(){
+  if(checking||!navigator.onLine||!requestedTarget)return;
+  let target;
+  try{target=new URL(requestedTarget,location.origin)}catch{return}
+  if(target.origin!==location.origin||!target.pathname.startsWith("/")||target.pathname.startsWith("//")||target.pathname==="/offline-unavailable")return;
+  checking=true;
+  try{const response=await fetch("/api/health",{cache:"no-store"});if(response.ok)location.replace(target.href)}catch{}finally{checking=false}
+}
+window.addEventListener("online",returnToRequestedPage);
+if(requestedTarget){void returnToRequestedPage();window.setInterval(returnToRequestedPage,5000)}
 </script>
 </html>

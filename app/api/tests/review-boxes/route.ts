@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getLocale } from "next-intl/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
@@ -6,6 +7,7 @@ import prisma from "@/lib/prisma";
 import { reviewBoxRateLimit } from "@/lib/ratelimit";
 import { apiError, parseJsonBody } from "@/lib/http/api";
 import { createReviewBoxSchema } from "@/features/test-prep/schemas/api";
+import { AUTOMATIC_ERROR_BOX_KEY, reviewBoxDisplayName } from "@/lib/automatic-error-box";
 
 
 function normalizeQuestionId(value: unknown) {
@@ -27,6 +29,7 @@ async function questionBelongsToCourse(questionId: string, courseId: string) {
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return apiError("UNAUTHORIZED", 401);
+  const locale = await getLocale();
 
   const questionId = normalizeQuestionId(request.nextUrl.searchParams.get("questionId"));
   const memberships = questionId
@@ -52,7 +55,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     boxes: boxes.map((box) => ({
       id: box.id,
-      name: box.name,
+      name: reviewBoxDisplayName(box.name, locale),
       questionCount: box._count.items,
       containsQuestion: memberIds.has(box.id),
       updatedAt: box.updatedAt.toISOString(),
@@ -70,6 +73,7 @@ export async function POST(request: NextRequest) {
   if (!parsedBody.ok) return parsedBody.response;
   const body = parsedBody.data;
   const name = body.name.replace(/\s+/g, " ");
+  if (name === AUTOMATIC_ERROR_BOX_KEY) return apiError("INVALID_REVIEW_BOX_NAME", 422);
 
   const existingCount = await prisma.reviewBox.count({ where: { userId: user.id } });
   if (existingCount >= 100) return apiError("REVIEW_BOX_LIMIT", 422);

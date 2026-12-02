@@ -251,7 +251,8 @@
     "currentDevice": "This device",
     "disabledBySystem": "Automatically disabled by the system",
     "disabledByUser": "You disabled this device",
-    "disabledByAdmin": "Disabled by an administrator"
+    "disabledByAdmin": "Disabled by an administrator",
+    "deleteAllDisabled": "Delete all disabled devices"
   },
   "MyContent": {
     "title": "My educational content",
@@ -290,7 +291,13 @@
     "standardized": "Standardized Exam & Bahr Al-Asilah books",
     "predictions": "Prediction files",
     "telegram": "Official Telegram channel",
-    "contact": "Contact us"
+    "contact": "Contact us",
+    "about": "About us",
+    "aboutDescription": "A platform focused on helping students prepare for the Tahsili exams.",
+    "refund": "Replacement and refund policy",
+    "businessCenter": "Saudi Business Center",
+    "licensePlaceholder": "License details: to be added",
+    "commercialRegisterPlaceholder": "Commercial registration: to be added"
   },
   "Auth": {
     "sessionExpired": "Your session has expired. Please log in again",
@@ -315,7 +322,7 @@
     "accountBanned": "This account is banned. Contact support if you believe the ban was applied in error."
   },
   "Books": {
-    "title": "My Box",
+    "title": "My Books",
     "noActiveCourse": "No active educational content",
     "chooseOrBuyCourse": "Choose an activated content item from the menu or visit the store to activate new content.",
     "noSubjectBooks": "No books for this subject yet",
@@ -1515,7 +1522,7 @@
       "ogAlt": "Ghasham Educational Platform for Tahsili exam preparation"
     },
     "books": {
-      "title": "My Box",
+      "title": "My Books",
       "description": "Educational Tahsili books and files available in your activated Ghasham content, including foundation, collections, and organized training resources."
     },
     "login": {
@@ -1577,6 +1584,7 @@
     "referenceLabel": "Tracking reference"
   },
   "Legal": {
+    "refund": { "title": "Replacement and refund policy", "comingSoon": "Coming soon" },
     "terms": {
       "title": "Terms and Conditions",
       "intro": "These Terms govern the use of Ghasham Educational Platform, student accounts, and digital educational content made available through the platform. Please read them carefully before creating an account or using protected content. By using the platform, you accept these Terms to the extent permitted by applicable law.",
@@ -2222,6 +2230,14 @@
         "next": "Next",
         "panel": "Test panel",
         "total": "Total questions",
+        "answeredShort": "Answered",
+        "leftShort": "Left",
+        "flaggedShort": "Review",
+        "answeredLegendShort": "Answered",
+        "unansweredLegendShort": "Not answered",
+        "flaggedLegendShort": "Marked",
+        "saveShort": "Save",
+        "finishShort": "Finish",
         "answered": "Answered",
         "left": "Remaining",
         "flagged": "Marked for review",
@@ -2291,6 +2307,7 @@
         "loadingMore": "Loading...",
         "viewMore": "View more",
         "empty": "No tests match these filters.",
+        "offlineEmpty": "No tests are available offline on this device.",
         "renameTitle": "Rename test",
         "cancel": "Cancel",
         "saving": "Saving...",
@@ -2667,6 +2684,13 @@
         "yourChoice": "Your choice",
         "correctChoice": "Correct answer",
         "emptyFilter": "No questions match this filter.",
+        "reportQuestion": "Report a question issue",
+        "reportNotePlaceholder": "Describe the issue with this question",
+        "reportSend": "Send report",
+        "reportSending": "Sending...",
+        "reportCancel": "Cancel",
+        "reportSuccess": "Your feedback was submitted",
+        "reportFailed": "Could not submit your feedback. Try again.",
         "lessonEvaluation": "Lesson evaluation",
         "lessonEvaluationHint": "This score is for this test only; the analytics page combines your recent attempts over time.",
         "lessonStrong": "Excellent in this lesson",
