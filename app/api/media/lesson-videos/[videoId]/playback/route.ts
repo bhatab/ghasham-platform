@@ -119,9 +119,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
     const candidates: MediaSource[] = [];
     collectSources(payload, candidates, new Set(), `${mediaOrigins[0].replace(/\/$/, "")}/`);
     const sources = candidates.flatMap((source) => {
-      // Only return HLS. Direct MP4 URLs are easy to save and can be opened
-      // outside the player, bypassing the visible student watermark.
-      if (!/mpegurl/i.test(source.mimeType) && !source.url.toLowerCase().includes(".m3u8")) return [];
+      // DASH manifests are not rewritten by this gateway. Prefer HLS, but keep
+      // the signed MP4 fallback for OpenCast profiles that publish MP4 only.
+      if (/dash\+xml/i.test(source.mimeType) || source.url.toLowerCase().includes(".mpd")) return [];
       try {
         const url = new URL(source.url);
         const trustedInternalOrigin = sourceOriginMap.get(url.origin);
@@ -134,9 +134,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
         return [{ ...source, url: url.href }];
       } catch { return []; }
     }).sort((a, b) => sourcePriority(a) - sourcePriority(b));
-    if (!sources.length) return apiError("VIDEO_NOT_PUBLISHED", 409);
+    const hlsSources = sources.filter((source) => /mpegurl/i.test(source.mimeType) || source.url.toLowerCase().includes(".m3u8"));
+    const playableSources = hlsSources.length ? hlsSources : sources.filter((source) => /video\/mp4/i.test(source.mimeType));
+    if (!playableSources.length) return apiError("VIDEO_NOT_PUBLISHED", 409);
 
-    const protectedSources = sources.map((source) => ({
+    const protectedSources = playableSources.map((source) => ({
       mimeType: source.mimeType,
       url: createPlaybackUrl(source.url, video.id, gatewayUrl, gatewaySecret),
     }));
