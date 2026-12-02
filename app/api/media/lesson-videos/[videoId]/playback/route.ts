@@ -72,7 +72,23 @@ export async function GET(_request: Request, { params }: { params: Promise<{ vid
   const gatewayUrl = process.env.HLS_GATEWAY_URL?.trim();
   const gatewaySecret = process.env.HLS_GATEWAY_SECRET;
   const mediaOrigins = (process.env.OPENCAST_MEDIA_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean);
+  const publicMediaOrigins = (process.env.OPENCAST_PUBLIC_MEDIA_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean);
   if (!apiBase || !username || !password || !gatewayUrl || !gatewaySecret || gatewaySecret.length < 32 || !mediaOrigins.length) return apiError("VIDEO_SERVICE_UNAVAILABLE", 503);
+
+  const internalOrigin = (() => {
+    try { return new URL(mediaOrigins[0]).origin; } catch { return ""; }
+  })();
+  if (!internalOrigin) return apiError("VIDEO_SERVICE_UNAVAILABLE", 503);
+  const sourceOriginMap = new Map<string, string>();
+  for (const origin of mediaOrigins) {
+    try {
+      const parsed = new URL(origin).origin;
+      sourceOriginMap.set(parsed, parsed);
+    } catch { /* Ignore invalid configured origins. */ }
+  }
+  for (const origin of publicMediaOrigins) {
+    try { sourceOriginMap.set(new URL(origin).origin, internalOrigin); } catch { /* Ignore invalid configured origins. */ }
+  }
 
   let endpoint: URL;
   try {
@@ -94,12 +110,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ vid
     const payload: unknown = await response.json();
     const candidates: MediaSource[] = [];
     collectSources(payload, candidates, new Set(), `${mediaOrigins[0].replace(/\/$/, "")}/`);
-    const allowedOrigins = new Set(mediaOrigins.map((origin) => { try { return new URL(origin).origin; } catch { return ""; } }));
-    const sources = candidates.filter((source) => {
+    const sources = candidates.flatMap((source) => {
       // HLS playlists are rewritten by the gateway. Do not return DASH
       // manifests, whose internal segment URLs are not rewritten here.
-      if (/dash\+xml/i.test(source.mimeType) || source.url.includes(".mpd")) return false;
-      try { return allowedOrigins.has(new URL(source.url).origin); } catch { return false; }
+      if (/dash\+xml/i.test(source.mimeType) || source.url.includes(".mpd")) return [];
+      try {
+        const url = new URL(source.url);
+        const trustedInternalOrigin = sourceOriginMap.get(url.origin);
+        if (!trustedInternalOrigin) return [];
+        // Keep published links usable by OpenCast's browser player while the
+        // platform proxy uses the private Docker address. Only exact origins
+        // from configuration can be translated.
+        url.host = new URL(trustedInternalOrigin).host;
+        url.protocol = new URL(trustedInternalOrigin).protocol;
+        return [{ ...source, url: url.href }];
+      } catch { return []; }
     }).sort((a, b) => sourcePriority(a) - sourcePriority(b));
     if (!sources.length) return apiError("VIDEO_NOT_PUBLISHED", 409);
 

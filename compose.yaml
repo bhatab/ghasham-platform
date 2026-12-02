@@ -44,6 +44,10 @@ services:
       OPENCAST_API_PASSWORD: ${OPENCAST_API_PASSWORD:-${OPENCAST_ADMIN_PASS:-}}
       OPENCAST_WEBHOOK_SECRET: ${OPENCAST_WEBHOOK_SECRET:-}
       OPENCAST_MEDIA_ORIGINS: ${OPENCAST_MEDIA_ORIGINS:-}
+      # Browser-facing OpenCast URLs may be stored in published media packages.
+      # The playback API rewrites these exact allowlisted origins to the
+      # internal media node before signing a gateway URL.
+      OPENCAST_PUBLIC_MEDIA_ORIGINS: ${OPENCAST_PUBLIC_MEDIA_ORIGINS:-http://localhost:8081}
       HLS_GATEWAY_URL: ${HLS_GATEWAY_URL:-http://localhost:8090}
       HLS_GATEWAY_SECRET: ${HLS_GATEWAY_SECRET:-}
       # The existing Salla handler reads WEBHOOK_SECRET_SALLA, not WEBHOOK_SECRET.
