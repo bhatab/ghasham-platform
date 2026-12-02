@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
 import { getPrivatePageMetadata } from "@/lib/seo";
 
-const elements = JSON.parse(pTable) as PeriodicElement[];
+const elements = (JSON.parse(pTable) as PeriodicElement[]).filter((element) => element.atomic_number <= 118);
 
 export async function generateMetadata() {
   const t = await getTranslations("Tools");

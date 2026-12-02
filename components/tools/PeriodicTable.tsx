@@ -14,6 +14,11 @@ const colors: Record<string, string> = {
   "Transition metal": "border-amber-400 bg-amber-500/10", "Metalloid": "border-emerald-400 bg-emerald-500/10",
   "Nonmetal": "border-sky-400 bg-sky-500/10", "Halogen": "border-cyan-400 bg-cyan-500/10",
   "Lanthanide": "border-pink-400 bg-pink-500/10", "Actinide": "border-fuchsia-400 bg-fuchsia-500/10",
+  "noble gas": "border-violet-400 bg-violet-500/10", "alkali metal": "border-red-400 bg-red-500/10",
+  "alkaline earth metal": "border-orange-400 bg-orange-500/10", "transition metal": "border-amber-400 bg-amber-500/10",
+  "metalloid": "border-emerald-400 bg-emerald-500/10", "nonmetal": "border-sky-400 bg-sky-500/10",
+  "halogen": "border-cyan-400 bg-cyan-500/10", "lanthanide": "border-pink-400 bg-pink-500/10",
+  "actinide": "border-fuchsia-400 bg-fuchsia-500/10",
 };
 
 export default function PeriodicTable({ elements }: { elements: PeriodicElement[] }) {
@@ -32,10 +37,12 @@ export default function PeriodicTable({ elements }: { elements: PeriodicElement[
     <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("search")} className="h-12 max-w-xl rounded-xl border border-border bg-card px-4" />
     {filtered.length === 0 ? <p className="rounded-xl border border-border p-5 text-sm">{t("noResults")}</p> : <div className="overflow-x-auto rounded-2xl border border-border bg-card p-3 shadow-sm"><div className="grid min-w-[900px] grid-cols-[repeat(18,minmax(42px,1fr))] gap-1">
       {elements.map((e) => {
-        const group = e.group ?? (e.series?.toLowerCase().includes("lanthan") ? 3 : e.series?.toLowerCase().includes("actin") ? 3 : 1);
-        const period = e.period ?? (e.series?.toLowerCase().includes("lanthan") ? 8 : e.series?.toLowerCase().includes("actin") ? 9 : 7);
-        const isF = period > 7;
-        const column = isF ? e.atomic_number - (period === 8 ? 54 : 86) + 3 : group;
+        const isLanthanide = e.series?.toLowerCase().includes("lanthan") ?? false;
+        const isActinide = e.series?.toLowerCase().includes("actin") ?? false;
+        const group = e.group ?? 1;
+        const period = isLanthanide ? 8 : isActinide ? 9 : e.period ?? 7;
+        const isF = isLanthanide || isActinide;
+        const column = isF ? e.atomic_number - (isLanthanide ? 54 : 86) + 3 : group;
         return <button key={e.atomic_number} type="button" onClick={() => setSelectedNumber(e.atomic_number)} title={`${e.name} (${e.symbol})`} className={`min-h-14 rounded-lg border p-1 text-start transition hover:ring-2 hover:ring-brand ${selectedNumber === e.atomic_number ? "ring-2 ring-brand" : ""} ${colors[e.series ?? ""] ?? "border-border bg-background"}`} style={{ gridColumn: `${column} / span 1`, gridRow: `${isF ? period : period} / span 1`, opacity: shown.has(e.atomic_number) ? 1 : 0.22 }}>
           <span className="block text-[9px] leading-none">{e.atomic_number}</span><span className="block text-sm font-black leading-tight">{e.symbol}</span><span className="block truncate text-[8px]">{e.name}</span>
         </button>;

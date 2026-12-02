@@ -21,12 +21,14 @@ test("scientific calculator uses Math.js for evaluated expressions and symbolic 
 
 test("periodic table uses packaged data for all elements and exposes useful properties", () => {
   const elements = JSON.parse(pTable) as Array<{ atomic_number: number; symbol: string; electron_configuration?: string }>;
-  assert.ok(elements.length >= 118);
+  assert.equal(elements.length, 119, "source dataset includes undiscovered element 119 and the UI filters it");
   assert.ok(elements.some((element) => element.atomic_number === 8 && element.symbol === "O"));
   assert.ok(elements.some((element) => element.electron_configuration));
   const source = read("components/tools/PeriodicTable.tsx");
   assert.match(source, /electron_configuration/);
   assert.match(source, /atomic_number/);
+  assert.match(read("app/(site)/tools/periodic-table/page.tsx"), /atomic_number <= 118/);
+  assert.match(source, /isLanthanide \|\| isActinide/);
 });
 
 test("unit converter delegates conversions to convert-units", () => {
