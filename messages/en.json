@@ -100,7 +100,6 @@
     "phonePlaceholder": "5XXXXXXXX",
     "passwordPlaceholder": "Password",
     "submit": "Continue",
-    "description": "Enter your phone number to continue to your account or activate your subscription.",
     "phoneLabel": "Phone number",
     "passwordLabel": "Password",
     "showPassword": "Show password",

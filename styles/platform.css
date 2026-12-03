@@ -1,6 +1,6 @@
 .auth-phone-field {
   display: grid;
-  grid-template-columns: minmax(9.5rem, 12rem) minmax(0, 1fr);
+  grid-template-columns: minmax(5.75rem, 6.5rem) minmax(0, 1fr);
   min-height: 3rem;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -14,7 +14,7 @@
   box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand), transparent 85%);
 }
 
-.auth-phone-field :where(input, select) {
+.auth-phone-field :where(input, [data-slot="dropdown-menu-trigger"]) {
   min-width: 0;
   height: 3rem;
   border: 0;
@@ -23,7 +23,7 @@
   box-shadow: none;
 }
 
-.auth-phone-field select {
+.auth-phone-field [data-slot="dropdown-menu-trigger"] {
   cursor: pointer;
   border-inline-end: 1px solid var(--border);
   background: color-mix(in oklch, var(--muted), transparent 35%);

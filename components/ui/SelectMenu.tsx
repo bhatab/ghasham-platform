@@ -17,9 +17,11 @@ export type SelectMenuOption<T extends string = string> = {
   value: T;
   label: string;
   disabled?: boolean;
+  dir?: "ltr" | "rtl";
 };
 
 export default function SelectMenu<T extends string>({
+  id,
   value,
   onValueChange,
   options,
@@ -30,6 +32,7 @@ export default function SelectMenu<T extends string>({
   contentClassName,
   ariaLabel,
 }: {
+  id?: string;
   value: T;
   onValueChange: (value: T) => void;
   options: SelectMenuOption<T>[];
@@ -50,6 +53,7 @@ export default function SelectMenu<T extends string>({
       <DropdownMenuTrigger asChild disabled={disabled}>
         <button
           type="button"
+          id={id}
           aria-label={ariaLabel}
           disabled={disabled}
           className={cn(
@@ -58,7 +62,7 @@ export default function SelectMenu<T extends string>({
             triggerClassName,
           )}
         >
-          <span className="min-w-0 flex-1 truncate">{selected?.label ?? placeholder ?? sharedT("selectPlaceholder")}</span>
+          <span dir={selected?.dir} className="min-w-0 flex-1 truncate">{selected?.label ?? placeholder ?? sharedT("selectPlaceholder")}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>
@@ -66,7 +70,7 @@ export default function SelectMenu<T extends string>({
         <DropdownMenuRadioGroup value={value} onValueChange={(next) => onValueChange(next as T)}>
           {options.map((option) => (
             <DropdownMenuRadioItem key={option.value} value={option.value} disabled={option.disabled} className="cursor-pointer">
-              <span className="min-w-0 flex-1 truncate text-start">{option.label}</span>
+              <span dir={option.dir} className="min-w-0 flex-1 truncate text-start">{option.label}</span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

@@ -1,9 +1,8 @@
 "use client";
 
 import type { ChangeEvent } from "react";
-import Image from "next/image";
-import { useLocale } from "next-intl";
 
+import SelectMenu from "@/components/ui/SelectMenu";
 import { normalizePhoneDigits } from "@/lib/phone-digits";
 
 export type PhoneCountry = "SA" | "AE" | "KW" | "BH" | "OM" | "QA";
@@ -15,12 +14,6 @@ const dialCodes: Record<PhoneCountry, string> = {
   BH: "+973",
   OM: "+968",
   QA: "+974",
-};
-
-const countryNames: Record<PhoneCountry, { ar: string; en: string }> = {
-  SA: { ar: "السعودية", en: "Saudi Arabia" }, AE: { ar: "الإمارات", en: "United Arab Emirates" },
-  KW: { ar: "الكويت", en: "Kuwait" }, BH: { ar: "البحرين", en: "Bahrain" },
-  OM: { ar: "عُمان", en: "Oman" }, QA: { ar: "قطر", en: "Qatar" },
 };
 
 export function toInternationalPhone(country: PhoneCountry, localNumber: string) {
@@ -58,27 +51,30 @@ export function PhoneField({
   disabled = false,
   name,
 }: PhoneFieldProps) {
-  const locale = useLocale();
   const handleNumberChange = (event: ChangeEvent<HTMLInputElement>) => {
     onChange(normalizePhoneDigits(event.target.value));
   };
+  const countryOptions = (Object.keys(dialCodes) as PhoneCountry[]).map((code) => ({
+    value: code,
+    label: dialCodes[code],
+    dir: "ltr" as const,
+  }));
 
   return (
     <fieldset className="grid gap-2">
       <legend className="text-sm font-bold text-foreground">{label}</legend>
       <div dir="ltr" className="auth-phone-field">
         <label className="sr-only" htmlFor={`${id}-country`}>{countryLabel}</label>
-        <div className="flex min-w-0 items-center gap-1 border-e border-border bg-muted/40 ps-2 pe-1">
-          <Image src={`/flags/${country.toLowerCase()}.svg`} alt="" aria-hidden="true" width={22} height={16} unoptimized className="h-4 w-[22px] shrink-0 rounded-[2px] object-cover shadow-sm" />
-          <select
+        <div className="min-w-0 bg-muted/40">
+          <SelectMenu
             id={`${id}-country`}
             value={country}
-            onChange={(event) => onCountryChange(event.target.value as PhoneCountry)}
+            onValueChange={onCountryChange}
+            options={countryOptions}
             disabled={disabled}
-            className="h-12 min-w-0 flex-1 bg-transparent text-xs font-bold text-foreground outline-none disabled:opacity-60"
-          >
-            {(Object.keys(dialCodes) as PhoneCountry[]).map((code) => <option key={code} value={code}>{countryNames[code][locale === "en" ? "en" : "ar"]} {dialCodes[code]}</option>)}
-          </select>
+            ariaLabel={countryLabel}
+            className="h-12 w-full min-w-0 rounded-none border-0 bg-transparent px-2 text-sm font-bold shadow-none hover:bg-transparent focus-visible:ring-0"
+          />
         </div>
         <input
           id={id}

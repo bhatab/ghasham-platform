@@ -18,7 +18,6 @@ export default async function LoginPage() {
     <main className="flex min-h-[70vh] items-center justify-center bg-background px-5 py-12">
       <section className="w-full max-w-md rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8">
         <h1 className="text-2xl font-black text-foreground">{t("title")}</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">{t("description")}</p>
         <div className="mt-6"><LoginForm /></div>
       </section>
     </main>
