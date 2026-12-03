@@ -17,6 +17,7 @@ import {
   ClipboardCheck,
   FileCode,
   LogOut,
+  Languages,
   Menu,
   Monitor,
   MonitorSmartphone,
@@ -177,12 +178,13 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
           <OfflineAwareLink href={futureLinks.competition} className={desktopNavClass(pathname.startsWith("/competition"))} aria-current={pathname.startsWith("/competition") ? "page" : undefined}>{t("competition")}</OfflineAwareLink>
           <OfflineAwareLink href={futureLinks.tools} className={desktopNavClass(toolsActive)} aria-current={toolsActive ? "page" : undefined}>{t("tools")}</OfflineAwareLink>
           </> : <>
-            <Link href="/store" className={desktopNavClass()}>{t("shop")}</Link>
+            <Link href="/store" className={desktopNavClass(pathname === "/store" || pathname.startsWith("/store/"))} aria-current={pathname === "/store" || pathname.startsWith("/store/") ? "page" : undefined}>{t("shop")}</Link>
             <Link href={futureLinks.freeContent} className={`${desktopNavClass(freeContentActive)} font-bold text-brand`} aria-current={freeContentActive ? "page" : undefined}>{t("freeContent")}</Link>
           </>}
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          {!user && <button type="button" onClick={() => selectLanguage(locale === "ar" ? "en" : "ar")} disabled={isPending} aria-label={locale === "ar" ? t("englishLanguage") : t("arabicLanguage")} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-black text-foreground transition hover:bg-muted disabled:opacity-60"><Languages className="size-4"/><span>{locale === "ar" ? "EN" : "عربي"}</span></button>}
           {(!user || !hasActiveCourse) && <button type="button" aria-label={t("mainNavigation")} aria-expanded={mobilePublicNavOpen} onClick={() => setMobilePublicNavOpen((open) => !open)} className="grid size-10 place-items-center rounded-xl border border-border text-foreground lg:hidden"><Menu className="size-5" /></button>}
           {user ? (
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
@@ -211,7 +213,11 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
                   <BookCopy className="h-4 w-4 text-muted-foreground" />
                   <span>{t("learningContent")}</span>
                 </DropdownMenuItem>
-                {!hasActiveCourse && <DropdownMenuItem onSelect={() => router.push("/store")} className="flex items-center gap-2 rounded-lg p-2">
+                <DropdownMenuItem onSelect={() => router.push("/my-orders")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname.startsWith("/my-orders") ? "bg-accent text-accent-foreground" : ""}`}>
+                  <ShoppingBag className="h-4 w-4 text-muted-foreground" />
+                  <span>{locale === "ar" ? "طلباتي" : "My orders"}</span>
+                </DropdownMenuItem>
+                {!hasActiveCourse && <DropdownMenuItem onSelect={() => router.push("/store")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/store" || pathname.startsWith("/store/") ? "bg-accent text-accent-foreground" : ""}`}>
                   <ShoppingBag className="h-4 w-4 text-muted-foreground" />
                   <span>{t("shop")}</span>
                 </DropdownMenuItem>}
@@ -285,7 +291,7 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
 
     </header>
       {mobilePublicNavOpen && (!user || !hasActiveCourse) && <nav className="fixed inset-x-0 top-16 z-50 border-b border-border bg-background p-3 shadow-xl md:top-20 lg:hidden" aria-label={t("mainNavigation")}>
-        <Link href="/store" onClick={() => setMobilePublicNavOpen(false)} className="flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted">{t("shop")}</Link>
+        <Link href="/store" onClick={() => setMobilePublicNavOpen(false)} aria-current={pathname === "/store" || pathname.startsWith("/store/") ? "page" : undefined} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${pathname === "/store" || pathname.startsWith("/store/") ? "bg-brand/5 text-brand" : ""}`}>{t("shop")}</Link>
         <OfflineAwareLink href={futureLinks.freeContent} onClick={() => setMobilePublicNavOpen(false)} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${freeContentActive ? "text-brand" : ""}`}>{t("freeContent")}</OfflineAwareLink>
       </nav>}
       {user && hasActiveCourse && <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/70 bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden" aria-label={t("mobileNavigation")}>

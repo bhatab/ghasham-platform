@@ -2,6 +2,7 @@
 
 import { authRateLimit } from "@/lib/ratelimit";
 import { getClientIp } from "@/lib/security/client-ip";
+import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 
 export type StoreQuote =
@@ -16,19 +17,26 @@ export async function quoteStoreProduct(shortCodeRaw: string, couponRaw: string)
   if (!limited.success) return { success: false, error: "تجاوزت عدد المحاولات. حاول لاحقاً." };
   const product = await prisma.storeProduct.findFirst({
     where: { isPublished: true, course: { shortCode, isActive: true } },
-    select: { id: true, priceHalalas: true },
+    select: { id: true, courseId: true, priceHalalas: true, existingStudentPriceHalalas: true },
   });
   if (!product) return { success: false, error: "تعذر العثور على المنتج." };
+  const user = await getCurrentUser();
+  const hasOtherCourse = user ? await prisma.activatedCourses.findFirst({ where: { userId: user.id, isActive: true, courseId: { not: product.courseId } }, select: { id: true } }) : null;
+  const basePrice = hasOtherCourse && product.existingStudentPriceHalalas !== null ? product.existingStudentPriceHalalas : product.priceHalalas;
   const code = couponRaw.trim().toUpperCase();
-  if (!code) return { success: true, productId: product.id, priceHalalas: product.priceHalalas, discountHalalas: 0, totalHalalas: product.priceHalalas };
+  if (!code) return { success: true, productId: product.id, priceHalalas: basePrice, discountHalalas: 0, totalHalalas: basePrice };
   if (!/^[A-Z0-9_-]{3,64}$/.test(code)) return { success: false, error: "رمز الخصم غير صالح أو غير متاح لهذا المنتج." };
   const coupon = await prisma.storeCoupon.findUnique({ where: { code } });
   const now = new Date();
-  if (!coupon || !coupon.isActive || (coupon.productId && coupon.productId !== product.id) || (coupon.startsAt && coupon.startsAt > now) || (coupon.expiresAt && coupon.expiresAt <= now)) {
+  const [redemptions, usedByUser] = coupon && user ? await Promise.all([
+    prisma.storeCouponRedemption.count({ where: { couponId: coupon.id } }),
+    prisma.storeCouponRedemption.findUnique({ where: { couponId_userId: { couponId: coupon.id, userId: user.id } }, select: { id: true } }),
+  ]) : [0, null];
+  if (!coupon || !coupon.isActive || (coupon.productId && coupon.productId !== product.id) || (coupon.boundUserId && coupon.boundUserId !== user?.id) || (coupon.maxUses !== null && redemptions >= coupon.maxUses) || usedByUser || (coupon.startsAt && coupon.startsAt > now) || (coupon.expiresAt && coupon.expiresAt <= now)) {
     return { success: false, error: "رمز الخصم غير صالح أو غير متاح لهذا المنتج." };
   }
   const discountHalalas = coupon.kind === "PERCENT"
-    ? Math.floor(product.priceHalalas * coupon.value / 100)
-    : Math.min(product.priceHalalas, coupon.value);
-  return { success: true, productId: product.id, priceHalalas: product.priceHalalas, discountHalalas, totalHalalas: Math.max(0, product.priceHalalas - discountHalalas) };
+    ? Math.floor(basePrice * coupon.value / 100)
+    : Math.min(basePrice, coupon.value);
+  return { success: true, productId: product.id, priceHalalas: basePrice, discountHalalas, totalHalalas: Math.max(0, basePrice - discountHalalas) };
 }

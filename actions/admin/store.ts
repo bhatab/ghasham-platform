@@ -30,12 +30,14 @@ export async function saveStoreProduct(formData: FormData) {
   const titleAr = read(formData, "titleAr");
   const titleEn = read(formData, "titleEn");
   const price = parsePrice(read(formData, "price"));
+  const studentPriceRaw = read(formData, "existingStudentPrice");
+  const studentPrice = studentPriceRaw ? parsePrice(studentPriceRaw) : null;
   const compareAtRaw = read(formData, "compareAtPrice");
   const compareAt = compareAtRaw ? parsePrice(compareAtRaw) : null;
   const bookCount = Number(read(formData, "bookCount"));
   const image = await readImage(formData.get("cover"));
 
-  if (!courseId || !titleAr || !titleEn || titleAr.length > 180 || titleEn.length > 180 || price === null || price <= 0 || (compareAtRaw && (compareAt === null || compareAt <= price)) || !Number.isInteger(bookCount) || bookCount < 0 || bookCount > 999 || image === false) return;
+  if (!courseId || !titleAr || !titleEn || titleAr.length > 180 || titleEn.length > 180 || price === null || (studentPriceRaw && (studentPrice === null || studentPrice > price)) || (compareAtRaw && (compareAt === null || compareAt <= price)) || !Number.isInteger(bookCount) || bookCount < 0 || bookCount > 999 || image === false) return;
   if (!(await prisma.availableCourses.findUnique({ where: { id: courseId }, select: { id: true } }))) return;
 
   const product = await prisma.storeProduct.upsert({
@@ -49,6 +51,7 @@ export async function saveStoreProduct(formData: FormData) {
       descriptionAr: read(formData, "descriptionAr").slice(0, 10_000) || null,
       descriptionEn: read(formData, "descriptionEn").slice(0, 10_000) || null,
       priceHalalas: price,
+      existingStudentPriceHalalas: studentPrice,
       compareAtHalalas: compareAt,
       bookCount,
       isPublished: formData.get("isPublished") === "on",
@@ -62,6 +65,7 @@ export async function saveStoreProduct(formData: FormData) {
       descriptionAr: read(formData, "descriptionAr").slice(0, 10_000) || null,
       descriptionEn: read(formData, "descriptionEn").slice(0, 10_000) || null,
       priceHalalas: price,
+      existingStudentPriceHalalas: studentPrice,
       compareAtHalalas: compareAt,
       bookCount,
       isPublished: formData.get("isPublished") === "on",
@@ -72,8 +76,28 @@ export async function saveStoreProduct(formData: FormData) {
 
   const featuresAr = read(formData, "featuresAr").split("\n").map((value) => value.trim()).filter(Boolean).slice(0, 20);
   const featuresEn = read(formData, "featuresEn").split("\n").map((value) => value.trim()).filter(Boolean).slice(0, 20);
+  const sampleBookIds = [...new Set(formData.getAll("sampleBookIds").map(String).filter(Boolean))].slice(0, 80);
+  const samplePageLimit = Number(read(formData, "samplePageLimit") || 5);
+  if (!Number.isInteger(samplePageLimit) || samplePageLimit < 1 || samplePageLimit > 10) return;
+  const validSampleBooks = sampleBookIds.length ? await prisma.books.findMany({ where: { id: { in: sampleBookIds }, courseId, isVisible: true, filePath: { not: null } }, select: { id: true } }) : [];
+  if (validSampleBooks.length !== sampleBookIds.length) return;
+  const sampleCovers = new Map<string, Exclude<Awaited<ReturnType<typeof readImage>>, null | false>>();
+  for (const bookId of sampleBookIds) {
+    const cover = await readImage(formData.get(`sampleCover-${bookId}`));
+    if (cover === false) return;
+    if (cover) sampleCovers.set(bookId, cover);
+  }
   await prisma.$transaction(async (tx) => {
     await tx.storeProductFeature.deleteMany({ where: { productId: product.id } });
+    await tx.storeProductSample.deleteMany({ where: { productId: product.id, ...(sampleBookIds.length ? { bookId: { notIn: sampleBookIds } } : {}) } });
+    for (const [index, bookId] of sampleBookIds.entries()) {
+      const cover = sampleCovers.get(bookId);
+      await tx.storeProductSample.upsert({
+        where: { productId_bookId: { productId: product.id, bookId } },
+        create: { productId: product.id, bookId, pageLimit: samplePageLimit, sortOrder: index, ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
+        update: { pageLimit: samplePageLimit, sortOrder: index, ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
+      });
+    }
     if (featuresAr.length) {
       await tx.storeProductFeature.createMany({ data: featuresAr.map((labelAr, index) => ({ productId: product.id, labelAr: labelAr.slice(0, 180), labelEn: (featuresEn[index] || labelAr).slice(0, 180), sortOrder: index })) });
     }
@@ -126,16 +150,20 @@ export async function saveStoreCoupon(formData: FormData) {
   const productId = read(formData, "productId") || null;
   const kind = read(formData, "kind");
   const value = Number(read(formData, "value"));
+  const maxUsesRaw = read(formData, "maxUses");
+  const boundUserId = read(formData, "boundUserId") || null;
+  const maxUses = maxUsesRaw ? Number(maxUsesRaw) : null;
   const startsAtText = read(formData, "startsAt");
   const expiresAtText = read(formData, "expiresAt");
   const startsAt = startsAtText ? new Date(startsAtText) : null;
   const expiresAt = expiresAtText ? new Date(expiresAtText) : null;
-  if (!/^[A-Z0-9_-]{3,64}$/.test(code) || (kind !== "PERCENT" && kind !== "FIXED_HALALAS") || !Number.isInteger(value) || value <= 0 || (kind === "PERCENT" && value > 100) || (startsAt && Number.isNaN(startsAt.getTime())) || (expiresAt && Number.isNaN(expiresAt.getTime())) || (startsAt && expiresAt && expiresAt <= startsAt)) return;
+  if (!/^[A-Z0-9_-]{3,64}$/.test(code) || (kind !== "PERCENT" && kind !== "FIXED_HALALAS") || !Number.isInteger(value) || value <= 0 || (kind === "PERCENT" && value > 100) || (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1_000_000)) || (startsAt && Number.isNaN(startsAt.getTime())) || (expiresAt && Number.isNaN(expiresAt.getTime())) || (startsAt && expiresAt && expiresAt <= startsAt)) return;
   if (productId && !(await prisma.storeProduct.findUnique({ where: { id: productId }, select: { id: true } }))) return;
+  if (boundUserId && !(await prisma.user.findFirst({ where: { id: boundUserId, isAdmin: false, permissions: "0" }, select: { id: true } }))) return;
   await prisma.storeCoupon.upsert({
     where: { code },
-    create: { code, productId, kind, value, startsAt, expiresAt, isActive: formData.get("isActive") === "on" },
-    update: { productId, kind, value, startsAt, expiresAt, isActive: formData.get("isActive") === "on" },
+    create: { code, productId, boundUserId, maxUses, kind, value, startsAt, expiresAt, isActive: formData.get("isActive") === "on" },
+    update: { productId, boundUserId, maxUses, kind, value, startsAt, expiresAt, isActive: formData.get("isActive") === "on" },
   });
   revalidatePath("/store");
   revalidatePath("/admin/store");

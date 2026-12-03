@@ -35,3 +35,25 @@ test("store lists every published course inline and sends buy-now directly to ch
   assert.match(storefront, /آراء طلابنا/);
   assert.match(storefront, /درجات طلابنا/);
 });
+
+test("free checkout uses server prices and atomically locks, invoices, redeems, and activates", () => {
+  const checkout = source("actions/store/checkout.ts");
+  const schema = source("prisma/schema.prisma");
+  assert.match(checkout, /getCurrentUser/);
+  assert.match(checkout, /acceptedPolicy !== true/);
+  assert.match(checkout, /\$transaction\(async \(tx\)/);
+  assert.match(checkout, /FROM store_coupons WHERE id = \$\{coupon\.id\} FOR UPDATE/);
+  assert.match(checkout, /coupon\.maxUses !== null && redeemed >= coupon\.maxUses/);
+  assert.match(checkout, /status: "FREE"/);
+  assert.match(checkout, /activatedCourses\.upsert/);
+  assert.match(schema, /@@unique\(\[couponId, userId\]\)/);
+});
+
+test("first admin bootstrap only promotes a verified account while no admins exist", () => {
+  const script = source("scripts/bootstrap-admin.mjs");
+  assert.match(script, /BOOTSTRAP_ADMIN_PHONE/);
+  assert.match(script, /const admins = await tx\.user\.count\(\{ where: \{ isAdmin: true \} \}\)/);
+  assert.match(script, /if \(admins > 0\)/);
+  assert.match(script, /isAdmin: true/);
+  assert.match(script, /GET_LOCK/);
+});

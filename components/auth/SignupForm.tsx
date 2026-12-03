@@ -174,7 +174,6 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
 
   return (
     <div className="w-full">
-      {step > 1 && <div className="mb-5"><h2 className="text-xl font-black text-foreground">{t("title")}</h2><p className="mt-1 text-sm text-muted-foreground">{t("description")}</p></div>}
       {step > 1 && <div className="mb-7 grid grid-cols-3 gap-2" aria-label={t("progressLabel")}>
         {stepLabels.map((label, index) => {
           const number = index + 2;
@@ -219,11 +218,7 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
 
         {step === 2 && (
           <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (otp.length !== 6) return;
-              run(() => verifyOtpForRegistration(submittedPhone, otp), () => setStep(3));
-            }}
+            onSubmit={(event) => event.preventDefault()}
             className="grid gap-4"
           >
             <div className="flex items-center justify-between gap-3">
@@ -240,9 +235,7 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
               </button>
             </div>
 
-            <OtpCodeInput value={otp} onChange={setOtp} disabled={isPending} label={t("otpLabel")} />
-
-            <SubmitButton pending={isPending} disabled={otp.length !== 6}>{t("verifyCode")}</SubmitButton>
+            <OtpCodeInput value={otp} onChange={setOtp} disabled={isPending} label={t("otpLabel")} onComplete={(code) => run(() => verifyOtpForRegistration(submittedPhone, code), () => setStep(3))} />
 
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button
@@ -279,20 +272,15 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
 
         {step === 3 && (
           <form onSubmit={(event) => { event.preventDefault(); if (firstName.trim() && lastName.trim()) setStep(4); }} className="grid gap-4">
-            <p className="text-sm leading-6 text-muted-foreground">{t("identityDescription")}</p>
             <label className="grid gap-2 text-sm font-bold text-foreground"><span>{t("firstNameLabel")}</span><input autoComplete="given-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} required maxLength={80} disabled={isPending} className="h-12 rounded-2xl border border-border bg-background px-4 outline-none focus:border-brand focus:ring-3 focus:ring-brand/15" /></label>
             <label className="grid gap-2 text-sm font-bold text-foreground"><span>{t("lastNameLabel")}</span><input autoComplete="family-name" value={lastName} onChange={(event) => setLastName(event.target.value)} required maxLength={80} disabled={isPending} className="h-12 rounded-2xl border border-border bg-background px-4 outline-none focus:border-brand focus:ring-3 focus:ring-brand/15" /></label>
-            <fieldset className="grid gap-2"><legend className="text-sm font-bold">{t("genderLabel")}</legend><div className="grid grid-cols-2 gap-3"><button type="button" aria-pressed={gender === "male"} onClick={() => setGender(gender === "male" ? null : "male")} className={`flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-bold transition ${gender === "male" ? "border-brand bg-brand/10 text-brand" : "border-border hover:bg-muted"}`}><Mars className="size-4"/>{t("male")}</button><button type="button" aria-pressed={gender === "female"} onClick={() => setGender(gender === "female" ? null : "female")} className={`flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-bold transition ${gender === "female" ? "border-brand bg-brand/10 text-brand" : "border-border hover:bg-muted"}`}><Venus className="size-4"/>{t("female")}</button></div><p className="text-xs text-muted-foreground">{t("genderOptional")}</p></fieldset>
+            <fieldset className="grid gap-2"><legend className="text-sm font-bold">{t("genderLabel")}</legend><div className="grid grid-cols-2 gap-3"><button type="button" aria-pressed={gender === "male"} onClick={() => setGender(gender === "male" ? null : "male")} className={`flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-bold transition ${gender === "male" ? "border-brand bg-brand/10 text-brand" : "border-border hover:bg-muted"}`}><Mars className="size-4"/>{t("male")}</button><button type="button" aria-pressed={gender === "female"} onClick={() => setGender(gender === "female" ? null : "female")} className={`flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-bold transition ${gender === "female" ? "border-brand bg-brand/10 text-brand" : "border-border hover:bg-muted"}`}><Venus className="size-4"/>{t("female")}</button></div></fieldset>
             <SubmitButton pending={isPending} disabled={!firstName.trim() || !lastName.trim()}>{t("next")}</SubmitButton>
           </form>
         )}
 
         {step === 4 && (
           <form onSubmit={(event) => { event.preventDefault(); complete(); }} className="grid gap-4">
-            <p className="text-sm leading-6 text-muted-foreground">
-              {t("secureAccountDescription")}
-            </p>
-
             <label className="grid content-start gap-2 text-sm font-bold text-foreground">
               <span>{t("passwordLabel")}</span>
               <input

@@ -54,6 +54,7 @@ COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/scripts/docker ./scripts/docker
 COPY --from=builder /app/scripts/qa ./scripts/qa
+COPY --from=builder /app/scripts/bootstrap-admin.mjs ./scripts/bootstrap-admin.mjs
 # QA PDF fixtures reuse the same tracking formatter as the book upload action.
 COPY --from=builder /app/lib/pdf-tracking.ts ./lib/pdf-tracking.ts
 COPY --from=builder /app/app/generated/prisma ./app/generated/prisma

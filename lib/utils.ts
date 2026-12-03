@@ -65,7 +65,7 @@ export function normalizePhoneE164(
  */
 export async function sendOtpToPhone(
   phone: string,
-  reason: "registration" | "reset-password",
+  reason: "registration" | "reset-password" | "update-phone",
   method: "sms" | "whatsapp" = "sms",
 ): Promise<boolean> {
   const apiKey = process.env.AUTHENTICA_API_KEY;
@@ -75,26 +75,19 @@ export async function sendOtpToPhone(
 
   const locale = await getLocale();
 
-  const templates: Record<string, Record<string, number>> = {
-    registration: { ar: 9, en: 10 },
+  const localeKey = locale === "en" ? "en" : "ar";
+  const smsTemplates: Record<typeof reason, Record<"ar" | "en", number>> = {
+    registration: { ar: 11, en: 12 },
     "reset-password": { ar: 13, en: 14 },
+    "update-phone": { ar: 15, en: 16 },
   };
 
   const body: Record<string, string | number> = { method, phone };
 
   if (method === "sms") {
-    const templateId = templates[reason]?.[locale];
-    if (!templateId) return false;
-    body.template_id = templateId;
+    body.template_id = smsTemplates[reason][localeKey];
   } else {
-    const envKey =
-      reason === "registration"
-        ? "AUTHENTICA_WHATSAPP_REGISTRATION_TEMPLATE_ID"
-        : "AUTHENTICA_WHATSAPP_RESET_TEMPLATE_ID";
-    const whatsappTemplateId = Number(process.env[envKey]);
-    if (Number.isFinite(whatsappTemplateId) && whatsappTemplateId > 0) {
-      body.template_id = whatsappTemplateId;
-    }
+    body.template_id = localeKey === "ar" ? 2 : 1;
   }
 
   try {

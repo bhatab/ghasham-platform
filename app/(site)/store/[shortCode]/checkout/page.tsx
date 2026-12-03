@@ -6,6 +6,7 @@ import { getLocale } from "next-intl/server";
 
 import { CheckoutPanel } from "@/components/store/CheckoutPanel";
 import prisma from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -16,16 +17,18 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function StoreCheckoutPage({ params }: { params: Promise<{ shortCode: string }> }) {
-  const [{ shortCode: rawCode }, locale] = await Promise.all([params, getLocale()]);
+  const [{ shortCode: rawCode }, locale, user] = await Promise.all([params, getLocale(), getCurrentUser()]);
   const shortCode = decodeURIComponent(rawCode).toUpperCase();
   const product = await prisma.storeProduct.findFirst({
     where: { isPublished: true, course: { shortCode, isActive: true } },
     select: {
-      titleAr: true, titleEn: true, priceHalalas: true, compareAtHalalas: true,
+      courseId: true, titleAr: true, titleEn: true, priceHalalas: true, existingStudentPriceHalalas: true, compareAtHalalas: true,
       coverMimeType: true, id: true, updatedAt: true,
     },
   });
   if (!product) notFound();
+  const hasOtherCourse = user ? Boolean(await prisma.activatedCourses.findFirst({ where: { userId: user.id, isActive: true, courseId: { not: product.courseId } }, select: { id: true } })) : false;
+  const currentPrice = hasOtherCourse && product.existingStudentPriceHalalas !== null ? product.existingStudentPriceHalalas : product.priceHalalas;
   const english = locale !== "ar";
   return <main className="min-h-[70vh] bg-background px-5 py-10 sm:py-14">
     <div className="mx-auto max-w-5xl">
@@ -36,8 +39,9 @@ export default async function StoreCheckoutPage({ params }: { params: Promise<{ 
         shortCode={shortCode}
         title={english ? product.titleEn : product.titleAr}
         cover={product.coverMimeType ? "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime() : null}
-        priceHalalas={product.priceHalalas}
+        priceHalalas={currentPrice}
         compareAtHalalas={product.compareAtHalalas}
+        isSignedIn={Boolean(user && !user.isAdmin && user.permissions === "0")}
       />
     </div>
   </main>;

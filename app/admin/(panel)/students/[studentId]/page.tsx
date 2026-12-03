@@ -28,9 +28,9 @@ export async function generateMetadata() {
   return getAdminMetadata("studentDetailsPage");
 }
 
-type TabKey = "data" | "devices" | "content" | "downloads" | "tests" | "activity" | "security" | "audit";
+type TabKey = "data" | "devices" | "content" | "downloads" | "tests" | "activity" | "orders" | "security" | "audit";
 
-const tabKeys: TabKey[] = ["data", "devices", "content", "downloads", "tests", "activity", "security", "audit"];
+const tabKeys: TabKey[] = ["data", "devices", "content", "downloads", "tests", "activity", "orders", "security", "audit"];
 
 export default async function AdminStudentDetailsPage({
   params,
@@ -94,6 +94,7 @@ export default async function AdminStudentDetailsPage({
     prisma.bannedUsers.findUnique({ where: { phone: student.phone }, select: { phone: true, reason: true, createdAt: true, updatedAt: true } }),
     prisma.refreshToken.count({ where: { userId: student.id, isRevoked: false, expiresAt: { gt: new Date() } } }),
   ]);
+  const storeOrders = tab === "orders" ? await prisma.storeOrder.findMany({ where: { userId: student.id, ...(!actor.isAdmin ? { courseShortCode: { in: contents.map((content) => content.shortCode) } } : {}) }, orderBy: { createdAt: "desc" }, take: 100, select: { invoiceNumber: true, productTitle: true, totalHalalas: true, status: true, createdAt: true } }) : [];
 
   const formatDateTime = (date: Date | null | undefined) => date
     ? new Intl.DateTimeFormat(getDateLocale(locale), { dateStyle: "medium", timeStyle: "short" }).format(date)
@@ -115,6 +116,7 @@ export default async function AdminStudentDetailsPage({
     { key: "downloads", label: t("tabDownloads") },
     { key: "tests", label: t("tabTests") },
     { key: "activity", label: t("tabActivity") },
+    { key: "orders", label: t("tabOrders") },
     { key: "security", label: t("tabSecurity") },
     { key: "audit", label: t("tabAudit") },
   ];
@@ -234,6 +236,8 @@ export default async function AdminStudentDetailsPage({
           </Card>
         </section>
       )}
+
+      {tab === "orders" && <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="text-lg font-black">{t("tabOrders")}</h2><div className="mt-4 divide-y divide-border">{storeOrders.map((order) => <div key={order.invoiceNumber} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-bold">{order.productTitle}</p><p dir="ltr" className="mt-1 text-xs text-muted-foreground">{order.invoiceNumber} · {formatDateTime(order.createdAt)}</p></div><div className="flex items-center gap-3"><span className="text-sm font-black">{order.totalHalalas === 0 ? t("freeOrder") : `${(order.totalHalalas / 100).toFixed(2)} ﷼`} · {order.status}</span><Link href={`/orders/${encodeURIComponent(order.invoiceNumber)}/invoice`} className="rounded-lg border border-border px-3 py-2 text-xs font-bold text-brand">{t("viewInvoice")}</Link></div></div>)}{!storeOrders.length && <p className="py-8 text-center text-sm text-muted-foreground">{t("noOrders")}</p>}</div></section>}
 
       {tab === "devices" && (<Card title={t("allSessions")}><StudentRecordsLazy studentId={student.id} kind="devices" /></Card>)}
 

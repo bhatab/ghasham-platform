@@ -12,6 +12,10 @@ import { isAvataaarsAvatar } from "@/lib/avataaars";
 import { ACCOUNT_DELETION_GRACE_DAYS } from "@/lib/account-deletion";
 import { profileInputSchema } from "@/features/auth/schemas/actions";
 import { getAuthenticatedUserId } from "@/features/auth/server/current-user";
+import { normalizePhoneE164, sendOtpToPhone, verifyOtp } from "@/lib/utils";
+import { phoneInputSchema, otpInputSchema } from "@/features/auth/schemas/actions";
+import { authRateLimit, otpRateLimit } from "@/lib/ratelimit";
+import { getClientIp } from "@/lib/security/client-ip";
 
 
 export type RequiredPasswordChangeResult = {
@@ -107,6 +111,47 @@ export async function updateProfile(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/profile");
   return { success: true };
+}
+
+export async function sendPhoneUpdateOtp(phoneRaw: string) {
+  const t = await getTranslations("Auth");
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return { success: false, error: t("sessionExpired") };
+  const parsed = phoneInputSchema.safeParse(phoneRaw);
+  const phone = parsed.success ? normalizePhoneE164(parsed.data) : null;
+  if (!phone) return { success: false, error: t("invalidPhoneNumberOrUnSupportedCountry") };
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true, isActive: true } });
+  if (!user?.isActive) return { success: false, error: t("sessionExpired") };
+  if (user.phone === phone) return { success: false, error: t("phoneAlreadyRegistered") };
+  if (await prisma.user.findUnique({ where: { phone }, select: { id: true } })) return { success: false, error: t("phoneAlreadyRegistered") };
+  const ip = await getClientIp();
+  if (!(await authRateLimit.limit(`phone_update_send_${userId}_${ip}`)).success) return { success: false, error: t("tooManyRequests") };
+  if (!(await otpRateLimit.limit(`phone_update_${phone}`)).success) return { success: false, error: t("waitBeforeResend") };
+  const method = phone.startsWith("+966") ? "sms" : "whatsapp";
+  if (!(await sendOtpToPhone(phone, "update-phone", method))) return { success: false, error: t("otpSendFailed") };
+  return { success: true, phone, deliveryMethod: method };
+}
+
+export async function confirmPhoneUpdateOtp(phoneRaw: string, otpRaw: string) {
+  const t = await getTranslations("Auth");
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return { success: false, error: t("sessionExpired") };
+  const parsedPhone = phoneInputSchema.safeParse(phoneRaw);
+  const parsedOtp = otpInputSchema.safeParse(otpRaw);
+  const phone = parsedPhone.success ? normalizePhoneE164(parsedPhone.data) : null;
+  if (!phone || !parsedOtp.success) return { success: false, error: t("invalidOtp") };
+  const ip = await getClientIp();
+  if (!(await authRateLimit.limit(`phone_update_verify_${userId}_${ip}`)).success) return { success: false, error: t("tooManyRequests") };
+  if (await prisma.user.findUnique({ where: { phone }, select: { id: true } })) return { success: false, error: t("phoneAlreadyRegistered") };
+  if (!(await verifyOtp(phone, parsedOtp.data))) return { success: false, error: t("invalidOtp") };
+  try {
+    await prisma.user.update({ where: { id: userId }, data: { phone } });
+    await logEvent("ACCOUNT_PHONE_UPDATED", { userId });
+    revalidatePath("/profile");
+    return { success: true };
+  } catch {
+    return { success: false, error: t("phoneAlreadyRegistered") };
+  }
 }
 
 export async function updateAvatar(avatar: string | null) {

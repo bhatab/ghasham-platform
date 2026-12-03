@@ -52,6 +52,9 @@ model User {
   pushSubscriptions          PushSubscription[]
   notificationRecipients    NotificationRecipient[]
   lessonAvailabilitySubscriptions LessonAvailabilitySubscription[]
+  storeOrders               StoreOrder[]
+  storeCouponRedemptions    StoreCouponRedemption[]
+  boundStoreCoupons         StoreCoupon[]              @relation("StoreCouponBoundUser")
 
   @@index([deletionScheduledFor])
   @@index([competitionBanned])
@@ -243,6 +246,7 @@ model StoreProduct {
   descriptionEn      String?  @db.Text
   bookCount          Int      @default(0)
   priceHalalas       Int
+  existingStudentPriceHalalas Int?
   compareAtHalalas   Int?
   isPublished        Boolean  @default(false)
   coverData          Bytes?   @db.LongBlob
@@ -255,6 +259,8 @@ model StoreProduct {
   features StoreProductFeature[]
   media    StoreProductMedia[]
   coupons  StoreCoupon[]
+  samples  StoreProductSample[]
+  orders   StoreOrder[]
 
   @@index([isPublished, updatedAt])
   @@map("store_products")
@@ -293,22 +299,100 @@ model StoreProductMedia {
   @@map("store_product_media")
 }
 
+model StoreProductSample {
+  id            String   @id @default(cuid())
+  productId     String
+  bookId        String
+  pageLimit     Int      @default(5)
+  coverData     Bytes?   @db.LongBlob
+  coverMimeType String?  @db.VarChar(40)
+  coverFileName String?  @db.VarChar(255)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  product StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  book    Books        @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, bookId])
+  @@index([bookId])
+  @@map("store_product_samples")
+}
+
 model StoreCoupon {
-  id        String         @id @default(cuid())
-  productId String?
-  code      String         @unique @db.VarChar(64)
-  kind      StoreCouponKind
-  value     Int
-  isActive  Boolean        @default(true)
-  startsAt  DateTime?
-  expiresAt DateTime?
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id             String         @id @default(cuid())
+  productId      String?
+  boundUserId    String?
+  code           String         @unique @db.VarChar(64)
+  kind           StoreCouponKind
+  value          Int
+  maxUses        Int?
+  isActive       Boolean        @default(true)
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   product StoreProduct? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  boundUser User?       @relation("StoreCouponBoundUser", fields: [boundUserId], references: [id], onDelete: SetNull)
+  redemptions StoreCouponRedemption[]
 
   @@index([isActive, startsAt, expiresAt])
+  @@index([boundUserId, isActive])
   @@map("store_coupons")
+}
+
+enum StoreOrderStatus {
+  FREE
+  PENDING_PAYMENT
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+model StoreOrder {
+  id                    String          @id @default(cuid())
+  invoiceNumber         String          @unique @db.VarChar(40)
+  userId                String
+  productId             String?
+  productTitle          String          @db.VarChar(180)
+  courseShortCode       String          @db.VarChar(6)
+  priceHalalas          Int
+  discountHalalas       Int             @default(0)
+  totalHalalas          Int
+  couponCode            String?         @db.VarChar(64)
+  status                StoreOrderStatus @default(PENDING_PAYMENT)
+  acceptedPolicyAt      DateTime
+  policyVersion         String          @default("2026-08-15") @db.VarChar(20)
+  createdAt             DateTime        @default(now())
+  paidAt                DateTime?
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product  StoreProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  couponRedemption StoreCouponRedemption?
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([courseShortCode, createdAt])
+  @@map("store_orders")
+}
+
+model StoreCouponRedemption {
+  id          String   @id @default(cuid())
+  couponId    String
+  userId      String
+  orderId     String   @unique
+  redeemedAt  DateTime @default(now())
+
+  coupon StoreCoupon @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order  StoreOrder  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, userId])
+  @@index([couponId, redeemedAt])
+  @@index([userId, redeemedAt])
+  @@map("store_coupon_redemptions")
 }
 
 model AuditLog {
@@ -817,6 +901,7 @@ model Books {
   course     AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
   curriculum Curriculum?      @relation(fields: [curriculumId], references: [id], onDelete: SetNull)
   downloads  BookDownload[]
+  storeSamples StoreProductSample[]
 
   @@index([courseId])
   @@index([subject])

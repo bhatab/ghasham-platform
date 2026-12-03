@@ -1,4 +1,13 @@
 @import "tailwindcss";
+
+html { scroll-behavior: smooth; }
+
+.store-reveal { transition: opacity 650ms ease, transform 650ms cubic-bezier(.2,.7,.2,1); }
+.store-reveal:not(.store-revealed) { opacity: .82; transform: translateY(14px); }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .store-reveal, .store-reveal:not(.store-revealed) { opacity: 1; transform: none; transition: none; }
+}
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../styles/admin.css";

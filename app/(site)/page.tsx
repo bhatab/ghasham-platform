@@ -8,12 +8,22 @@ import {
 
 import { getPageMetadata, getSiteUrl } from "@/lib/seo";
 import { siteConfig } from "@/lib/site-config";
+import { getCurrentUser } from "@/lib/auth";
+import { getSelectedCourse } from "@/lib/courses";
+import { redirect } from "next/navigation";
 
 export async function generateMetadata() {
   return getPageMetadata({ page: "home", path: "/" });
 }
 
 export default async function Home() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/store");
+  if (!user.isAdmin && user.permissions === "0") {
+    const { selectedCourse } = await getSelectedCourse(user);
+    if (!selectedCourse) redirect("/store");
+  }
+
   const [t, seoT, locale] = await Promise.all([
     getTranslations("Home"),
     getTranslations("Seo"),

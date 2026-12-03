@@ -10,10 +10,11 @@ import {
   XCircle,
 } from "lucide-react";
 
-import { updateProfile } from "@/actions/auth";
+import { confirmPhoneUpdateOtp, sendPhoneUpdateOtp, updateProfile } from "@/actions/auth";
 import { useToast } from "@/components/ui/Toast";
 import StableButtonContent from "@/components/ui/StableButtonContent";
 import { passwordRuleState } from "@/lib/password";
+import OtpCodeInput from "@/components/auth/OtpCodeInput";
 
 interface ProfileFormProps {
   firstName: string;
@@ -27,6 +28,11 @@ interface ProfileFormProps {
     firstName: string;
     lastName: string;
     phoneNumber: string;
+    changePhone: string;
+    newPhone: string;
+    sendPhoneCode: string;
+    verifyPhoneCode: string;
+    phoneCodeSent: string;
     currentPassword: string;
     newPassword: string;
     confirmPassword: string;
@@ -71,6 +77,10 @@ export default function ProfileForm({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [newPasswordFocused, setNewPasswordFocused] = useState(false);
   const [confirmFocused, setConfirmFocused] = useState(false);
+  const [newPhone, setNewPhone] = useState("");
+  const [phoneOtp, setPhoneOtp] = useState("");
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phonePending, setPhonePending] = useState(false);
 
   const rules = passwordRuleState(newPassword);
   const isPasswordValid = rules.every(Boolean);
@@ -111,6 +121,29 @@ export default function ProfileForm({
     setNewPassword("");
     setConfirmPassword("");
     toast.success(labels.passwordSaved);
+  };
+
+  const sendPhoneCode = async () => {
+    setPhonePending(true);
+    const result = await sendPhoneUpdateOtp(newPhone);
+    setPhonePending(false);
+    if (!result.success) { toast.error(labels.updateFailed, result.error); return; }
+    setPhoneOtpSent(true);
+    setPhoneOtp("");
+    toast.success(labels.phoneCodeSent);
+  };
+
+  const verifyPhoneCode = async (code: string) => {
+    if (code.length !== 6 || phonePending) return;
+    setPhonePending(true);
+    const result = await confirmPhoneUpdateOtp(newPhone, code);
+    setPhonePending(false);
+    if (!result.success) { setPhoneOtp(""); toast.error(labels.updateFailed, result.error); return; }
+    setPhoneOtpSent(false);
+    setPhoneOtp("");
+    setNewPhone("");
+    toast.success(labels.saved);
+    router.refresh();
   };
 
   return (
@@ -182,6 +215,15 @@ export default function ProfileForm({
             </button>
           </form>
         )}
+      </section>
+
+      <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm">
+        <h2 className="text-lg font-black text-foreground">{labels.changePhone}</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+          <label className="grid gap-2 text-sm font-semibold text-foreground">{labels.newPhone}<input type="tel" value={newPhone} onChange={(event) => setNewPhone(event.target.value.replace(/[^+\d٠-٩۰-۹]/g, ""))} autoComplete="tel" inputMode="tel" placeholder="+9665…" dir="ltr" className="min-h-11 rounded-xl border border-border bg-background px-3 py-2.5 text-start outline-none focus:border-brand" /></label>
+          <button type="button" onClick={sendPhoneCode} disabled={phonePending || newPhone.length < 8} className="mt-auto min-h-11 rounded-xl bg-brand px-4 text-sm font-black text-white disabled:opacity-50">{phonePending ? "…" : labels.sendPhoneCode}</button>
+        </div>
+        {phoneOtpSent && <div className="mt-5"><p className="mb-3 text-sm font-bold text-muted-foreground">{labels.phoneCodeSent}</p><OtpCodeInput value={phoneOtp} onChange={setPhoneOtp} disabled={phonePending} label={labels.verifyPhoneCode} onComplete={verifyPhoneCode} /></div>}
       </section>
 
       <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm">

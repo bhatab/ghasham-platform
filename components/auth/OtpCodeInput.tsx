@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 const OTP_LENGTH = 6;
 
@@ -22,14 +22,27 @@ export default function OtpCodeInput({
   onChange,
   disabled,
   label,
+  onComplete,
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   label: string;
+  onComplete?: (code: string) => void;
 }) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
+  const completedCode = useRef("");
   const digits = Array.from({ length: OTP_LENGTH }, (_, index) => value[index] || "");
+
+  useEffect(() => {
+    if (value.length !== OTP_LENGTH) {
+      completedCode.current = "";
+      return;
+    }
+    if (completedCode.current === value) return;
+    completedCode.current = value;
+    onComplete?.(value);
+  }, [onComplete, value]);
 
   const setFullCode = (raw: string) => {
     const code = extractOtp(raw);

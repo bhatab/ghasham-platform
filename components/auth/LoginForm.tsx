@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff, RotateCcw } from "lucide-react";
+import { Eye, EyeOff, MessageSquareText, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -90,11 +90,13 @@ function PasswordResetFlow({ phone, onCancel }: { phone: string; onCancel: () =>
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [deliveryMethod, setDeliveryMethod] = useState<"sms" | "whatsapp">(phone.startsWith("+966") ? "sms" : "whatsapp");
   const [focused, setFocused] = useState(false);
   const [resendAt, setResendAt] = useState(() => Date.now() + 120_000);
   const [now, setNow] = useState(() => Date.now());
   const [pending, startTransition] = useTransition();
   const seconds = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  const alternateDeliveryMethod = deliveryMethod === "sms" ? "whatsapp" : "sms";
   const rules = passwordRuleState(password);
   const valid = rules.every(Boolean);
   const labels = useMemo(() => ({ length: signupT("passwordRuleLength"), uppercase: signupT("passwordRuleUppercase"), lowercase: signupT("passwordRuleLowercase"), number: signupT("passwordRuleNumber"), valid: signupT("passwordValid"), invalid: signupT("passwordInvalid"), match: signupT("passwordMatch"), mismatch: signupT("passwordMismatch") }), [signupT]);
@@ -104,16 +106,19 @@ function PasswordResetFlow({ phone, onCancel }: { phone: string; onCancel: () =>
   const resend = (method: "sms" | "whatsapp") => startTransition(async () => {
     const result = await requestPasswordResetOtp(phone, method);
     if (!result.success) { toast.error(t("loginFailed"), result.error); if (result.retryAfter) setResendAt(Date.now() + result.retryAfter * 1000); return; }
+    setDeliveryMethod(method);
     setResendAt(Date.now() + (result.retryAfter ?? 120) * 1000);
     setNow(Date.now());
     setOtp("");
   });
 
-  const verify = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); startTransition(async () => {
-    const result = await verifyPasswordResetOtp(phone, otp);
+  const verifyCode = (code: string) => startTransition(async () => {
+    const result = await verifyPasswordResetOtp(phone, code);
     if (!result.success) { toast.error(t("loginFailed"), result.error); return; }
     setStep("password");
-  }); };
+  });
+
+  const verify = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (otp.length === 6) verifyCode(otp); };
 
   const save = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); startTransition(async () => {
     if (!valid || password !== confirmation) return;
@@ -124,7 +129,7 @@ function PasswordResetFlow({ phone, onCancel }: { phone: string; onCancel: () =>
   }); };
 
   return <div className="grid gap-4"><div><h2 className="text-lg font-black">{t("resetTitle")}</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{t("resetDescription")}</p></div>
-    {step === "otp" ? <form onSubmit={verify} className="grid gap-4"><p dir="ltr" className="text-xs font-bold text-muted-foreground">{phone}</p><OtpCodeInput value={otp} onChange={setOtp} disabled={pending} label={signupT("otpLabel")}/><button type="submit" disabled={pending || otp.length !== 6} className="h-11 rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-50"><StableButtonContent loading={pending}>{t("verifyReset")}</StableButtonContent></button><div className="grid grid-cols-2 gap-2"><button type="button" disabled={pending || seconds > 0} onClick={() => resend("sms")} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border px-2 text-xs font-bold disabled:opacity-50"><RotateCcw className="size-3.5"/>{signupT("resendSms")}</button><button type="button" disabled={pending || seconds > 0} onClick={() => resend("whatsapp")} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 px-2 text-xs font-bold text-emerald-700 disabled:opacity-50 dark:text-emerald-400"><SiWhatsapp className="size-4"/>{signupT("sendWhatsapp")}</button></div>{seconds > 0 && <p className="text-center text-xs tabular-nums text-muted-foreground">{signupT("resendAvailableIn", { time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` })}</p>}</form> : <form onSubmit={save} className="grid gap-4"><label className="grid gap-2 text-sm font-bold"><span>{signupT("passwordLabel")}</span><input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} required className="h-12 rounded-xl border border-border bg-background px-4 outline-none focus:border-brand"/><PasswordRequirements value={password} focused={focused} labels={labels}/></label><label className="grid gap-2 text-sm font-bold"><span>{signupT("confirmPasswordLabel")}</span><input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required className="h-12 rounded-xl border border-border bg-background px-4 outline-none focus:border-brand"/><PasswordMatchStatus password={password} confirmation={confirmation} labels={labels}/></label><button type="submit" disabled={pending || !valid || password !== confirmation} className="h-11 rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-50"><StableButtonContent loading={pending}>{t("saveNewPassword")}</StableButtonContent></button></form>}
+    {step === "otp" ? <form onSubmit={verify} className="grid gap-4"><p dir="ltr" className="text-xs font-bold text-muted-foreground">{phone}</p><OtpCodeInput value={otp} onChange={setOtp} disabled={pending} label={signupT("otpLabel")} onComplete={verifyCode}/><div className="grid grid-cols-2 gap-2"><button type="button" disabled={pending || seconds > 0} onClick={() => resend(deliveryMethod)} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border px-2 text-xs font-bold disabled:opacity-50"><RotateCcw className="size-3.5"/>{signupT("resendShort")}</button><button type="button" disabled={pending || seconds > 0} onClick={() => resend(alternateDeliveryMethod)} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 px-2 text-xs font-bold text-emerald-700 disabled:opacity-50 dark:text-emerald-400">{alternateDeliveryMethod === "whatsapp" ? <SiWhatsapp className="size-4"/> : <MessageSquareText className="size-4"/>}{signupT(alternateDeliveryMethod === "whatsapp" ? "sendWhatsappShort" : "sendSmsShort")}</button></div>{seconds > 0 && <p className="text-center text-xs tabular-nums text-muted-foreground">{signupT("resendAvailableIn", { time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` })}</p>}</form> : <form onSubmit={save} className="grid gap-4"><label className="grid gap-2 text-sm font-bold"><span>{signupT("passwordLabel")}</span><input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} required className="h-12 rounded-xl border border-border bg-background px-4 outline-none focus:border-brand"/><PasswordRequirements value={password} focused={focused} labels={labels}/></label><label className="grid gap-2 text-sm font-bold"><span>{signupT("confirmPasswordLabel")}</span><input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required className="h-12 rounded-xl border border-border bg-background px-4 outline-none focus:border-brand"/><PasswordMatchStatus password={password} confirmation={confirmation} labels={labels}/></label><button type="submit" disabled={pending || !valid || password !== confirmation} className="h-11 rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-50"><StableButtonContent loading={pending}>{t("saveNewPassword")}</StableButtonContent></button></form>}
     <button type="button" onClick={onCancel} disabled={pending} className="text-xs font-bold text-muted-foreground hover:text-brand">{t("changePhone")}</button>
   </div>;
 }
