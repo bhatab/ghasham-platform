@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
-export type StoreSlide = { id: string; src: string; title: string };
+export type StoreSlide = { id: string; src: string; title: string; courseTitle?: string };
 
 export function StoreCarousel({ slides, label, emptyLabel }: { slides: StoreSlide[]; label: string; emptyLabel: string }) {
   const [index, setIndex] = useState(0);
@@ -18,7 +18,7 @@ export function StoreCarousel({ slides, label, emptyLabel }: { slides: StoreSlid
     <div className="relative aspect-[16/9] w-full bg-muted/20">
       <Image src={current.src} alt={current.title || label} fill unoptimized sizes="(max-width: 768px) 100vw, 672px" className="object-contain" />
     </div>
-    {current.title && <p className="px-4 py-3 text-center text-sm font-bold">{current.title}</p>}
+    {(current.title || current.courseTitle) && <div className="px-4 py-3 text-center">{current.courseTitle && <p className="text-[10px] font-black text-brand">{current.courseTitle}</p>}{current.title && <p className="mt-1 text-sm font-bold">{current.title}</p>}</div>}
     {slides.length > 1 && <div className="flex items-center justify-center gap-2 pb-4" aria-label={label}>{slides.map((slide, dot) => <button key={slide.id} type="button" aria-label={label + " " + (dot + 1)} aria-current={index === dot} onClick={() => setIndex(dot)} className={"size-2.5 rounded-full transition " + (index === dot ? "bg-brand" : "bg-muted-foreground/30")} />)}</div>}
   </div>;
 }

@@ -26,6 +26,10 @@ model User {
   onboardingStep        Int       @default(0)
   onboardingCompletedAt DateTime?
   tourCompletedAt       DateTime?
+  termsAcceptedAt       DateTime?
+  privacyAcceptedAt     DateTime?
+  termsVersion          String?   @db.VarChar(20)
+  privacyPolicyVersion  String?   @db.VarChar(20)
   paperCodeCursor       BigInt    @default(0)
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt

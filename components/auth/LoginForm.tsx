@@ -25,6 +25,7 @@ export function LoginForm() {
   const [accountExists, setAccountExists] = useState(false);
   const [signupPhone, setSignupPhone] = useState("");
   const [signupRetryAfter, setSignupRetryAfter] = useState(120);
+  const [signupDeliveryMethod, setSignupDeliveryMethod] = useState<"sms" | "whatsapp">("sms");
   const [signupNames, setSignupNames] = useState({ firstName: "", lastName: "" });
   const [resetMode, setResetMode] = useState(false);
   const [password, setPassword] = useState("");
@@ -42,6 +43,7 @@ export function LoginForm() {
       const activation = await initiateRegistration(submittedPhone);
       if (!activation.success && !activation.retryAfter) { toast.error(t("loginFailed"), activation.error); return; }
       setSignupRetryAfter(activation.retryAfter ?? 120);
+      setSignupDeliveryMethod(activation.deliveryMethod === "whatsapp" ? "whatsapp" : activation.deliveryMethod === "sms" ? "sms" : submittedPhone.startsWith("+966") ? "sms" : "whatsapp");
       setSignupNames({ firstName: activation.firstName ?? "", lastName: activation.lastName ?? "" });
       setSignupPhone(submittedPhone);
     });
@@ -67,7 +69,7 @@ export function LoginForm() {
     setResetMode(true);
   });
 
-  if (signupPhone) return <SignupForm initialPhone={signupPhone} initialRetryAfter={signupRetryAfter} initialFirstName={signupNames.firstName} initialLastName={signupNames.lastName} />;
+  if (signupPhone) return <SignupForm initialPhone={signupPhone} initialRetryAfter={signupRetryAfter} initialDeliveryMethod={signupDeliveryMethod} initialFirstName={signupNames.firstName} initialLastName={signupNames.lastName} />;
   if (resetMode) return <PasswordResetFlow phone={submittedPhone} onCancel={() => setResetMode(false)} />;
 
   return <form onSubmit={accountExists ? handleLogin : continueWithPhone} className="grid gap-4">

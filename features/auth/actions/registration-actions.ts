@@ -19,6 +19,9 @@ import {
   type PendingRegistrationData,
 } from "@/lib/pending-registration";
 
+const TERMS_POLICY_VERSION = "2026-08-15";
+const PRIVACY_POLICY_VERSION = "2026-08-15";
+
 export async function initiateRegistration(phoneRaw: string) {
   const t = await getTranslations("Auth");
 
@@ -91,7 +94,8 @@ export async function initiateRegistration(phoneRaw: string) {
   }
 
   try {
-    const otpSent = await sendOtpToPhone(phone, "registration", "whatsapp");
+    const deliveryMethod: "sms" | "whatsapp" = phone.startsWith("+966") ? "sms" : "whatsapp";
+    const otpSent = await sendOtpToPhone(phone, "registration", deliveryMethod);
     if (!otpSent) {
       return { success: false, status: 502, error: t("otpSendFailed") };
     }
@@ -110,6 +114,7 @@ export async function initiateRegistration(phoneRaw: string) {
       status: 200,
       firstName: finalFirstName,
       lastName: finalLastName,
+      deliveryMethod,
       retryAfter: 120,
     };
   } catch (error: unknown) {
@@ -164,7 +169,7 @@ export async function resendOtpForRegistration(
 
     await refreshPendingRegistration(phone);
 
-    return { success: true, status: 200, retryAfter: 120 };
+    return { success: true, status: 200, deliveryMethod, retryAfter: 120 };
   } catch (error: unknown) {
     await logEvent("RESEND_OTP_ERROR", { phone: maskPhoneForLog(phone), error: error instanceof Error ? error.message : String(error) });
     return { success: false, status: 500, error: t("serverError") };
@@ -221,8 +226,13 @@ export async function completeRegistration(userData: {
   firstName: string;
   lastName: string;
   gender?: "male" | "female" | null;
+  acceptedLegalPolicies: boolean;
 }) {
   const t = await getTranslations("Auth");
+
+  if (userData.acceptedLegalPolicies !== true) {
+    return { success: false, status: 400, error: t("legalConsentRequired") };
+  }
 
   const parsedUserData = registrationCompletionSchema.safeParse(userData);
   if (!parsedUserData.success) return { success: false, status: 400, error: t("fieldsRequired") };
@@ -264,6 +274,7 @@ export async function completeRegistration(userData: {
   try {
     const hashedPassword = await bcrypt.hash(parsedUserData.data.password, 10);
     const preferredLocale = (await getLocale()) === "en" ? "en" : "ar";
+    const acceptedAt = new Date();
 
     const user = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -273,6 +284,10 @@ export async function completeRegistration(userData: {
           firstName: parsedUserData.data.firstName,
           lastName: parsedUserData.data.lastName,
           gender: parsedUserData.data.gender ?? null,
+          termsAcceptedAt: acceptedAt,
+          privacyAcceptedAt: acceptedAt,
+          termsVersion: TERMS_POLICY_VERSION,
+          privacyPolicyVersion: PRIVACY_POLICY_VERSION,
           isActive: true,
           isAdmin: false,
           preferredLocale,

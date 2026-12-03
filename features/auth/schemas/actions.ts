@@ -25,6 +25,7 @@ export const registrationCompletionSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
   gender: z.enum(["male", "female"]).nullable().optional(),
+  acceptedLegalPolicies: z.literal(true),
 });
 
 export const passwordResetCompletionSchema = z.object({

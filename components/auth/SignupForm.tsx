@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition, type ReactNode } from "rea
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, ArrowRight, Mars, RotateCcw, Venus } from "lucide-react";
+import { ArrowLeft, ArrowRight, MessageSquareText, Mars, RotateCcw, Venus } from "lucide-react";
 import { SiWhatsapp } from "react-icons/si";
 
 import { PhoneField, getPhoneParts, toInternationalPhone, type PhoneCountry } from "@/components/auth/PhoneField";
@@ -29,6 +29,7 @@ type ActionResult = {
   success?: boolean;
   error?: string;
   retryAfter?: number;
+  deliveryMethod?: "sms" | "whatsapp";
 };
 
 function formatTimer(seconds: number) {
@@ -49,7 +50,7 @@ function SubmitButton({ pending, disabled = false, children }: { pending: boolea
   );
 }
 
-export default function SignupForm({ initialPhone, initialRetryAfter = 120, initialFirstName = "", initialLastName = "" }: { initialPhone?: string; initialRetryAfter?: number; initialFirstName?: string; initialLastName?: string }) {
+export default function SignupForm({ initialPhone, initialRetryAfter = 120, initialDeliveryMethod, initialFirstName = "", initialLastName = "" }: { initialPhone?: string; initialRetryAfter?: number; initialDeliveryMethod?: "sms" | "whatsapp"; initialFirstName?: string; initialLastName?: string }) {
   const t = useTranslations("Signup");
   const locale = useLocale();
   const router = useRouter();
@@ -66,6 +67,8 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
   const [now, setNow] = useState(() => Date.now());
   const [isPending, startTransition] = useTransition();
   const [pendingResendMethod, setPendingResendMethod] = useState<"sms" | "whatsapp" | null>(null);
+  const [deliveryMethod, setDeliveryMethod] = useState<"sms" | "whatsapp">(initialDeliveryMethod ?? (initialPhone?.startsWith("+966") ? "sms" : "whatsapp"));
+  const [acceptedLegalPolicies, setAcceptedLegalPolicies] = useState(false);
   const [firstName, setFirstName] = useState(initialFirstName);
   const [lastName, setLastName] = useState(initialLastName);
   const [gender, setGender] = useState<"male" | "female" | null>(null);
@@ -76,6 +79,7 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
   const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
   const resendSeconds = Math.max(0, Math.ceil((resendAvailableAt - now) / 1000));
   const BackIcon = locale === "ar" ? ArrowRight : ArrowLeft;
+  const alternateDeliveryMethod = deliveryMethod === "sms" ? "whatsapp" : "sms";
 
   const passwordLabels = useMemo(() => ({
     length: t("passwordRuleLength"),
@@ -124,6 +128,7 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
     run(
       () => initiateRegistration(submittedPhone),
       (result) => {
+        if (result.deliveryMethod) setDeliveryMethod(result.deliveryMethod);
         startSharedCooldown(result);
         setOtp("");
         setStep(2);
@@ -137,6 +142,7 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
     run(
       () => resendOtpForRegistration(submittedPhone, method),
       (result) => {
+        setDeliveryMethod(method);
         startSharedCooldown(result);
         setOtp("");
         toast.success(method === "whatsapp" ? t("codeSentWhatsapp") : t("codeResent"));
@@ -146,13 +152,17 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
   };
 
   const complete = () => {
+    if (!acceptedLegalPolicies) {
+      toast.error(t("actionFailed"), t("legalConsentRequired"));
+      return;
+    }
     if (!passwordValid || !passwordsMatch) {
       toast.error(t("actionFailed"), !passwordValid ? t("passwordInvalid") : t("passwordMismatch"));
       return;
     }
 
     run(
-      () => completeRegistration({ phone: submittedPhone, password, confirmPassword, firstName, lastName, gender }),
+      () => completeRegistration({ phone: submittedPhone, password, confirmPassword, firstName, lastName, gender, acceptedLegalPolicies }),
       () => {
         router.replace("/onboarding");
         router.refresh();
@@ -160,13 +170,14 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
     );
   };
 
-  const stepLabels = [t("stepPhone"), t("stepCode"), t("stepProfile"), t("stepPassword")];
+  const stepLabels = [t("stepCode"), t("stepProfile"), t("stepPassword")];
 
   return (
     <div className="w-full">
-      <div className="mb-7 grid grid-cols-3 gap-2" aria-label={t("progressLabel")}>
+      {step > 1 && <div className="mb-5"><h2 className="text-xl font-black text-foreground">{t("title")}</h2><p className="mt-1 text-sm text-muted-foreground">{t("description")}</p></div>}
+      {step > 1 && <div className="mb-7 grid grid-cols-3 gap-2" aria-label={t("progressLabel")}>
         {stepLabels.map((label, index) => {
-          const number = index + 1;
+          const number = index + 2;
           const active = number === step;
           const complete = number < step;
           return (
@@ -180,7 +191,7 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
             </div>
           );
         })}
-      </div>
+      </div>}
 
       <div key={step} className="animate-activation-step-in">
         {step === 1 && (
@@ -203,12 +214,6 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
 
             <SubmitButton pending={isPending}>{t("sendCode")}</SubmitButton>
 
-            <p className="text-center text-[11px] leading-5 text-muted-foreground">
-              {t("legalNotice")} {" "}
-              <Link href="/terms" className="font-bold text-brand hover:underline">{t("termsLink")}</Link>
-              {" "}{t("and")}{" "}
-              <Link href="/privacy" className="font-bold text-brand hover:underline">{t("privacyLink")}</Link>
-            </p>
           </form>
         )}
 
@@ -239,27 +244,27 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
 
             <SubmitButton pending={isPending} disabled={otp.length !== 6}>{t("verifyCode")}</SubmitButton>
 
-            <div className="grid gap-2 pt-1 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => resendCode("sms")}
+                onClick={() => resendCode(deliveryMethod)}
                 disabled={isPending || resendSeconds > 0}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 text-xs font-bold text-brand transition hover:bg-brand/5 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-60"
+                className="inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-2 text-xs font-bold text-brand transition hover:bg-brand/5 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-60"
               >
-                <StableButtonContent loading={pendingResendMethod === "sms"}>
+                <StableButtonContent loading={pendingResendMethod === deliveryMethod}>
                   <RotateCcw className="size-3.5" />
-                  <span>{t("resendSms")}</span>
+                  <span className="truncate">{t("resendShort")}</span>
                 </StableButtonContent>
               </button>
               <button
                 type="button"
-                onClick={() => resendCode("whatsapp")}
+                onClick={() => resendCode(alternateDeliveryMethod)}
                 disabled={isPending || resendSeconds > 0}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-60 dark:text-emerald-400"
+                className="inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-60 dark:text-emerald-400"
               >
-                <StableButtonContent loading={pendingResendMethod === "whatsapp"}>
-                  <SiWhatsapp className="size-4" />
-                  <span>{t("sendWhatsapp")}</span>
+                <StableButtonContent loading={pendingResendMethod === alternateDeliveryMethod}>
+                  {alternateDeliveryMethod === "whatsapp" ? <SiWhatsapp className="size-4 shrink-0" /> : <MessageSquareText className="size-3.5 shrink-0" />}
+                  <span className="truncate">{t(alternateDeliveryMethod === "whatsapp" ? "sendWhatsappShort" : "sendSmsShort")}</span>
                 </StableButtonContent>
               </button>
             </div>
@@ -318,14 +323,32 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
               <PasswordMatchStatus password={password} confirmation={confirmPassword} labels={passwordLabels} />
             </label>
 
-            <SubmitButton pending={isPending}>{t("completeRegistration")}</SubmitButton>
+            <label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/20 p-4 text-sm leading-6">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedLegalPolicies}
+                onChange={(event) => setAcceptedLegalPolicies(event.target.checked)}
+                disabled={isPending}
+                className="mt-1 size-4 shrink-0 accent-brand"
+              />
+              <span>
+                {t("legalConsentPrefix")} {" "}
+                <Link href="/terms" target="_blank" className="font-bold text-brand underline underline-offset-2">{t("termsLink")}</Link>
+                {" "}{t("and")}{" "}
+                <Link href="/privacy" target="_blank" className="font-bold text-brand underline underline-offset-2">{t("privacyLink")}</Link>
+              </span>
+            </label>
+
+            <SubmitButton pending={isPending} disabled={!acceptedLegalPolicies}>{t("createAccount")}</SubmitButton>
           </form>
         )}
       </div>
 
-      <p className="mt-6 text-center text-xs text-muted-foreground">
-        {t("hasAccount")} <Link href="/login" className="font-bold text-brand hover:underline">{t("login")}</Link>
-      </p>
+      <div className="mt-6 text-center">
+        <p className="text-xs text-muted-foreground">{t("hasAccount")}</p>
+        <Link href="/login" className="mt-2 inline-flex h-10 items-center justify-center rounded-xl border border-border px-4 text-xs font-bold text-foreground transition hover:border-brand/40 hover:bg-brand/5">{t("login")}</Link>
+      </div>
     </div>
   );
 }
