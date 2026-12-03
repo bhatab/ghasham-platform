@@ -24,7 +24,9 @@ test("signed-in course navigation is personal and guest navigation only offers S
   assert.match(header, /plans: "\/plans"/);
   assert.match(header, /futureLinks\.plans/);
   assert.match(header, /t\("plans"\)/);
-  assert.match(header, /mobilePublicNavOpen && \(!user \|\| !hasActiveCourse\)/);
+  assert.match(header, /ref=\{mobilePublicNavRef\}[^\n]*aria-hidden=\{!mobilePublicNavOpen\}/);
+  assert.match(header, /document\.addEventListener\("pointerdown", onPointerDown\)/);
+  assert.match(header, /transition duration-200 ease-out/);
   assert.match(header, /t\("trainingTests"\)/);
   assert.match(header, /t\("simulatedTests"\)/);
   assert.match(header, /learningContent/);

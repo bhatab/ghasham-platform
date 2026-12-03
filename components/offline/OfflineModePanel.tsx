@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CloudDownload, HardDrive, Scale, Sparkles, WifiOff } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useToast } from "@/components/ui/Toast";
 
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
 import { getOrCreateDeviceId, getModePreference, getOfflineStorageUsage, listRecords, readAttempts, readSettings, removeRecords, removeSetting, saveBook, saveModePreference, saveQuestions, saveSetting, type OfflineAttempt, type OfflineQuestion, type OfflineVideoInfo } from "@/features/test-prep/client/offline-store";
 import { downloadVideoForOffline, removeOfflineVideo, type OfflineVideoDownload } from "@/features/test-prep/client/offline-videos";
-import { useToast } from "@/components/ui/Toast";
-
 type ManifestBook = { id: string; title: string; subject: string; version: string; sizeBytes: number | null; downloadUrl: string };
 type QuestionVersion = { id: string; version: string; sizeBytes: number };
 type ManifestSection = { key: string; subject: string; groupId: string; title: string; curriculumIds: string[]; questionVersions: QuestionVersion[]; estimatedBytes: number };
@@ -56,8 +55,8 @@ async function cacheOfflineAppShell() {
 
 export function OfflineModePanel({ locale, userId }: { locale: string; userId: string }) {
   const t = useTranslations("Offline");
-  const lessonT = useTranslations("Lessons");
   const toast = useToast();
+  const lessonT = useTranslations("Lessons");
   const [manifest, setManifest] = useState<OfflineManifest | null>(null);
   const [profile, setProfile] = useState<Profile>("balanced");
   const [deviceId, setDeviceId] = useState("");
@@ -105,7 +104,8 @@ export function OfflineModePanel({ locale, userId }: { locale: string; userId: s
     try {
       const response = await fetch("/api/offline/manifest", { cache: "no-store", credentials: "same-origin" });
       if (!response.ok) {
-        setMessage(response.status === 403 ? t("offlineNoCourse") : t("manifestUnavailable"));
+        if (response.status === 403) toast.error(t("offlineNoCourse"));
+        else setMessage(t("manifestUnavailable"));
         return;
       }
       const next = await response.json() as OfflineManifest;
@@ -117,7 +117,7 @@ export function OfflineModePanel({ locale, userId }: { locale: string; userId: s
       const preference = await getModePreference();
       if (!preference) setProfile(recommendProfile(next, storage?.quota ?? 0, storage?.usage ?? 0));
     } catch { /* Locally downloaded content remains available while offline. */ }
-  }, [t]);
+  }, [t, toast]);
 
   const refreshAll = useCallback(async () => {
     setOnline(navigator.onLine);

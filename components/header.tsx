@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -72,6 +72,9 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
   const [pendingLocale, setPendingLocale] = useState<"ar" | "en" | null>(null);
   const [logoutPending, setLogoutPending] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const mobilePublicNavRef = useRef<HTMLElement>(null);
+  const mobilePublicToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileTestsMenuRef = useRef<HTMLDivElement>(null);
   const toolsActive = pathname === futureLinks.tools || pathname.startsWith(`${futureLinks.tools}/`);
   const freeContentActive = pathname === futureLinks.freeContent || pathname.startsWith(`${futureLinks.freeContent}/`);
 
@@ -131,6 +134,19 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
     }`;
 
   const closeMobileTests = () => setMobileTestsOpen(false);
+  useEffect(() => {
+    if (!mobilePublicNavOpen && !mobileTestsOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (mobilePublicNavOpen && !mobilePublicNavRef.current?.contains(target) && !mobilePublicToggleRef.current?.contains(target)) setMobilePublicNavOpen(false);
+      if (mobileTestsOpen && !mobileTestsMenuRef.current?.contains(target) && !(target instanceof Element && target.closest("[data-mobile-tests-trigger='true']"))) setMobileTestsOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") { setMobilePublicNavOpen(false); setMobileTestsOpen(false); } };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => { document.removeEventListener("pointerdown", onPointerDown); document.removeEventListener("keydown", onKeyDown); };
+  }, [mobilePublicNavOpen, mobileTestsOpen]);
   const navigateStudentRoute = (href: string) => {
     if (navigator.onLine) router.push(href);
     else window.location.assign(href);
@@ -178,19 +194,19 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
           <OfflineAwareLink href={futureLinks.competition} className={desktopNavClass(pathname.startsWith("/competition"))} aria-current={pathname.startsWith("/competition") ? "page" : undefined}>{t("competition")}</OfflineAwareLink>
           <OfflineAwareLink href={futureLinks.tools} className={desktopNavClass(toolsActive)} aria-current={toolsActive ? "page" : undefined}>{t("tools")}</OfflineAwareLink>
           </> : <>
-            <Link href="/store" className={desktopNavClass(pathname === "/store" || pathname.startsWith("/store/"))} aria-current={pathname === "/store" || pathname.startsWith("/store/") ? "page" : undefined}>{t("shop")}</Link>
+            <Link href="/store" className={`${desktopNavClass(false)} ${(pathname === "/store" || pathname.startsWith("/store/")) ? "bg-brand text-white shadow-sm ring-1 ring-brand after:scale-x-100 hover:bg-brand-hover hover:text-white" : ""}`} aria-current={pathname === "/store" || pathname.startsWith("/store/") ? "page" : undefined}>{t("shop")}</Link>
             <Link href={futureLinks.freeContent} className={`${desktopNavClass(freeContentActive)} font-bold text-brand`} aria-current={freeContentActive ? "page" : undefined}>{t("freeContent")}</Link>
           </>}
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {!user && <button type="button" onClick={() => selectLanguage(locale === "ar" ? "en" : "ar")} disabled={isPending} aria-label={locale === "ar" ? t("englishLanguage") : t("arabicLanguage")} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-black text-foreground transition hover:bg-muted disabled:opacity-60"><Languages className="size-4"/><span>{locale === "ar" ? "EN" : "عربي"}</span></button>}
-          {(!user || !hasActiveCourse) && <button type="button" aria-label={t("mainNavigation")} aria-expanded={mobilePublicNavOpen} onClick={() => setMobilePublicNavOpen((open) => !open)} className="grid size-10 place-items-center rounded-xl border border-border text-foreground lg:hidden"><Menu className="size-5" /></button>}
+          {!user && <button type="button" onClick={() => selectLanguage(locale === "ar" ? "en" : "ar")} disabled={isPending} aria-label={locale === "ar" ? t("englishLanguage") : t("arabicLanguage")} title={locale === "ar" ? t("englishLanguage") : t("arabicLanguage")} className="inline-grid size-10 place-items-center rounded-xl border border-border text-foreground transition hover:bg-muted disabled:opacity-60"><Languages className="size-4"/></button>}
+          {(!user || !hasActiveCourse) && <button ref={mobilePublicToggleRef} type="button" aria-label={t("mainNavigation")} aria-expanded={mobilePublicNavOpen} onClick={() => setMobilePublicNavOpen((open) => !open)} className="grid size-10 place-items-center rounded-xl border border-border text-foreground lg:hidden"><Menu className="size-5" /></button>}
           {user ? (
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
               <DropdownMenuTrigger data-tour="account" className="flex items-center gap-2 rounded-xl p-1.5 outline-none transition-colors hover:bg-muted">
                 <Avatar className="relative h-9 w-9 overflow-visible border border-brand/30">
-                  <AvataaarsAvatar avatar={user.avatar} alt={displayName || t("profile")} />
+                  <span className="absolute inset-0 overflow-hidden rounded-full"><AvataaarsAvatar avatar={user.avatar} alt={displayName || t("profile")} /></span>
                   {unreadCount > 0 && <span aria-hidden="true" className="absolute -end-1 -top-1 z-10 grid min-h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9px] font-black leading-none text-white">{unreadCount > 9 ? "9+" : unreadCount}</span>}
                 </Avatar>
                 <div className="hidden flex-col text-start sm:flex">
@@ -290,20 +306,20 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
       </div>
 
     </header>
-      {mobilePublicNavOpen && (!user || !hasActiveCourse) && <nav className="fixed inset-x-0 top-16 z-50 border-b border-border bg-background p-3 shadow-xl md:top-20 lg:hidden" aria-label={t("mainNavigation")}>
-        <Link href="/store" onClick={() => setMobilePublicNavOpen(false)} aria-current={pathname === "/store" || pathname.startsWith("/store/") ? "page" : undefined} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${pathname === "/store" || pathname.startsWith("/store/") ? "bg-brand/5 text-brand" : ""}`}>{t("shop")}</Link>
-        <OfflineAwareLink href={futureLinks.freeContent} onClick={() => setMobilePublicNavOpen(false)} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${freeContentActive ? "text-brand" : ""}`}>{t("freeContent")}</OfflineAwareLink>
+      {(!user || !hasActiveCourse) && <nav ref={mobilePublicNavRef} className={`fixed inset-x-0 top-16 z-50 origin-top border-b border-border bg-background p-3 shadow-xl transition duration-200 ease-out md:top-20 lg:hidden ${mobilePublicNavOpen ? "translate-y-0 scale-y-100 opacity-100" : "pointer-events-none -translate-y-2 scale-y-95 opacity-0"}`} aria-label={t("mainNavigation")} aria-hidden={!mobilePublicNavOpen}>
+        <Link href="/store" tabIndex={mobilePublicNavOpen ? 0 : -1} onClick={() => setMobilePublicNavOpen(false)} aria-current={pathname === "/store" || pathname.startsWith("/store/") ? "page" : undefined} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${pathname === "/store" || pathname.startsWith("/store/") ? "bg-brand text-white hover:bg-brand-hover hover:text-white" : ""}`}>{t("shop")}</Link>
+        <OfflineAwareLink href={futureLinks.freeContent} tabIndex={mobilePublicNavOpen ? 0 : -1} onClick={() => setMobilePublicNavOpen(false)} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${freeContentActive ? "text-brand" : ""}`}>{t("freeContent")}</OfflineAwareLink>
       </nav>}
       {user && hasActiveCourse && <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/70 bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden" aria-label={t("mobileNavigation")}>
-        {mobileTestsOpen && <div className="absolute inset-x-3 bottom-full mb-2 grid gap-1 rounded-2xl border border-border bg-background p-2 shadow-xl">
-          <button type="button" onClick={() => { closeMobileTests(); navigateStudentRoute(futureLinks.trainingTests); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-bold hover:bg-muted"><ClipboardCheck className="size-4 text-physics" />{t("trainingTests")}</button>
-          <button type="button" onClick={() => { closeMobileTests(); navigateStudentRoute(futureLinks.mockTests); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-bold hover:bg-muted"><FileCode className="size-4 text-chemistry" />{t("simulatedTests")}</button>
-        </div>}
+        <div ref={mobileTestsMenuRef} aria-hidden={!mobileTestsOpen} className={`absolute inset-x-3 bottom-full mb-2 grid gap-1 rounded-2xl border border-border bg-background p-2 shadow-xl transition duration-200 ease-out ${mobileTestsOpen ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}>
+          <button type="button" tabIndex={mobileTestsOpen ? 0 : -1} onClick={() => { closeMobileTests(); navigateStudentRoute(futureLinks.trainingTests); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-bold hover:bg-muted"><ClipboardCheck className="size-4 text-physics" />{t("trainingTests")}</button>
+          <button type="button" tabIndex={mobileTestsOpen ? 0 : -1} onClick={() => { closeMobileTests(); navigateStudentRoute(futureLinks.mockTests); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-bold hover:bg-muted"><FileCode className="size-4 text-chemistry" />{t("simulatedTests")}</button>
+        </div>
         <div className="mx-auto grid h-16 max-w-2xl grid-cols-6 items-center px-1">
           <OfflineAwareLink href={futureLinks.books} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname === "/books" ? "text-brand" : "text-muted-foreground"}`}><BookCopy className="size-5" /><span className="truncate">{t("books")}</span></OfflineAwareLink>
           <OfflineAwareLink href={futureLinks.lessons} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/lessons") ? "text-brand" : "text-muted-foreground"}`}><BookOpen className="size-5" /><span className="truncate">{t("lessons")}</span></OfflineAwareLink>
           <OfflineAwareLink href={futureLinks.plans} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/plans") ? "text-brand" : "text-muted-foreground"}`}><CalendarDays className="size-5" /><span className="truncate">{t("plans")}</span></OfflineAwareLink>
-          <button type="button" onClick={() => setMobileTestsOpen((open) => !open)} aria-haspopup="menu" aria-expanded={mobileTestsOpen} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/tests") || mobileTestsOpen ? "text-brand" : "text-muted-foreground"}`}><ClipboardCheck className="size-5" /><span className="truncate">{t("tests")}</span></button>
+          <button data-mobile-tests-trigger="true" type="button" onClick={() => setMobileTestsOpen((open) => !open)} aria-haspopup="menu" aria-expanded={mobileTestsOpen} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/tests") || mobileTestsOpen ? "text-brand" : "text-muted-foreground"}`}><ClipboardCheck className="size-5" /><span className="truncate">{t("tests")}</span></button>
           <OfflineAwareLink href={futureLinks.competition} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${pathname.startsWith("/competition") ? "text-brand" : "text-muted-foreground"}`}><ChartNoAxesCombined className="size-5" /><span className="truncate">{t("competition")}</span></OfflineAwareLink>
           <OfflineAwareLink href={futureLinks.tools} className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-[10px] font-bold leading-3 ${toolsActive ? "text-brand" : "text-muted-foreground"}`}><Wrench className="size-5" /><span className="truncate">{t("tools")}</span></OfflineAwareLink>
         </div>

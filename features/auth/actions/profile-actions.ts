@@ -51,7 +51,8 @@ export async function changeRequiredPassword(formData: FormData): Promise<Requir
     await logEvent("REQUIRED_PASSWORD_CHANGED", { userId: user.id });
     revalidatePath("/");
     revalidatePath("/admin");
-    const nextPath = user.isAdmin || user.permissions !== "0" ? "/admin" : !user.onboardingCompletedAt ? "/onboarding" : "/";
+    const hasActiveCourse = !user.isAdmin && user.permissions === "0" && await prisma.activatedCourses.count({ where: { userId: user.id, isActive: true, course: { isActive: true } } }) > 0;
+    const nextPath = user.isAdmin || user.permissions !== "0" ? "/admin" : hasActiveCourse && !user.onboardingCompletedAt ? "/onboarding" : "/";
     return { ok: true, nextPath };
   } catch {
     return { ok: false, error: "FAILED" };

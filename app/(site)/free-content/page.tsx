@@ -51,7 +51,7 @@ export default async function FreeContentPage() {
         <h1 className="mb-6 text-3xl font-black leading-tight text-foreground">{t("title")}</h1>
 
         {showUpsell && (
-          <a href="/store" className="mb-7 flex flex-col gap-4 rounded-2xl border border-brand/20 bg-brand/5 p-4 transition hover:bg-brand/10 sm:flex-row sm:items-center sm:justify-between">
+          <Link href="/store" className="mb-7 flex flex-col gap-4 rounded-2xl border border-brand/20 bg-brand/5 p-4 transition hover:bg-brand/10 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-white"><ShoppingBag className="size-5" /></span>
               <div>
@@ -60,7 +60,7 @@ export default async function FreeContentPage() {
               </div>
             </div>
             <span className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-brand px-4 text-sm font-black text-white">{t("upsell.storeButton")}</span>
-          </a>
+          </Link>
         )}
 
         <OfflinePageGuard policy="online-tool" userId={user?.id ?? "anonymous"}>

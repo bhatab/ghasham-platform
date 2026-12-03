@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "../app/generated/prisma/client.ts";
 
@@ -7,18 +8,33 @@ if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
   process.exit(2);
 }
 
-const missing = ["DATABASE_HOST", "DATABASE_USER", "DATABASE_NAME"].filter((key) => !process.env[key]);
+// The production entrypoint creates private MariaDB credentials at runtime;
+// they intentionally are not injected through Compose. Read the persistent
+// secret from the app data volume so this one-time command uses the same DB.
+let databasePassword = process.env.DATABASE_PASSWORD;
+if (!databasePassword) {
+  try { databasePassword = readFileSync("/data/secrets/db-password", "utf8").trim(); }
+  catch { /* The validation below reports a safe actionable message. */ }
+}
+const database = {
+  host: process.env.DATABASE_HOST || "127.0.0.1",
+  port: Number.parseInt(process.env.DATABASE_PORT || "3306", 10),
+  user: process.env.DATABASE_USER || "ghasham",
+  password: databasePassword,
+  name: process.env.DATABASE_NAME || "ghasham",
+};
+const missing = [!database.password && "database password in /data/secrets/db-password", !database.host && "DATABASE_HOST", !database.user && "DATABASE_USER", !database.name && "DATABASE_NAME"].filter(Boolean);
 if (missing.length) {
-  console.error(`Missing database configuration: ${missing.join(", ")}`);
+  console.error(`Missing database configuration: ${missing.join(", ")}. Make sure the platform container has completed its first startup.`);
   process.exit(2);
 }
 
 const adapter = new PrismaMariaDb({
-  host: process.env.DATABASE_HOST,
-  port: Number.parseInt(process.env.DATABASE_PORT || "3306", 10),
-  user: process.env.DATABASE_USER,
-  password: process.env.DATABASE_PASSWORD,
-  database: process.env.DATABASE_NAME,
+  host: database.host,
+  port: database.port,
+  user: database.user,
+  password: database.password,
+  database: database.name,
   ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : false,
   connectionLimit: 1,
 });

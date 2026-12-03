@@ -31,7 +31,7 @@ export function StoreMetric({ value, locale, compact = false, plus = true }: { v
   const formatter = new Intl.NumberFormat(locale === "ar" ? "ar-SA" : "en-US", {
     ...(compact ? { notation: "compact" as const, maximumFractionDigits: 1 } : {}),
   });
-  return <span ref={ref} dir="auto" className="tabular-nums">{formatter.format(display)}{plus ? "+" : ""}</span>;
+  return <span ref={ref} dir="ltr" className="inline-flex items-baseline gap-0.5 tabular-nums"><bdi dir={locale === "ar" ? "rtl" : "ltr"}>{formatter.format(display)}</bdi>{plus ? <span aria-hidden="true">+</span> : null}</span>;
 }
 
 export function StoreReveal({ children, className = "" }: { children: ReactNode; className?: string }) {

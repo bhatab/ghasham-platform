@@ -121,12 +121,13 @@ export async function login(formData: FormData) {
           mustChangePassword: true,
         },
       });
+      const hasActiveCourse = await prisma.activatedCourses.count({ where: { userId: restoredUser.id, isActive: true, course: { isActive: true } } });
       await logEvent("ACCOUNT_DELETION_CANCELLED", { userId: user.id });
       await createSession(restoredUser);
       return {
         success: true,
         accountRestored: true,
-        onboardingRequired: !user.onboardingCompletedAt && !user.isAdmin && user.permissions === "0",
+        onboardingRequired: hasActiveCourse > 0 && !user.onboardingCompletedAt && !user.isAdmin && user.permissions === "0",
         passwordChangeRequired: user.mustChangePassword,
       };
     }
@@ -138,10 +139,12 @@ export async function login(formData: FormData) {
 
     await createSession(user);
 
+    const hasActiveCourse = await prisma.activatedCourses.count({ where: { userId: user.id, isActive: true, course: { isActive: true } } });
+
     return {
       success: true,
       accountRestored: false,
-      onboardingRequired: !user.onboardingCompletedAt && !user.isAdmin && user.permissions === "0",
+      onboardingRequired: hasActiveCourse > 0 && !user.onboardingCompletedAt && !user.isAdmin && user.permissions === "0",
       passwordChangeRequired: user.mustChangePassword,
     };
   } catch (error: unknown) {

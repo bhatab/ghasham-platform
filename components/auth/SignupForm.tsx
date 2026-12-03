@@ -164,7 +164,7 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
     run(
       () => completeRegistration({ phone: submittedPhone, password, confirmPassword, firstName, lastName, gender, acceptedLegalPolicies }),
       () => {
-        router.replace("/onboarding");
+        router.replace("/");
         router.refresh();
       },
     );

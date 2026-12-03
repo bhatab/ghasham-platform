@@ -33,6 +33,9 @@ interface ProfileFormProps {
     sendPhoneCode: string;
     verifyPhoneCode: string;
     phoneCodeSent: string;
+    confirmPhoneChangeTitle: string;
+    confirmPhoneChangeBody: string;
+    confirmPhoneChange: string;
     currentPassword: string;
     newPassword: string;
     confirmPassword: string;
@@ -81,6 +84,7 @@ export default function ProfileForm({
   const [phoneOtp, setPhoneOtp] = useState("");
   const [phoneOtpSent, setPhoneOtpSent] = useState(false);
   const [phonePending, setPhonePending] = useState(false);
+  const [phoneChangeConfirmationOpen, setPhoneChangeConfirmationOpen] = useState(false);
 
   const rules = passwordRuleState(newPassword);
   const isPasswordValid = rules.every(Boolean);
@@ -199,9 +203,13 @@ export default function ProfileForm({
                 className="rounded-xl border border-border bg-background px-3 py-2.5 outline-none transition-colors focus:border-brand"
               />
             </label>
-            <div className="grid gap-2 text-sm font-semibold text-foreground sm:col-span-2">
-              <span>{labels.phoneNumber}</span>
-              <div dir="ltr" className="cursor-not-allowed rounded-xl border border-border bg-muted/60 px-3 py-2.5 text-muted-foreground">{phone}</div>
+            <div className="grid gap-3 text-sm font-semibold text-foreground sm:col-span-2">
+              <span>{labels.phoneNumber}: <bdi dir="ltr">{phone}</bdi></span>
+              <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+                <input type="tel" value={newPhone} onChange={(event) => setNewPhone(event.target.value.replace(/[^+\d٠-٩۰-۹]/g, ""))} autoComplete="tel" inputMode="tel" placeholder="+9665…" dir="ltr" aria-label={labels.newPhone} className="min-h-11 rounded-xl border border-border bg-background px-3 py-2.5 text-start outline-none focus:border-brand" />
+                <button type="button" onClick={() => setPhoneChangeConfirmationOpen(true)} disabled={phonePending || newPhone.length < 8} className="min-h-11 rounded-xl border border-brand/25 px-4 text-sm font-black text-brand hover:bg-brand/5 disabled:opacity-50">{labels.changePhone}</button>
+              </div>
+              {phoneOtpSent && <div className="rounded-2xl border border-brand/15 bg-brand/[0.035] p-4"><p className="mb-3 text-xs font-bold text-muted-foreground">{labels.phoneCodeSent}</p><OtpCodeInput value={phoneOtp} onChange={setPhoneOtp} disabled={phonePending} label={labels.verifyPhoneCode} onComplete={verifyPhoneCode} /></div>}
             </div>
             <button
               type="submit"
@@ -215,15 +223,6 @@ export default function ProfileForm({
             </button>
           </form>
         )}
-      </section>
-
-      <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm">
-        <h2 className="text-lg font-black text-foreground">{labels.changePhone}</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-          <label className="grid gap-2 text-sm font-semibold text-foreground">{labels.newPhone}<input type="tel" value={newPhone} onChange={(event) => setNewPhone(event.target.value.replace(/[^+\d٠-٩۰-۹]/g, ""))} autoComplete="tel" inputMode="tel" placeholder="+9665…" dir="ltr" className="min-h-11 rounded-xl border border-border bg-background px-3 py-2.5 text-start outline-none focus:border-brand" /></label>
-          <button type="button" onClick={sendPhoneCode} disabled={phonePending || newPhone.length < 8} className="mt-auto min-h-11 rounded-xl bg-brand px-4 text-sm font-black text-white disabled:opacity-50">{phonePending ? "…" : labels.sendPhoneCode}</button>
-        </div>
-        {phoneOtpSent && <div className="mt-5"><p className="mb-3 text-sm font-bold text-muted-foreground">{labels.phoneCodeSent}</p><OtpCodeInput value={phoneOtp} onChange={setPhoneOtp} disabled={phonePending} label={labels.verifyPhoneCode} onComplete={verifyPhoneCode} /></div>}
       </section>
 
       <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm">
@@ -302,6 +301,7 @@ export default function ProfileForm({
         </form>
       </section>
 
+      {phoneChangeConfirmationOpen && <div className="fixed inset-0 z-[400] grid place-items-center bg-black/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPhoneChangeConfirmationOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="phone-change-title" className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl"><h2 id="phone-change-title" className="text-lg font-black">{labels.confirmPhoneChangeTitle}</h2><p className="mt-2 text-sm leading-7 text-muted-foreground">{labels.confirmPhoneChangeBody}</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setPhoneChangeConfirmationOpen(false)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-bold hover:bg-muted">{labels.cancel}</button><button type="button" disabled={phonePending} onClick={() => { setPhoneChangeConfirmationOpen(false); void sendPhoneCode(); }} className="min-h-11 rounded-xl bg-brand px-4 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-50"><StableButtonContent loading={phonePending}>{labels.confirmPhoneChange}</StableButtonContent></button></div></section></div>}
     </div>
   );
 }

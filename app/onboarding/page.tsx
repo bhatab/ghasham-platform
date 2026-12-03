@@ -64,6 +64,8 @@ export default async function OnboardingPage() {
     periodTwoExamDate: toDateInput(activation.periodTwoExamDate),
   }));
 
+  if (courses.length === 0) redirect("/store");
+
   return (
     <OnboardingFlow
       initialFirstName={user.firstName || ""}
