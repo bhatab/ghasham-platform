@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import Image from "next/image";
 import { Building2, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -16,7 +17,7 @@ export default async function WeightedUniversitiesAdminPage() {
   const [{ user, permissions }, t, universities] = await Promise.all([
     requireAdminUser({ permission: "SETTINGS_VIEW" }),
     getTranslations("Admin"),
-    prisma.weightedUniversity.findMany({ include: { rules: { orderBy: [{ gender: "asc" }, { track: "asc" }] } }, orderBy: { nameAr: "asc" } }),
+    prisma.weightedUniversity.findMany({ select: { id: true, nameAr: true, nameEn: true, logoMimeType: true, academicYear: true, sourceUrl: true, isActive: true, updatedAt: true, rules: { orderBy: [{ gender: "asc" }, { track: "asc" }] } }, orderBy: { nameAr: "asc" } }),
   ]);
   const canEdit = user.isAdmin || permissions.can("SETTINGS_EDIT");
   return <div className="space-y-6">
@@ -30,7 +31,7 @@ export default async function WeightedUniversitiesAdminPage() {
     <div className="grid gap-5">
       {universities.map((university) => <section key={university.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
         <header className="flex items-center gap-3 border-b border-border p-4 sm:p-5">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand"><Building2 className="size-5"/><span className="sr-only">{university.logoMark}</span></span>
+          <UniversityLogo src={university.logoMimeType ? `/api/weighted-universities/${university.id}/logo?v=${university.updatedAt.getTime()}` : null} label={university.nameAr} />
           <div className="min-w-0 flex-1"><h2 className="font-black">{university.nameAr}</h2><p className="text-xs text-muted-foreground">{university.nameEn} · {university.academicYear}</p></div>
           <a href={university.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t("weightedSourceLink")} className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground hover:text-brand"><ExternalLink className="size-4"/></a>
         </header>
@@ -49,11 +50,17 @@ export default async function WeightedUniversitiesAdminPage() {
   </div>;
 }
 
-function UniversityFields({ t, university }: { t: (key: string) => string; university?: { id: string; nameAr: string; nameEn: string; logoMark: string; academicYear: string; sourceUrl: string; isActive: boolean } }) {
+function UniversityLogo({ src, label }: { src: string | null; label: string }) {
+  return src
+    ? <Image src={src} alt={label} width={48} height={48} unoptimized className="size-12 shrink-0 rounded-xl border border-border bg-white object-contain p-1" />
+    : <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><Building2 className="size-5" /></span>;
+}
+
+function UniversityFields({ t, university }: { t: (key: string) => string; university?: { id: string; nameAr: string; nameEn: string; logoMimeType: string | null; updatedAt: Date; academicYear: string; sourceUrl: string; isActive: boolean } }) {
   return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
     <label className={labelClass}>{t("universityNameAr")}<input required maxLength={120} name="nameAr" defaultValue={university?.nameAr} className={fieldClass}/></label>
     <label className={labelClass}>{t("universityNameEn")}<input required maxLength={120} name="nameEn" defaultValue={university?.nameEn} className={fieldClass}/></label>
-    <label className={labelClass}>{t("universityMark")}<input required maxLength={12} name="logoMark" defaultValue={university?.logoMark} placeholder="UQU" className={fieldClass}/></label>
+    <label className={labelClass}>{t("universityLogo")}<input type="file" name="logoFile" accept="image/png,image/jpeg,image/webp" required={!university?.logoMimeType} className="min-w-0 text-xs file:me-3 file:rounded-lg file:border-0 file:bg-brand/10 file:px-3 file:py-2 file:font-bold file:text-brand"/><span className="text-[11px] font-medium text-muted-foreground">{t("universityLogoHint")}</span>{university?.logoMimeType && <Image src={`/api/weighted-universities/${university.id}/logo?v=${university.updatedAt.getTime()}`} alt={university.nameAr} width={48} height={48} unoptimized className="mt-1 size-12 rounded-xl border border-border bg-white object-contain p-1"/>}</label>
     <label className={labelClass}>{t("academicYear")}<input required maxLength={40} name="academicYear" defaultValue={university?.academicYear} placeholder="1448–1449 هـ" className={fieldClass}/></label>
     <label className={`${labelClass} sm:col-span-2`}>{t("officialSourceUrl")}<input required type="url" name="sourceUrl" defaultValue={university?.sourceUrl} placeholder="https://admission.example.edu.sa" className={fieldClass}/></label>
     {university && <label className={labelClass}>{t("universityStatus")}<select name="isActive" defaultValue={university.isActive ? "true" : "false"} className={fieldClass}><option value="true">{t("active")}</option><option value="false">{t("inactive")}</option></select></label>}

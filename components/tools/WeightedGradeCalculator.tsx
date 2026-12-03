@@ -1,6 +1,7 @@
 "use client";
 
-import { Calculator, ExternalLink, RotateCcw } from "lucide-react";
+import { Building2, Calculator, ExternalLink, RotateCcw } from "lucide-react";
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import SelectMenu from "@/components/ui/SelectMenu";
@@ -9,7 +10,7 @@ type GradeKey = "highSchool" | "qudurat" | "tahsili" | "step";
 type GradeState = Record<GradeKey, string>;
 type WeightState = Record<GradeKey, number>;
 type Rule = { gender: string; track: string; highSchool: number; qudurat: number; tahsili: number; step: number; noteAr: string | null; noteEn: string | null };
-type University = { id: string; nameAr: string; nameEn: string; logoMark: string; academicYear: string; sourceUrl: string; rules: Rule[] };
+type University = { id: string; nameAr: string; nameEn: string; logoUrl: string | null; academicYear: string; sourceUrl: string; rules: Rule[] };
 
 const defaults: WeightState = { highSchool: 30, qudurat: 30, tahsili: 40, step: 0 };
 const withStepDefaults: WeightState = { highSchool: 30, qudurat: 30, tahsili: 30, step: 10 };
@@ -69,7 +70,7 @@ export default function WeightedGradeCalculator({ universities, preferredGender 
           <h3 className="mb-3 text-sm font-black">{t("universitiesTitle")}</h3>
           <div className="grid gap-2 sm:grid-cols-2">
             {universities.map((university) => <button key={university.id} type="button" aria-pressed={selectedUniversityId === university.id} onClick={() => { setSelectedUniversityId(university.id); setGender(preferredGender === "male" ? "MALE" : preferredGender === "female" ? "FEMALE" : "ALL"); setTrack("SCIENCE"); }} className={`flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-start transition ${selectedUniversityId === university.id ? "border-brand bg-brand/5 ring-2 ring-brand/10" : "border-border bg-background hover:border-brand/40"}`}>
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand/10 text-[10px] font-black text-brand">{university.logoMark}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-black">{university.nameAr}</span><span className="block truncate text-[11px] text-muted-foreground">{university.nameEn}</span></span>
+              {university.logoUrl ? <Image src={university.logoUrl} alt={university.nameAr} width={44} height={44} unoptimized className="size-11 shrink-0 rounded-xl border border-border bg-white object-contain p-1" /> : <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><Building2 className="size-5" /></span>}<span className="min-w-0 flex-1"><span className="block truncate text-sm font-black">{university.nameAr}</span><span className="block truncate text-[11px] text-muted-foreground">{university.nameEn}</span></span>
             </button>)}
             <button type="button" aria-pressed={!selectedUniversityId} onClick={() => setSelectedUniversityId("")} className={`flex min-h-16 items-center gap-3 rounded-2xl border p-3 text-start transition ${!selectedUniversityId ? "border-brand bg-brand/5 ring-2 ring-brand/10" : "border-border bg-background hover:border-brand/40"}`}><span className="grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground"><Calculator className="size-5"/></span><span className="text-sm font-black">{t("customWeights")}</span></button>
           </div>

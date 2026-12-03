@@ -1,6 +1,7 @@
 "use client";
 
 import { BellRing, BookOpen, ClipboardCheck } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -61,7 +62,7 @@ export function LessonPlayerPanel(props: Props) {
       trackProgress={trackProgress}
       posterTitle={`${props.curriculumName}${props.sectionName ? ` · ${props.sectionName}` : ""}`}
       posterSubtitle={props.lessonName}
-    /> : <div className="grid aspect-video place-items-center rounded-2xl border border-dashed border-border bg-card p-6 text-center"><div className="max-w-xl"><img src="/brand/logo.svg" alt="Ghasham" className="mx-auto mb-3 h-12 w-auto opacity-70 sm:h-16"/><p className="line-clamp-2 text-lg font-black sm:text-2xl">{t("videoUnavailable")}</p><p className="mt-1 line-clamp-2 text-sm text-muted-foreground sm:text-base">{t("videoUnavailableDescription")}</p></div></div>}
+    /> : <div className="grid aspect-video place-items-center rounded-2xl border border-dashed border-border bg-card p-6 text-center"><div className="max-w-xl"><Image src="/brand/logo.svg" alt="Ghasham" width={96} height={64} className="mx-auto mb-3 h-12 w-auto opacity-70 sm:h-16"/><p className="line-clamp-2 text-lg font-black sm:text-2xl">{t("videoUnavailable")}</p><p className="mt-1 line-clamp-2 text-sm text-muted-foreground sm:text-base">{t("videoUnavailableDescription")}</p></div></div>}
 
     {!playableVideos.length && <Button type="button" variant="outline" disabled={availabilityRequested} onClick={async () => { const response = await fetch("/api/notifications/lesson-availability", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lessonId: props.lessonId }) }).catch(() => null); if (response?.ok) setAvailabilityRequested(true); }}><BellRing className="size-4"/>{availabilityRequested ? t("availabilityAlertSet") : t("notifyWhenAvailable")}</Button>}
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">

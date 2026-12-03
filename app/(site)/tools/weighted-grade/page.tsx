@@ -21,13 +21,13 @@ export default async function WeightedGradePage() {
   if (!selectedCourse) redirect("/my-content");
   const [t, universities] = await Promise.all([
     getTranslations("Tools"),
-    prisma.weightedUniversity.findMany({ where: { isActive: true }, include: { rules: true }, orderBy: { nameAr: "asc" } }),
+    prisma.weightedUniversity.findMany({ where: { isActive: true }, select: { id: true, nameAr: true, nameEn: true, logoMimeType: true, academicYear: true, sourceUrl: true, updatedAt: true, rules: true }, orderBy: { nameAr: "asc" } }),
   ]);
   const universityOptions = universities.map((university) => ({
     id: university.id,
     nameAr: university.nameAr,
     nameEn: university.nameEn,
-    logoMark: university.logoMark,
+    logoUrl: university.logoMimeType ? `/api/weighted-universities/${university.id}/logo?v=${university.updatedAt.getTime()}` : null,
     academicYear: university.academicYear,
     sourceUrl: university.sourceUrl,
     rules: university.rules.map((rule) => ({ gender: rule.gender, track: rule.track, highSchool: rule.highSchool, qudurat: rule.qudurat, tahsili: rule.tahsili, step: rule.step, noteAr: rule.noteAr, noteEn: rule.noteEn })),

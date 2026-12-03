@@ -2,42 +2,33 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import convert from "convert-units";
 import SelectMenu from "@/components/ui/SelectMenu";
-
-const categories = {
-  length: ["mm", "cm", "m", "km", "in", "ft"],
-  mass: ["mg", "g", "kg", "lb"],
-  time: ["s", "min", "h"],
-  temperature: ["C", "F", "K"],
-} as const;
-type Category = keyof typeof categories;
-type Unit = (typeof categories)[Category][number];
+import { convertUnit, UNIT_CATEGORIES, type Unit, type UnitCategory } from "@/lib/unit-converter";
 
 export default function UnitConverter() {
   const t = useTranslations("Tools.unitConverter");
-  const [category, setCategory] = useState<Category>("length");
+  const [category, setCategory] = useState<UnitCategory>("length");
   const [from, setFrom] = useState<Unit>("m");
   const [to, setTo] = useState<Unit>("km");
   const [value, setValue] = useState("");
-  const units = categories[category] as readonly string[];
+  const units = UNIT_CATEGORIES[category] as readonly string[];
   const result = useMemo(() => {
     const number = Number(value);
     if (!value || !Number.isFinite(number)) return "—";
-    const converted = convert(number).from(from).to(to);
-    return new Intl.NumberFormat(undefined, { maximumSignificantDigits: 10 }).format(converted);
+    const converted = convertUnit(number, from, to);
+    return new Intl.NumberFormat("en", { maximumSignificantDigits: 10 }).format(converted);
   }, [from, to, value]);
 
-  function changeCategory(next: Category) {
+  function changeCategory(next: UnitCategory) {
     setCategory(next);
-    const nextUnits = categories[next];
+    const nextUnits = UNIT_CATEGORIES[next];
     setFrom(nextUnits[0] as Unit);
     setTo(nextUnits[1] as Unit);
   }
 
   return <section className="w-full rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label={t("category")}><SelectMenu value={category} onValueChange={changeCategory} options={(Object.keys(categories) as Category[]).map((key) => ({ value: key, label: t(key) }))} triggerClassName="h-12 w-full text-base" /></Field>
+      <Field label={t("category")}><SelectMenu value={category} onValueChange={changeCategory} options={(Object.keys(UNIT_CATEGORIES) as UnitCategory[]).map((key) => ({ value: key, label: t(key) }))} triggerClassName="h-12 w-full text-base" /></Field>
       <Field label={t("value")}><input type="number" value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" dir="ltr" lang="en" placeholder="" /></Field>
       <Field label={t("from")}><SelectMenu value={from} onValueChange={(value) => setFrom(value as Unit)} options={units.map((unit) => ({ value: unit, label: t(`units.${unit}`) }))} triggerClassName="h-12 w-full text-base" /></Field>
       <Field label={t("to")}><SelectMenu value={to} onValueChange={(value) => setTo(value as Unit)} options={units.map((unit) => ({ value: unit, label: t(`units.${unit}`) }))} triggerClassName="h-12 w-full text-base" /></Field>

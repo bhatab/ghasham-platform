@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 
 import { updateProfile } from "@/actions/auth";
-import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import StableButtonContent from "@/components/ui/StableButtonContent";
 import { passwordRuleState } from "@/lib/password";

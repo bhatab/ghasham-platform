@@ -2,6 +2,7 @@
 
 import { ChevronLeft, Maximize, Pause, Play, Settings2, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 
 import { updateLessonProgress } from "@/actions/lessons";
@@ -239,24 +240,24 @@ export function OpenCastPlayer({ videoId, offlineVideoId = videoId, startSeconds
     };
   }, [endSeconds, lessonId, minTime, moveWatermark, offlineVideoId, resumeKey, saveProgress, startSeconds, trackProgress, videoId]);
 
-  const seek = (seconds: number) => {
+  const seek = useCallback((seconds: number) => {
     const video = videoRef.current;
     if (!video) return;
     const maximum = endSeconds ?? video.duration;
     video.currentTime = Math.min(maximum, Math.max(minTime, seconds));
     setCurrentTime(video.currentTime);
     saveProgress(false);
-  };
-  const togglePlay = () => {
+  }, [endSeconds, minTime, saveProgress]);
+  const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video || !mediaReady) return;
     if (video.paused) { setHasStarted(true); void video.play(); } else video.pause();
     revealControls();
-  };
-  const toggleFullscreen = () => {
+  }, [mediaReady, revealControls]);
+  const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else if (shellRef.current?.requestFullscreen) void shellRef.current.requestFullscreen();
-  };
+  }, []);
   const changeQuality = (value: string) => {
     setQuality(value);
     if (value === "auto") { playerRef.current?.configure({ abr: { enabled: true } }); return; }
@@ -289,7 +290,7 @@ export function OpenCastPlayer({ videoId, offlineVideoId = videoId, startSeconds
       if (!(event.target instanceof Element) || !event.target.closest("button,input,[data-player-controls]")) togglePlay();
     }, 320);
   };
-  const onKeys = (event: KeyboardEvent | React.KeyboardEvent<HTMLDivElement>) => {
+  const onKeys = useCallback((event: KeyboardEvent | React.KeyboardEvent<HTMLDivElement>) => {
     if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input,textarea,select,button"))) return;
     revealControls();
     if (event.key === "ArrowLeft") { event.preventDefault(); seek(currentTime - 10); }
@@ -298,7 +299,7 @@ export function OpenCastPlayer({ videoId, offlineVideoId = videoId, startSeconds
     else if (event.key === " " || event.key.toLowerCase() === "k") { event.preventDefault(); togglePlay(); }
     else if (event.key.toLowerCase() === "f") { event.preventDefault(); toggleFullscreen(); }
     else if (event.key.toLowerCase() === "m") { event.preventDefault(); const next = !muted; setMuted(next); if (videoRef.current) videoRef.current.muted = next; }
-  };
+  }, [currentTime, muted, revealControls, seek, toggleFullscreen, togglePlay, volume]);
   useEffect(() => {
     const handleWindowKeyDown = (event: KeyboardEvent) => {
       if (shellRef.current && document.contains(shellRef.current)) onKeys(event);
@@ -313,7 +314,7 @@ export function OpenCastPlayer({ videoId, offlineVideoId = videoId, startSeconds
 
   return <div ref={shellRef} tabIndex={0} onPointerMove={revealControls} onPointerDown={(event) => { if (!(event.target instanceof Element) || !event.target.closest("button,input,[data-player-controls]")) shellRef.current?.focus(); revealControls(); }} onPointerLeave={() => playingRef.current && hideControlsLater(500)} onPointerUp={handlePointerUp} onDoubleClick={(event) => { if (event.target instanceof Element && event.target.closest("button,input,[data-player-controls]")) return; if (tapActionTimer.current !== null) window.clearTimeout(tapActionTimer.current); lastTap.current = null; toggleFullscreen(); }} aria-label={t("videoPlayer")} className={`group relative isolate aspect-video overflow-hidden rounded-2xl bg-black text-white outline-none focus-visible:ring-2 focus-visible:ring-brand ${!controlsVisible && playing ? "cursor-none" : "cursor-default"}`}>
     <video ref={videoRef} crossOrigin="anonymous" playsInline preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture className="size-full object-contain" onPlay={() => { playingRef.current = true; setPlaying(true); setHasStarted(true); }} onPause={() => { playingRef.current = false; setPlaying(false); saveProgress(false); }} />
-    {!hasStarted && <div className="absolute inset-0 z-10 grid place-items-center bg-gradient-to-br from-background/90 via-card/85 to-muted/90 p-4 text-center text-foreground"><div className="max-w-xl"><img src="/brand/logo.svg" alt="Ghasham" className="mx-auto mb-3 h-12 w-auto sm:h-16"/><p className="line-clamp-2 text-lg font-black sm:text-2xl">{posterTitle}</p><p className="mt-1 line-clamp-2 text-sm font-bold text-muted-foreground sm:text-base">{posterSubtitle}</p><button type="button" disabled={!mediaReady} aria-label={t("play")} onClick={togglePlay} className="mx-auto mt-4 grid size-12 place-items-center rounded-full bg-brand text-white shadow-lg transition hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60 sm:size-16"><Play className="size-5 fill-current sm:size-7"/></button><span className="sr-only">{t("pressPlay")}</span></div></div>}
+    {!hasStarted && <div className="absolute inset-0 z-10 grid place-items-center bg-gradient-to-br from-background/90 via-card/85 to-muted/90 p-4 text-center text-foreground"><div className="max-w-xl"><Image src="/brand/logo.svg" alt="Ghasham" width={96} height={64} className="mx-auto mb-3 h-12 w-auto sm:h-16"/><p className="line-clamp-2 text-lg font-black sm:text-2xl">{posterTitle}</p><p className="mt-1 line-clamp-2 text-sm font-bold text-muted-foreground sm:text-base">{posterSubtitle}</p><button type="button" disabled={!mediaReady} aria-label={t("play")} onClick={togglePlay} className="mx-auto mt-4 grid size-12 place-items-center rounded-full bg-brand text-white shadow-lg transition hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60 sm:size-16"><Play className="size-5 fill-current sm:size-7"/></button><span className="sr-only">{t("pressPlay")}</span></div></div>}
     {watermark && hasStarted && <div aria-hidden="true" className="pointer-events-none absolute z-10 max-w-[82%] -translate-x-1/2 -translate-y-1/2 rotate-[-35deg] select-none whitespace-nowrap text-center text-[10px] font-bold leading-4 tracking-wide text-white/35 transition-[left,top] duration-[2500ms] sm:text-xs" style={{ left: `${watermarkPosition.x}%`, top: `${watermarkPosition.y}%` }}><span className="block">{watermark.name}</span>{watermark.phone && <span dir="ltr" className="block">{watermark.phone}</span>}</div>}
     <div data-player-controls className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-2 pb-2 pt-10 transition-opacity duration-200 sm:px-4 sm:pb-4 sm:pt-12 ${controlsVisible || !playing ? "opacity-100" : "pointer-events-none opacity-0"}`} onPointerDown={(event) => event.stopPropagation()}>
       <input aria-label={t("progress")} dir="ltr" type="range" min={minTime} max={progressMax} step="0.1" value={Math.max(minTime, Math.min(currentTime, progressMax))} onChange={(event) => seek(Number(event.target.value))} className="mb-2 h-1.5 w-full cursor-pointer accent-white" />
