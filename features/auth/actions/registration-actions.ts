@@ -54,19 +54,14 @@ export async function initiateRegistration(phoneRaw: string) {
 
   const dataFromDB = await prisma.knownAllowed.findUnique({
     where: { phone },
-    select: { firstName: true, lastName: true, courseShortCode: true },
+    select: { firstName: true, lastName: true, courses: { select: { courseShortCode: true } } },
   });
 
   if (dataFromDB) {
     firstName = dataFromDB.firstName || "";
     lastName = dataFromDB.lastName || "";
 
-    if (dataFromDB.courseShortCode) {
-      courseShortCodes = dataFromDB.courseShortCode
-        .split(",")
-        .map((code) => code.trim())
-        .filter(Boolean);
-    }
+    courseShortCodes = dataFromDB.courses.map((course) => course.courseShortCode);
   }
 
   let sallaData = null;

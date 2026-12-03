@@ -271,7 +271,8 @@ async function main() {
     await prisma.knownAllowed.create({
       data: {
         phone: samplePhone(takenPhones), firstName: "QA", lastName: "Pending",
-        courseShortCode: courses[0].shortCode, availableCoursesId: courses[0].id,
+        availableCoursesId: courses[0].id,
+        courses: { create: { courseId: courses[0].id, courseShortCode: courses[0].shortCode } },
       },
     });
     await prisma.bannedUsers.create({

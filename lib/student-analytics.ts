@@ -216,35 +216,35 @@ export async function getStudentAnalytics(
       })
     : [];
 
-  const tests = await prisma.trainingTest.findMany({
-    where: { ...baseWhere, completedAt: { gte: previousStart } },
-    orderBy: { completedAt: "desc" },
-    take: 240,
-    select: {
-      id: true,
-      title: true,
-      questionCount: true,
-      scorePercent: true,
-      completedAt: true,
-      answers: {
-        select: {
-          questionId: true,
-          isCorrect: true,
-          responseTimeMs: true,
-          answeredAt: true,
-          question: {
-            select: {
-              prompt: true,
-              lesson: {
-                select: {
-                  id: true,
-                  title: true,
-                  section: {
-                    select: {
-                      id: true,
-                      title: true,
-                      curriculum: { select: { id: true, name: true, subject: true } },
-                    },
+  const [tests, answers] = await Promise.all([
+    prisma.trainingTest.findMany({
+      where: { ...baseWhere, completedAt: { gte: previousStart } },
+      orderBy: { completedAt: "desc" },
+      select: { id: true, title: true, questionCount: true, scorePercent: true, completedAt: true },
+    }),
+    prisma.trainingTestAnswer.findMany({
+      where: {
+        userId,
+        answeredAt: { gte: previousStart },
+        test: { is: { ...baseWhere, completedAt: { gte: previousStart } } },
+      },
+      select: {
+        questionId: true,
+        isCorrect: true,
+        responseTimeMs: true,
+        answeredAt: true,
+        question: {
+          select: {
+            prompt: true,
+            lesson: {
+              select: {
+                id: true,
+                title: true,
+                section: {
+                  select: {
+                    id: true,
+                    title: true,
+                    curriculum: { select: { id: true, name: true, subject: true } },
                   },
                 },
               },
@@ -252,8 +252,8 @@ export async function getStudentAnalytics(
           },
         },
       },
-    },
-  });
+    }),
+  ]);
 
   const lessonMap = new Map<string, Accumulator>();
   const subjectMap = new Map<SubjectKey, Accumulator>();
@@ -276,7 +276,9 @@ export async function getStudentAnalytics(
       previousScores.push(test.scorePercent ?? 0);
     }
 
-    for (const answer of test.answers) {
+  }
+
+  for (const answer of answers) {
       const lesson = answer.question.lesson;
       const section = lesson.section;
       const curriculum = section.curriculum;
@@ -348,7 +350,6 @@ export async function getStudentAnalytics(
       }
       lessonMap.set(lesson.id, lessonAcc);
       subjectMap.set(subject, subjectAcc);
-    }
   }
 
   const lessons = Array.from(lessonMap.values())

@@ -174,12 +174,14 @@ export async function POST(request: Request) {
               return;
             }
 
-            const existing = await tx.knownAllowed.findUnique({ where: { phone: customerPhone } });
-            const codes = new Set(existing?.courseShortCode.split(",").map((code) => code.trim()).filter(Boolean) ?? []);
-            for (const course of matchedCourses) codes.add(course.shortCode);
-            const data = { firstName: customerFirstName, lastName: customerLastName, courseShortCode: [...codes].join(", ") };
-            if (existing) await tx.knownAllowed.update({ where: { phone: customerPhone }, data });
-            else await tx.knownAllowed.create({ data: { phone: customerPhone, ...data } });
+            const existing = await tx.knownAllowed.findUnique({ where: { phone: customerPhone }, select: { id: true } });
+            const allowed = existing
+              ? await tx.knownAllowed.update({ where: { phone: customerPhone }, data: { firstName: customerFirstName, lastName: customerLastName }, select: { id: true } })
+              : await tx.knownAllowed.create({ data: { phone: customerPhone, firstName: customerFirstName, lastName: customerLastName, availableCoursesId: matchedCourses[0]?.id ?? null }, select: { id: true } });
+            await tx.knownAllowedCourse.createMany({
+              data: matchedCourses.map((course) => ({ knownAllowedId: allowed.id, courseId: course.id, courseShortCode: course.shortCode })),
+              skipDuplicates: true,
+            });
           }, { isolationLevel: "Serializable" });
           return NextResponse.json({ success: true }, { status: 200 });
         } catch (error) {

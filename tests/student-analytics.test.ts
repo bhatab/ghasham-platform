@@ -14,6 +14,15 @@ test("analytics defaults to two weeks and supports four useful ranges", () => {
   assert.match(analytics, /previousStart/);
 });
 
+test("analytics reads the full selected window and indexes tests and answers by user and time", () => {
+  const analytics = source("lib/student-analytics.ts");
+  const schema = source("prisma/schema.prisma");
+  assert.doesNotMatch(analytics, /take:\s*240/);
+  assert.match(analytics, /answeredAt:\s*\{\s*gte: previousStart\s*\}/);
+  assert.match(schema, /@@index\(\[userId, status, completedAt\]\)/);
+  assert.match(schema, /@@index\(\[userId, answeredAt, testId\]\)/);
+});
+
 test("test analytics stays focused on current period performance", () => {
   const analytics = source("lib/student-analytics.ts");
   assert.match(analytics, /completedTests: currentScores\.length/);

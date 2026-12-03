@@ -15,20 +15,17 @@ const refreshAccessPages = () => {
 async function canManagePendingStudent(user: { id: string; isAdmin: boolean }, id: string) {
   const pending = await prisma.knownAllowed.findUnique({
     where: { id },
-    select: { phone: true, courseShortCode: true },
+    select: { phone: true, courses: { select: { courseId: true } } },
   });
   if (!pending) return null;
   if (user.isAdmin) return pending;
 
   const courses = await prisma.availableCourses.findMany({
     where: { activatedCourses: { some: { userId: user.id, isActive: true } } },
-    select: { shortCode: true },
+    select: { id: true },
   });
-  const allowedCodes = new Set(courses.map((course) => course.shortCode));
-  const hasScope = pending.courseShortCode
-    .split(",")
-    .map((code) => code.trim())
-    .some((code) => allowedCodes.has(code));
+  const allowedCourseIds = new Set(courses.map((course) => course.id));
+  const hasScope = pending.courses.some((course) => course.courseId && allowedCourseIds.has(course.courseId));
   return hasScope ? pending : null;
 }
 
@@ -45,9 +42,10 @@ export async function upsertPendingStudent(formData: FormData): Promise<PendingS
   const courseIds = [...new Set(formData.getAll("courseIds").map(String).filter(Boolean))].slice(0, 30);
   if (!phone || !firstName || courseIds.length === 0) return { ok: false, error: "INVALID" };
 
-  const [registered, banned, courses, existingPending] = await Promise.all([
+  const [registered, banned, pendingConflict, courses, existingPending] = await Promise.all([
     prisma.user.findUnique({ where: { phone }, select: { id: true } }),
     prisma.bannedUsers.findUnique({ where: { phone }, select: { id: true } }),
+    originalPhone ? null : prisma.knownAllowed.findUnique({ where: { phone }, select: { id: true } }),
     prisma.availableCourses.findMany({
       where: {
         id: { in: courseIds },
@@ -60,11 +58,12 @@ export async function upsertPendingStudent(formData: FormData): Promise<PendingS
     originalPhone
       ? prisma.knownAllowed.findUnique({
           where: { phone: originalPhone },
-          select: { id: true, courseShortCode: true },
+          select: { id: true, courses: { select: { courseId: true, courseShortCode: true } } },
         })
       : null,
   ]);
   if (registered) return { ok: false, error: "PHONE_IN_USE" };
+  if (pendingConflict) return { ok: false, error: "PHONE_IN_USE" };
   if (banned) return { ok: false, error: "BANNED" };
   if (courses.length !== courseIds.length) return { ok: false, error: "OUT_OF_SCOPE" };
   if (originalPhone && !existingPending) return { ok: false, error: "NOT_FOUND" };
@@ -73,34 +72,43 @@ export async function upsertPendingStudent(formData: FormData): Promise<PendingS
     if (conflict) return { ok: false, error: "PHONE_IN_USE" };
   }
 
-  let courseCodes = courses.map((course) => course.shortCode);
-  if (!guard.user.isAdmin && existingPending) {
-    const scopedCourses = await prisma.availableCourses.findMany({
-      where: { activatedCourses: { some: { userId: guard.user.id, isActive: true } } },
-      select: { shortCode: true },
-    });
-    const scopedCodes = new Set(scopedCourses.map((course) => course.shortCode));
-    const preservedCodes = existingPending.courseShortCode
-      .split(",")
-      .map((code) => code.trim())
-      .filter((code) => code && !scopedCodes.has(code));
-    courseCodes = [...new Set([...preservedCodes, ...courseCodes])];
-  }
+  const scopedCourseIds = guard.user.isAdmin || !existingPending ? [] : (await prisma.availableCourses.findMany({
+    where: { activatedCourses: { some: { userId: guard.user.id, isActive: true } } },
+    select: { id: true },
+  })).map((course) => course.id);
+  const preservedEntries = !guard.user.isAdmin && existingPending
+    ? existingPending.courses.filter((entry) => !entry.courseId || !scopedCourseIds.includes(entry.courseId))
+    : [];
+  const courseEntries = [...new Map([
+    ...preservedEntries.map((entry) => [entry.courseShortCode, { courseShortCode: entry.courseShortCode, courseId: entry.courseId }] as const),
+    ...courses.map((course) => [course.shortCode, { courseShortCode: course.shortCode, courseId: course.id }] as const),
+  ]).values()];
 
   const data = {
     phone,
     firstName,
     lastName: lastName || null,
-    courseShortCode: courseCodes.join(","),
     availableCoursesId: courses[0]?.id ?? null,
   };
 
   try {
-    if (originalPhone) {
-      await prisma.knownAllowed.update({ where: { phone: originalPhone }, data });
-    } else {
-      await prisma.knownAllowed.upsert({ where: { phone }, create: data, update: data });
-    }
+    await prisma.$transaction(async (tx) => {
+      const pending = originalPhone
+        ? await tx.knownAllowed.update({ where: { phone: originalPhone }, data, select: { id: true } })
+        : await tx.knownAllowed.create({ data, select: { id: true } });
+      await tx.knownAllowedCourse.deleteMany({
+        where: {
+          knownAllowedId: pending.id,
+          ...(guard.user.isAdmin || !originalPhone || scopedCourseIds.length === 0 ? {} : { courseId: { in: scopedCourseIds } }),
+        },
+      });
+      if (courseEntries.length) {
+        await tx.knownAllowedCourse.createMany({
+          data: courseEntries.map((entry) => ({ knownAllowedId: pending.id, ...entry })),
+          skipDuplicates: true,
+        });
+      }
+    });
   } catch { return { ok: false, error: "FAILED" }; }
 
   await logEvent(originalPhone ? "ADMIN_UPDATE_PENDING_STUDENT" : "ADMIN_CREATE_PENDING_STUDENT", { actorId: guard.user.id, phone: maskPhoneForLog(phone), courseIds });

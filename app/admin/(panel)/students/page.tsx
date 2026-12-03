@@ -66,7 +66,6 @@ export default async function AdminStudentsPage({
     contents.map((content) => [content.shortCode, getCourseDisplayName(content.shortCode, (key) => courseT(key))]),
   );
   const scopedCourseIds = contents.map((content) => content.id);
-  const scopedCourseCodes = contents.map((content) => content.shortCode);
 
   const searchRegistered = normalizedQuery
     ? Prisma.sql`AND (u.id LIKE ${searchLike} OR u.phone LIKE ${searchLike} OR u.firstName LIKE ${searchLike} OR u.lastName LIKE ${searchLike})`
@@ -85,8 +84,11 @@ export default async function AdminStudentsPage({
       : Prisma.sql`AND 1 = 0`;
   const pendingScope = user.isAdmin
     ? Prisma.empty
-    : scopedCourseCodes.length
-      ? Prisma.sql`AND (${Prisma.join(scopedCourseCodes.map((code) => Prisma.sql`ka.courseShortCode LIKE ${`%${code}%`}`), " OR ")})`
+    : scopedCourseIds.length
+      ? Prisma.sql`AND EXISTS (
+          SELECT 1 FROM known_allowed_courses kac
+          WHERE kac.knownAllowedId = ka.id AND kac.courseId IN (${Prisma.join(scopedCourseIds)})
+        )`
       : Prisma.sql`AND 1 = 0`;
 
   const registeredStatus = status === "active"
@@ -135,7 +137,8 @@ export default async function AdminStudentsPage({
         NULL AS lastLogin,
         'pending' AS status,
         0 AS isActive,
-        ka.courseShortCode AS courseShortCode,
+        (SELECT GROUP_CONCAT(kac.courseShortCode ORDER BY kac.courseShortCode SEPARATOR ',')
+          FROM known_allowed_courses kac WHERE kac.knownAllowedId = ka.id) AS courseShortCode,
         ka.updatedAt AS sortDate
       FROM known_allowed ka
       LEFT JOIN \`user\` existing_user ON existing_user.phone = ka.phone

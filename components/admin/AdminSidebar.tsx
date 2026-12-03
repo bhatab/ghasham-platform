@@ -18,6 +18,7 @@ import {
   GraduationCap,
   Gift,
   FileQuestion,
+  Flag,
   Home,
   Languages,
   Landmark,
@@ -183,6 +184,12 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
       href: "/admin/ai",
       label: t("aiGovernance"),
       icon: Bot,
+      permissions: ["SETTINGS_VIEW", "SETTINGS_EDIT"],
+    },
+    {
+      href: "/admin/settings/features",
+      label: t("featureFlagsTitle"),
+      icon: Flag,
       permissions: ["SETTINGS_VIEW", "SETTINGS_EDIT"],
     },
     {

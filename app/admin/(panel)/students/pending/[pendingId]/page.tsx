@@ -32,10 +32,10 @@ export default async function PendingStudentDetailsPage({ params }: { params: Pr
     getLocale(),
     getAccessCourseOptions(),
   ]);
-  const record = await prisma.knownAllowed.findUnique({ where: { id: pendingId } });
+  const record = await prisma.knownAllowed.findUnique({ where: { id: pendingId }, include: { courses: true } });
   if (!record) notFound();
-  const selectedCodes = record.courseShortCode.split(",").map((code) => code.trim()).filter(Boolean);
-  if (!actor.isAdmin && !selectedCodes.some((code) => contents.some((content) => content.shortCode === code))) notFound();
+  const selectedCodes = record.courses.map((course) => course.courseShortCode);
+  if (!actor.isAdmin && !record.courses.some((entry) => entry.courseId && contents.some((content) => content.id === entry.courseId))) notFound();
 
   const existingUser = await prisma.user.findUnique({ where: { phone: record.phone }, select: { id: true } });
   if (existingUser) notFound();
