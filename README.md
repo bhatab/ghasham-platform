@@ -14,7 +14,6 @@ For self-hosting with **one Docker image/service** (web, MariaDB, Redis and main
 - **Rate limiting/cache:** Upstash Ratelimit plus Redis/ioredis
 - **Authentication:** short-lived JWT access tokens plus rotating opaque refresh tokens
 - **Validation:** Zod at HTTP and Server Action boundaries
-- **Integrations:** Salla and Authentica
 - **Documents/OMR:** `pdf-lib`, ZXing, ArUco, browser OpenCV asset
 
 ## Architecture
@@ -272,7 +271,6 @@ Distributed limits use Upstash Ratelimit. Current limiter classes include:
 
 - login/authentication
 - OTP
-- Salla verification
 - test creation
 - test-answer sync
 - test mutations
@@ -379,7 +377,6 @@ Important private settings:
 - `ENCRYPTION_KEY` — temporary legacy decryption key only while legacy ciphertext exists
 - `REDIS_URL`
 - `AUTHENTICA_API_KEY`
-- `WEBHOOK_SECRET_SALLA`
 - `CRON_SECRET` / `ACCOUNT_PURGE_CRON_SECRET`
 
 Public settings are prefixed with `NEXT_PUBLIC_` and must never contain secrets.
@@ -483,7 +480,6 @@ Profile account deletion uses a 14-day recovery window. Requesting deletion disa
 2. Configure the trusted reverse proxy/edge so forwarded-IP headers cannot be client-forged.
 3. Back up the database and apply reviewed Prisma migrations, including refresh-token hashing.
 4. Confirm persistent private `storage/books` is mounted and not web-public.
-5. Confirm MariaDB, Redis, Authentica and Salla health.
 6. Run `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm check`, and `pnpm build`.
 7. Verify login, logout, refresh rotation, device revocation, inactive users and bans.
 8. Verify auth/OTP requests are denied cleanly when Redis is unavailable; verify non-auth fallback behavior separately.
@@ -492,7 +488,6 @@ Profile account deletion uses a 14-day recovery window. Requesting deletion disa
 11. Verify training-test creation, answer persistence, retry, completion and review boxes.
 12. Verify paper-test print/OMR camera flow under the production CSP and Permissions Policy.
 13. Upload/download/trace a protected PDF and confirm the matching `BookDownload` record.
-14. Verify Salla webhook signature rejection/acceptance and payload limits.
 15. Verify legal/SEO/error pages and production canonical URL configuration.
 
 ## Adding new code

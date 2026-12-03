@@ -35,8 +35,6 @@ function errorLabel(action: string, t: Awaited<ReturnType<typeof getTranslations
     JWT_VERIFICATION_FAILED: t("errorTokenVerification"),
     ENCRYPTION_FAILED: t("errorEncryption"),
     DECRYPTION_FAILED: t("errorDecryption"),
-    SALLA_API_ERROR: t("errorSallaApi"),
-    SALLA_TOKEN_READ_ERROR: t("errorSallaToken"),
   };
   return labels[action] ?? t("errorTechnical");
 }

@@ -90,7 +90,7 @@ test("paid students keep free-content browsing but free tests redirect to paid b
   assert.match(runPage, /mode === "mock" \? "\/tests\/mock\/new" : "\/tests\/training\/new"/);
   assert.match(rootPage, /activeCourseCount/);
   assert.match(rootPage, /showUpsell = !user \|\| activeCourseCount === 0/);
-  assert.match(rootPage, /siteConfig\.storeUrl/);
+  assert.match(rootPage, /href="\/store"/);
 });
 
 test("free books force admin to choose upload or external URL", () => {

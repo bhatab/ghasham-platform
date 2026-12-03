@@ -69,7 +69,6 @@ export default async function Home() {
   ];
 
   const sameAs = [
-    siteConfig.storeUrl,
     siteConfig.social.telegram,
     siteConfig.social.whatsapp,
     siteConfig.social.x,

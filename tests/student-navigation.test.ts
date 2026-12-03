@@ -28,7 +28,7 @@ test("signed-in course navigation is personal and guest navigation only offers S
   assert.match(header, /t\("trainingTests"\)/);
   assert.match(header, /t\("simulatedTests"\)/);
   assert.match(header, /learningContent/);
-  assert.match(header, /window\.open\(siteConfig\.storeUrl/);
+  assert.match(header, /href="\/store"/);
   assert.match(layout, /Header user=\{user\} hasActiveCourse=\{Boolean\(selectedCourse\)\}/);
   assert.match(header, /finally \{\s*setLogoutPending\(false\)/);
   assert.equal(messages.Header.books, "My Box");

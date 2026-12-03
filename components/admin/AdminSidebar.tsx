@@ -29,6 +29,7 @@ import {
   Moon,
   Settings,
   ShieldCheck,
+  Store,
   Sun,
   Trophy,
   Users,
@@ -150,6 +151,12 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
         "COURSES_EDIT",
         "COURSES_DELETE",
       ],
+    },
+    {
+      href: "/admin/store",
+      label: t("storeManagement"),
+      icon: Store,
+      permissions: ["COURSES_VIEW"],
     },
     {
       href: "/admin/free-content",

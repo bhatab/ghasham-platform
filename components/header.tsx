@@ -32,7 +32,6 @@ import { logout } from "@/actions/auth";
 import { updatePreferredLocale } from "@/actions/preferences";
 import type { CurrentUser } from "@/lib/auth";
 import { setClientCookie } from "@/lib/browser/cookies";
-import { siteConfig } from "@/lib/site-config";
 import { OfflineAwareLink } from "@/components/OfflineAwareLink";
 import { getAddressingGender } from "@/i18n/gender";
 import { Avatar } from "@/components/ui/avatar";
@@ -178,7 +177,7 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
           <OfflineAwareLink href={futureLinks.competition} className={desktopNavClass(pathname.startsWith("/competition"))} aria-current={pathname.startsWith("/competition") ? "page" : undefined}>{t("competition")}</OfflineAwareLink>
           <OfflineAwareLink href={futureLinks.tools} className={desktopNavClass(toolsActive)} aria-current={toolsActive ? "page" : undefined}>{t("tools")}</OfflineAwareLink>
           </> : <>
-            <a href={siteConfig.storeUrl} target="_blank" rel="noopener noreferrer" className={desktopNavClass()}>{t("shop")}</a>
+            <Link href="/store" className={desktopNavClass()}>{t("shop")}</Link>
             <Link href={futureLinks.freeContent} className={`${desktopNavClass(freeContentActive)} font-bold text-brand`} aria-current={freeContentActive ? "page" : undefined}>{t("freeContent")}</Link>
           </>}
         </nav>
@@ -212,7 +211,7 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
                   <BookCopy className="h-4 w-4 text-muted-foreground" />
                   <span>{t("learningContent")}</span>
                 </DropdownMenuItem>
-                {!hasActiveCourse && <DropdownMenuItem onSelect={() => window.open(siteConfig.storeUrl, "_blank", "noopener,noreferrer")} className="flex items-center gap-2 rounded-lg p-2">
+                {!hasActiveCourse && <DropdownMenuItem onSelect={() => router.push("/store")} className="flex items-center gap-2 rounded-lg p-2">
                   <ShoppingBag className="h-4 w-4 text-muted-foreground" />
                   <span>{t("shop")}</span>
                 </DropdownMenuItem>}
@@ -286,7 +285,7 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
 
     </header>
       {mobilePublicNavOpen && (!user || !hasActiveCourse) && <nav className="fixed inset-x-0 top-16 z-50 border-b border-border bg-background p-3 shadow-xl md:top-20 lg:hidden" aria-label={t("mainNavigation")}>
-        <a href={siteConfig.storeUrl} target="_blank" rel="noopener noreferrer" onClick={() => setMobilePublicNavOpen(false)} className="flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted">{t("shop")}</a>
+        <Link href="/store" onClick={() => setMobilePublicNavOpen(false)} className="flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted">{t("shop")}</Link>
         <OfflineAwareLink href={futureLinks.freeContent} onClick={() => setMobilePublicNavOpen(false)} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${freeContentActive ? "text-brand" : ""}`}>{t("freeContent")}</OfflineAwareLink>
       </nav>}
       {user && hasActiveCourse && <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/70 bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden" aria-label={t("mobileNavigation")}>

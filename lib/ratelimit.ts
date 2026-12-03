@@ -106,13 +106,6 @@ export const otpRateLimit = resilientLimiter({
   fallback: "deny",
 });
 
-export const sallaRateLimit = resilientLimiter({
-  prefix: "ratelimit:salla",
-  limit: 2,
-  window: "24 h",
-  windowMs: 24 * 60 * 60 * 1_000,
-});
-
 export const testCreateRateLimit = resilientLimiter({
   prefix: "ratelimit:test-create",
   limit: 30,

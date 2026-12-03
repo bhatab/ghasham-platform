@@ -46,9 +46,6 @@ environment variables**. They are compiled into the Next.js frontend bundle;
 rebuild with `up --build` after changing them. Never put passwords, API keys,
 or private tokens in `NEXT_PUBLIC_*` variables or Docker build arguments.
 
-`AUTHENTICA_API_KEY`, `WEBHOOK_SECRET` (and its Salla-specific override
-`WEBHOOK_SECRET_SALLA`), `NEXT_ALLOWED_DEV_ORIGINS`, and `ENVIRONMENT` are
-passed only at runtime. The webhook handler uses `WEBHOOK_SECRET_SALLA`, so
 `WEBHOOK_SECRET` is forwarded as a fallback for that name. The image always
 runs with `NODE_ENV=production`, regardless of `ENVIRONMENT`.
 
@@ -68,7 +65,6 @@ To inspect nonsecret settings:
 
 ```sh
 docker compose --env-file .env.docker exec ghasham sh -lc \
-  'printf "Site: %s\nStore: %s\nEnvironment: %s\n" "$NEXT_PUBLIC_SITE_URL" "$NEXT_PUBLIC_STORE_URL" "$ENVIRONMENT"'
 ```
 
 To change configuration, edit `.env.docker` and recreate the container using

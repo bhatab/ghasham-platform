@@ -114,6 +114,7 @@ type AdminTitleKey =
   | "studentDetailsPage"
   | "pendingStudentDetails"
   | "contentTitle"
+  | "storeManagement"
   | "adminsTitle"
   | "bannedUsers"
   | "courseSettingsTitle"

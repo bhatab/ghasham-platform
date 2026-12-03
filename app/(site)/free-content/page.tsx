@@ -5,7 +5,6 @@ import { getTranslations } from "next-intl/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { siteConfig } from "@/lib/site-config";
 import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 
 export async function generateMetadata() {
@@ -52,7 +51,7 @@ export default async function FreeContentPage() {
         <h1 className="mb-6 text-3xl font-black leading-tight text-foreground">{t("title")}</h1>
 
         {showUpsell && (
-          <a href={siteConfig.storeUrl} target="_blank" rel="noreferrer" className="mb-7 flex flex-col gap-4 rounded-2xl border border-brand/20 bg-brand/5 p-4 transition hover:bg-brand/10 sm:flex-row sm:items-center sm:justify-between">
+          <a href="/store" className="mb-7 flex flex-col gap-4 rounded-2xl border border-brand/20 bg-brand/5 p-4 transition hover:bg-brand/10 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-white"><ShoppingBag className="size-5" /></span>
               <div>

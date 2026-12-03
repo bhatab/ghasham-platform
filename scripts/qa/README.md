@@ -62,7 +62,6 @@ GHASHAM_QA_VIDEO_IDS="YOURID00001,YOURID00002" ./scripts/qa.sh init
 ```
 
 Do not use these sample videos or generated PDFs as real educational content.
-All files and database entries are synthetic, and no Telegram/Salla/Auth API
 credentials or refresh tokens are forged. Models representing external services
 and privileged/real integration state are intentionally left empty. The QA
 `test` command queries every Prisma table but does **not** claim that every UI
@@ -90,7 +89,6 @@ reach the container. Do not put DB or Redis port settings in the host env: both
 run internally in the single container. DB password, JWT, encryption and cron
 secrets are created on first boot and stored under `/data/secrets` in the Docker
 volume. Leave them generated unless you have a tested migration plan. Passwords
-from external `AUTHENTICA_API_KEY` or `WEBHOOK_SECRET_SALLA` are optional and
 must never be shared in log output or committed to Git. `docker compose config`
 can **print secret values**; redact it before sharing.
 

@@ -56,7 +56,7 @@ export default function MyEducationalContent({
     return (
       <div className="rounded-2xl border border-dashed border-border p-6 text-center">
         <p className="text-sm text-muted-foreground">{labels.noCourses}</p>
-        <a href={storeUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-xl bg-brand px-5 py-2.5 text-sm font-black text-white">{labels.buy}</a>
+        <a href={storeUrl} className="mt-4 inline-flex rounded-xl bg-brand px-5 py-2.5 text-sm font-black text-white">{labels.buy}</a>
       </div>
     );
   }
@@ -111,7 +111,7 @@ export default function MyEducationalContent({
                   </div>
                 ) : (
                   <Button asChild color="brand" className="self-end w-full sm:self-auto sm:w-auto">
-                    <a href={storeUrl} target="_blank" rel="noopener noreferrer">
+                    <a href={storeUrl}>
                       <ShoppingCart className="h-4 w-4" />
                       {labels.buy}
                     </a>

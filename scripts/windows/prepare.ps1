@@ -25,7 +25,6 @@ $dbPassword = New-RandomHex 24
 $envText = @"
 # Local Windows stack. Secrets are generated per installation and ignored by Git.
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
-NEXT_PUBLIC_STORE_URL=https://ghasham1.com
 NEXT_PUBLIC_SUPPORT_EMAIL=
 NEXT_PUBLIC_TELEGRAM_URL=https://t.me/ghasham_1
 NEXT_PUBLIC_WHATSAPP_URL=
@@ -61,7 +60,6 @@ OPENCAST_DB_PASS=$dbPassword
 OPENCAST_ADMIN_PORT=8080
 AI_PROVIDER=openrouter
 AUTHENTICA_API_KEY=
-WEBHOOK_SECRET_SALLA=
 "@
 [System.IO.File]::WriteAllText((Join-Path $repoRoot '.env'), $envText.Trim() + "`n", [System.Text.UTF8Encoding]::new($false))
 [System.IO.File]::WriteAllText((Join-Path $repoRoot '.opencast-admin-password'), $adminPassword + "`n", [System.Text.UTF8Encoding]::new($false))

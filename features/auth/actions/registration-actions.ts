@@ -5,10 +5,9 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import prisma from "@/lib/prisma";
 import { normalizePhoneE164, sendOtpToPhone, verifyOtp } from "@/lib/utils";
-import { checkStoreOrder } from "@/lib/salla";
 import { logEvent, maskPhoneForLog } from "@/lib/logger";
 import { isPasswordStrong } from "@/lib/password";
-import { authRateLimit, otpRateLimit, sallaRateLimit } from "@/lib/ratelimit";
+import { authRateLimit, otpRateLimit } from "@/lib/ratelimit";
 import { getClientIp } from "@/lib/security/client-ip";
 import { createSession } from "@/features/auth/server/session";
 import { otpInputSchema, phoneInputSchema, registrationCompletionSchema } from "@/features/auth/schemas/actions";
@@ -64,23 +63,8 @@ export async function initiateRegistration(phoneRaw: string) {
     courseShortCodes = dataFromDB.courses.map((course) => course.courseShortCode);
   }
 
-  let sallaData = null;
-  if (!dataFromDB) {
-    const { success: sallaLimitOk } = await sallaRateLimit.limit(
-      `salla_${phone}`,
-    );
-
-    if (sallaLimitOk) {
-      sallaData = await checkStoreOrder(phone);
-    }
-  }
-
-  if (!dataFromDB && !sallaData) {
-    return { success: false, status: 422, error: t("noQualifiedOrder") };
-  }
-
-  const finalFirstName = firstName || sallaData?.first_name || "";
-  const finalLastName = lastName || sallaData?.last_name || "";
+  const finalFirstName = firstName;
+  const finalLastName = lastName;
 
   const joinedCourseIdSet = new Set<string>();
   if (courseShortCodes.length > 0) {
@@ -92,13 +76,6 @@ export async function initiateRegistration(phoneRaw: string) {
       select: { id: true },
     });
     for (const course of matchedCourses) joinedCourseIdSet.add(course.id);
-  }
-
-  for (const courseId of sallaData?.course_ids ?? []) joinedCourseIdSet.add(courseId);
-  if (sallaData?.course_id) joinedCourseIdSet.add(sallaData.course_id);
-
-  if (joinedCourseIdSet.size === 0) {
-    return { success: false, status: 422, error: t("noQualifiedOrder") };
   }
 
   const joinedCourseIds = Array.from(joinedCourseIdSet).join(",");

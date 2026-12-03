@@ -9,10 +9,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 Treat student registration as **subscription/account activation**, not a generic sign-up flow. Students arrive after purchasing and are activating access tied to their phone/order. Keep activation copy short, polished, reassuring, and lightweight.
 
-## Activation
-- Keep the activation flow at three clear steps: phone verification, OTP confirmation, then password creation.
+## Registration
+- A phone number without an existing account can begin registration directly; never require an external-store purchase check or allowlist entry before sending the verification code.
+- Keep the registration flow clear: phone verification, OTP confirmation, identity details, then password creation.
 - OTP initial send and resend share the same per-phone Redis rate-limit key and allow at most one message every two minutes. Keep a broader IP limiter as abuse protection.
-- Reuse the existing Redis infrastructure and Salla caching; do not add a parallel cache layer unless there is a demonstrated need. Durable activation state belongs in the database, not Redis-only storage.
+- Reuse the existing Redis infrastructure for rate limiting. Durable account and course state belongs in the database, not Redis-only storage.
 - Offer an explicit retry/resend path and a WhatsApp support path.
 - Password creation uses two fields and the same live validation UX as the profile password flow.
 - Loading controls should use the lightweight brand-mark animation instead of replacing button text with “loading” copy.

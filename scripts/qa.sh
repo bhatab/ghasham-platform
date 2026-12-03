@@ -21,7 +21,7 @@ compose() {
   GHASHAM_IMAGE=ghasham-platform:qa-runtime \
   GHASHAM_MEMORY_BUDGET_MB='' \
   NEXT_PUBLIC_SITE_URL="http://localhost:${QA_PORT}" \
-  AUTHENTICA_API_KEY='' WEBHOOK_SECRET_SALLA='' \
+  AUTHENTICA_API_KEY='' \
   JWT_SECRET='' ENCRYPTION_KEY_V2='' CRON_SECRET='' \
   AI_PROVIDER=openrouter OPENROUTER_API_KEY='' \
     docker compose --project-name "$PROJECT" "$@"

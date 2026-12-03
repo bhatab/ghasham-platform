@@ -1,12 +1,7 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
-import {
-  deleteSallaConnection,
-  promotePendingSalla,
-} from "@/actions/admin/settings/integrations";
 import { deleteTelegramBot } from "@/actions/admin/telegram";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { AdminPagination } from "@/components/admin/AdminPagination";
@@ -38,8 +33,6 @@ export default async function AdminSettingsPage({
   const [
     t,
     courseT,
-    currentSalla,
-    pendingSalla,
     balance,
     bots,
     botCount,
@@ -47,14 +40,6 @@ export default async function AdminSettingsPage({
   ] = await Promise.all([
     getTranslations("Admin"),
     getTranslations("MyContent"),
-    prisma.apiTokens.findUnique({
-      where: { service: "salla" },
-      select: { expiresAt: true, updatedAt: true },
-    }),
-    prisma.apiTokens.findUnique({
-      where: { service: "salla_pending" },
-      select: { expiresAt: true, updatedAt: true },
-    }),
     checkAuthenticaBalanceAndAlert(),
     prisma.telegramBot.findMany({
       where: { type: { in: ["contact", "supervisor"] } },
@@ -95,99 +80,6 @@ export default async function AdminSettingsPage({
   return (
     <div className="space-y-6">
       <PageHeader title={t("settingsTitle")} />
-
-      <section className="rounded-2xl border border-border bg-card p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-black text-foreground">
-              {t("sallaIntegration")}
-            </h2>
-          </div>
-          <StatusBadge
-            active={Boolean(
-              currentSalla && currentSalla.expiresAt > new Date(),
-            )}
-            activeText={t("connected")}
-            inactiveText={t("notConnected")}
-          />
-        </div>
-        <div className="mt-5 grid gap-4 lg:grid-cols-2">
-          <ConnectionCard
-            title={t("currentConnection")}
-            exists={Boolean(currentSalla)}
-            expiresAt={currentSalla?.expiresAt ?? null}
-            updatedAt={currentSalla?.updatedAt ?? null}
-            empty={t("noCurrentConnection")}
-            updatedLabel={t("updatedAt")}
-            expiresLabel={t("tokenExpiresAt")}
-          >
-            {canEdit && currentSalla && (
-              <AdminModal
-                title={t("deleteCurrentConnection")}
-                size="sm"
-                trigger={
-                  <Button variant="outline" color="destructive">
-                    {t("delete")}
-                  </Button>
-                }
-              >
-                <form action={deleteSallaConnection} className="grid gap-4">
-                  <input type="hidden" name="target" value="current" />
-                  <p className="text-sm text-muted-foreground">
-                    {t("deleteSallaWarning")}
-                  </p>
-                  <HoldToConfirmButton
-                    label={t("holdToDelete")}
-                    holdingLabel={t("keepHolding")}
-                    showIcon={false}
-                  />
-                </form>
-              </AdminModal>
-            )}
-          </ConnectionCard>
-          {pendingSalla && (
-            <ConnectionCard
-              title={t("pendingConnection")}
-              exists
-              expiresAt={pendingSalla.expiresAt}
-              updatedAt={pendingSalla.updatedAt}
-              empty={t("noPendingConnection")}
-              updatedLabel={t("updatedAt")}
-              expiresLabel={t("tokenExpiresAt")}
-            >
-              {canEdit && (
-                <div className="flex flex-wrap gap-2">
-                  <form action={promotePendingSalla}>
-                    <Button type="submit" color="brand">
-                      {currentSalla
-                        ? t("replaceCurrentConnection")
-                        : t("makeCurrentConnection")}
-                    </Button>
-                  </form>
-                  <AdminModal
-                    title={t("deletePendingConnection")}
-                    size="sm"
-                    trigger={
-                      <Button variant="outline" color="destructive">
-                        {t("delete")}
-                      </Button>
-                    }
-                  >
-                    <form action={deleteSallaConnection} className="grid gap-4">
-                      <input type="hidden" name="target" value="pending" />
-                      <HoldToConfirmButton
-                        label={t("holdToDelete")}
-                        holdingLabel={t("keepHolding")}
-                        showIcon={false}
-                      />
-                    </form>
-                  </AdminModal>
-                </div>
-              )}
-            </ConnectionCard>
-          )}
-        </div>
-      </section>
 
       <section className="rounded-2xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -378,51 +270,5 @@ function StatusBadge({
     >
       {active ? activeText : inactiveText}
     </span>
-  );
-}
-function ConnectionCard({
-  title,
-  exists,
-  expiresAt,
-  updatedAt,
-  empty,
-  updatedLabel,
-  expiresLabel,
-  children,
-}: {
-  title: string;
-  exists: boolean;
-  expiresAt: Date | null;
-  updatedAt: Date | null;
-  empty: string;
-  updatedLabel: string;
-  expiresLabel: string;
-  children: ReactNode;
-}) {
-  return (
-    <article className="rounded-xl border border-border bg-muted/15 p-4">
-      <h3 className="font-black">{title}</h3>
-      {exists ? (
-        <dl className="mt-3 grid gap-2 text-sm">
-          <div>
-            <dt className="text-xs font-bold text-muted-foreground">
-              {updatedLabel}
-            </dt>
-            <dd className="mt-1 font-bold">{updatedAt?.toLocaleString()}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-bold text-muted-foreground">
-              {expiresLabel}
-            </dt>
-            <dd className="mt-1 font-bold">{expiresAt?.toLocaleString()}</dd>
-          </div>
-        </dl>
-      ) : (
-        <p className="mt-3 text-sm font-semibold text-muted-foreground">
-          {empty}
-        </p>
-      )}
-      {children ? <div className="mt-4">{children}</div> : null}
-    </article>
   );
 }

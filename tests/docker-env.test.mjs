@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
 const publicVariables = [
-  "NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_STORE_URL", "NEXT_PUBLIC_SUPPORT_EMAIL",
+  "NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_SUPPORT_EMAIL",
   "NEXT_PUBLIC_TELEGRAM_URL", "NEXT_PUBLIC_WHATSAPP_URL", "NEXT_PUBLIC_X_URL",
   "NEXT_PUBLIC_SNAPCHAT_URL", "NEXT_PUBLIC_TWITTER_URL",
 ];
@@ -32,7 +32,6 @@ test("server secrets never become Docker build arguments or public variables", (
     assert.doesNotMatch(dockerfile, new RegExp(`ARG ${secret}(?:=|\\n)`));
     assert.doesNotMatch(compose.slice(0, compose.indexOf("    environment:")), new RegExp(`${secret}:`));
   }
-  assert.match(compose, /WEBHOOK_SECRET_SALLA: \${WEBHOOK_SECRET_SALLA:-\${WEBHOOK_SECRET:-}}/);
 });
 
 test("one-container DB and Redis connections stay entrypoint-owned", () => {

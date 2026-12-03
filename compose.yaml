@@ -5,7 +5,6 @@ services:
       args:
         # NEXT_PUBLIC_ values are embedded into the browser bundle at build time.
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
-        NEXT_PUBLIC_STORE_URL: ${NEXT_PUBLIC_STORE_URL:-}
         NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
         NEXT_PUBLIC_TELEGRAM_URL: ${NEXT_PUBLIC_TELEGRAM_URL:-}
         NEXT_PUBLIC_WHATSAPP_URL: ${NEXT_PUBLIC_WHATSAPP_URL:-}
@@ -30,7 +29,6 @@ services:
       GHASHAM_QA_INSTANCE: ${GHASHAM_QA_INSTANCE:-}
       # Also pass public settings at runtime for server-rendered routes.
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
-      NEXT_PUBLIC_STORE_URL: ${NEXT_PUBLIC_STORE_URL:-}
       NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
       NEXT_PUBLIC_TELEGRAM_URL: ${NEXT_PUBLIC_TELEGRAM_URL:-}
       NEXT_PUBLIC_WHATSAPP_URL: ${NEXT_PUBLIC_WHATSAPP_URL:-}
@@ -57,8 +55,6 @@ services:
       OPENCAST_PUBLIC_MEDIA_ORIGINS: ${OPENCAST_PUBLIC_MEDIA_ORIGINS:-http://localhost:8081}
       HLS_GATEWAY_URL: ${HLS_GATEWAY_URL:-http://localhost:8090}
       HLS_GATEWAY_SECRET: ${HLS_GATEWAY_SECRET:-}
-      # The existing Salla handler reads WEBHOOK_SECRET_SALLA, not WEBHOOK_SECRET.
-      WEBHOOK_SECRET_SALLA: ${WEBHOOK_SECRET_SALLA:-${WEBHOOK_SECRET:-}}
       WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
       # Legacy encrypted records still need the original legacy key.
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}

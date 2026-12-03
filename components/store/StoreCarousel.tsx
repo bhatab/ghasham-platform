@@ -1,0 +1,24 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useState } from "react";
+
+export type StoreSlide = { id: string; src: string; title: string };
+
+export function StoreCarousel({ slides, label, emptyLabel }: { slides: StoreSlide[]; label: string; emptyLabel: string }) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (slides.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setIndex((current) => (current + 1) % slides.length), 5500);
+    return () => window.clearInterval(timer);
+  }, [slides.length]);
+  if (!slides.length) return <div className="grid min-h-40 place-items-center rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center text-sm text-muted-foreground">{emptyLabel}</div>;
+  const current = slides[index % slides.length];
+  return <div className="relative mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-card shadow-sm" aria-label={label} aria-live="polite">
+    <div className="relative aspect-[16/9] w-full bg-muted/20">
+      <Image src={current.src} alt={current.title || label} fill unoptimized sizes="(max-width: 768px) 100vw, 672px" className="object-contain" />
+    </div>
+    {current.title && <p className="px-4 py-3 text-center text-sm font-bold">{current.title}</p>}
+    {slides.length > 1 && <div className="flex items-center justify-center gap-2 pb-4" aria-label={label}>{slides.map((slide, dot) => <button key={slide.id} type="button" aria-label={label + " " + (dot + 1)} aria-current={index === dot} onClick={() => setIndex(dot)} className={"size-2.5 rounded-full transition " + (index === dot ? "bg-brand" : "bg-muted-foreground/30")} />)}</div>}
+  </div>;
+}

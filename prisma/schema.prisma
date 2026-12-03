@@ -95,26 +95,6 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-model ApiTokens {
-  id           String   @id @default(cuid())
-  service      String   @unique
-  accessToken  String   @db.Text
-  refreshToken String   @db.Text
-  expiresAt    DateTime
-  updatedAt    DateTime @updatedAt
-
-  @@map("api_tokens")
-}
-
-model SallaWebhookEvent {
-  id        String   @id @db.VarChar(64)
-  event     String   @db.VarChar(120)
-  createdAt DateTime @default(now())
-
-  @@index([createdAt])
-  @@map("salla_webhook_events")
-}
-
 model AiGovernanceSettings {
   id                       String   @id @default("global") @db.VarChar(32)
   enabled                  Boolean  @default(true)
@@ -212,6 +192,7 @@ model AvailableCourses {
   freeTestSources           FreeTestSource[]
   telegramBots              TelegramBot[]
   studentXpEvents           StudentXpEvent[]
+  storeProduct              StoreProduct?
 
   @@index([isActive])
   @@map("available_courses")
@@ -235,6 +216,95 @@ model ActivatedCourses {
   @@index([userId])
   @@index([courseId])
   @@map("activated_courses")
+}
+
+enum StoreProductMediaKind {
+  TESTIMONIAL
+  STUDENT_SCORE
+}
+
+enum StoreCouponKind {
+  PERCENT
+  FIXED_HALALAS
+}
+
+model StoreProduct {
+  id                 String   @id @default(cuid())
+  courseId           String   @unique
+  titleAr            String   @db.VarChar(180)
+  titleEn            String   @db.VarChar(180)
+  subtitleAr         String?  @db.VarChar(240)
+  subtitleEn         String?  @db.VarChar(240)
+  descriptionAr      String?  @db.Text
+  descriptionEn      String?  @db.Text
+  bookCount          Int      @default(0)
+  priceHalalas       Int
+  compareAtHalalas   Int?
+  isPublished        Boolean  @default(false)
+  coverData          Bytes?   @db.LongBlob
+  coverMimeType      String?  @db.VarChar(40)
+  coverFileName      String?  @db.VarChar(255)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  course   AvailableCourses    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  features StoreProductFeature[]
+  media    StoreProductMedia[]
+  coupons  StoreCoupon[]
+
+  @@index([isPublished, updatedAt])
+  @@map("store_products")
+}
+
+model StoreProductFeature {
+  id        String   @id @default(cuid())
+  productId String
+  labelAr   String   @db.VarChar(180)
+  labelEn   String   @db.VarChar(180)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  product StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+  @@map("store_product_features")
+}
+
+model StoreProductMedia {
+  id            String                @id @default(cuid())
+  productId     String
+  kind          StoreProductMediaKind
+  titleAr       String?               @db.VarChar(180)
+  titleEn       String?               @db.VarChar(180)
+  imageData     Bytes                 @db.LongBlob
+  imageMimeType String                @db.VarChar(40)
+  fileName      String?               @db.VarChar(255)
+  isVisible     Boolean               @default(true)
+  sortOrder     Int                   @default(0)
+  createdAt     DateTime              @default(now())
+
+  product StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, kind, isVisible, sortOrder])
+  @@map("store_product_media")
+}
+
+model StoreCoupon {
+  id        String         @id @default(cuid())
+  productId String?
+  code      String         @unique @db.VarChar(64)
+  kind      StoreCouponKind
+  value     Int
+  isActive  Boolean        @default(true)
+  startsAt  DateTime?
+  expiresAt DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  product StoreProduct? @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([isActive, startsAt, expiresAt])
+  @@map("store_coupons")
 }
 
 model AuditLog {
