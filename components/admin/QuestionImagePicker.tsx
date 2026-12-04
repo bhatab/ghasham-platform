@@ -24,8 +24,9 @@ export function QuestionImagePicker({ name, label, hint, currentFileName, curren
   const choose = (candidate: File | null) => {
     setError("");
     if (!candidate) return;
-    if (!acceptedTypes.includes(candidate.type)) { if (inputRef.current) inputRef.current.value = ""; setFile(null); setPreview(""); setError(errors.invalid); return; }
-    if (candidate.size > maxBytes) { if (inputRef.current) inputRef.current.value = ""; setFile(null); setPreview(""); setError(errors.tooLarge); return; }
+    if (!acceptedTypes.includes(candidate.type)) { if (inputRef.current) { inputRef.current.value = ""; inputRef.current.setCustomValidity(errors.invalid); } setFile(null); setPreview(""); setError(errors.invalid); return; }
+    if (candidate.size > maxBytes) { if (inputRef.current) { inputRef.current.value = ""; inputRef.current.setCustomValidity(errors.tooLarge); } setFile(null); setPreview(""); setError(errors.tooLarge); return; }
+    inputRef.current?.setCustomValidity("");
     setFile(candidate);
     setPreview(URL.createObjectURL(candidate));
     setRemoveExisting(false);
@@ -60,7 +61,7 @@ export function QuestionImagePicker({ name, label, hint, currentFileName, curren
     setFile(null);
     setPreview("");
     setError("");
-    if (inputRef.current) inputRef.current.value = "";
+    if (inputRef.current) { inputRef.current.value = ""; inputRef.current.setCustomValidity(""); }
   };
 
   return (

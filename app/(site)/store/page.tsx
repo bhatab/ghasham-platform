@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { Storefront, type StoreProductView } from "@/components/store/Storefront";
 import prisma from "@/lib/prisma";
@@ -16,8 +16,9 @@ export const metadata: Metadata = {
 
 export default async function StorePage() {
   const now = new Date();
-  const [locale, products, user, media] = await Promise.all([
+  const [locale, socialT, products, user, media] = await Promise.all([
     getLocale(),
+    getTranslations("StoreSocial"),
     prisma.storeProduct.findMany({
       where: { isPublished: true, OR: [{ unpublishAt: null }, { unpublishAt: { gt: now } }], course: { isActive: true } },
       orderBy: [{ course: { shortCode: "desc" } }, { updatedAt: "desc" }],
@@ -61,8 +62,8 @@ export default async function StorePage() {
   }));
   return <Storefront
     products={viewProducts}
-    testimonials={media.filter((item) => item.kind === "TESTIMONIAL").map((item) => ({ id: item.id, src: item.imageMimeType ? `/api/store/media/${item.id}` : null, title: [item.studentName, item.rating ? "★".repeat(item.rating) : "", english ? item.reviewTextEn || item.reviewTextAr : item.reviewTextAr].filter(Boolean).join(" · ") || (english ? item.titleEn ?? "" : item.titleAr ?? "") }))}
-    scores={media.filter((item) => item.kind === "STUDENT_SCORE" && item.imageMimeType).map((item) => ({ id: item.id, src: `/api/store/media/${item.id}`, title: "", square: true, alt: `${item.examType === "EARLY" ? (english ? "Early Tahsili" : "تحصيلي مبكر") : (english ? "Standard Tahsili" : "تحصيلي اعتيادي")} ${item.score ?? ""}` }))}
+    testimonials={media.filter((item) => item.kind === "TESTIMONIAL").map((item) => ({ kind: "review" as const, id: item.id, src: item.imageMimeType ? `/api/store/media/${item.id}` : null, alt: socialT("reviewImageAlt", { name: item.studentName || socialT("studentFallback") }), studentName: item.studentName || socialT("studentFallback"), quote: (english ? item.reviewTextEn || item.reviewTextAr : item.reviewTextAr) || "", rating: item.rating ?? 0 }))}
+    scores={media.filter((item) => item.kind === "STUDENT_SCORE" && item.imageMimeType).map((item) => ({ kind: "score" as const, id: item.id, src: `/api/store/media/${item.id}`, alt: socialT("scoreImageAlt", { course: socialT(item.examType === "EARLY" ? "earlyCourse" : "standardCourse"), score: item.score ?? 0 }) }))}
     locale={locale}
     telegramUrl={siteConfig.social.telegram ?? null}
   />;

@@ -162,24 +162,34 @@ export async function saveStoreProduct(formData: FormData) {
   return { ok: true as const };
 }
 
-export async function saveStoreProductMedia(formData: FormData) {
+export type SaveStoreMediaResult = { ok: true } | { ok: false; error: "FORBIDDEN" | "INVALID_IMAGE" | "MISSING_IMAGE" | "INVALID_REVIEW" | "INVALID_RATING" | "INVALID_SCORE" | "INVALID_SORT" | "SAVE_FAILED" };
+
+export async function saveStoreProductMedia(formData: FormData): Promise<SaveStoreMediaResult> {
   const actor = await getAdminActor({ isRootAdmin: true });
-  if (!actor) return;
+  if (!actor) return { ok: false, error: "FORBIDDEN" };
   const kind = read(formData, "kind");
   const file = await readImage(formData.get("image"));
-  if ((kind !== "TESTIMONIAL" && kind !== "STUDENT_SCORE") || file === false || (kind === "STUDENT_SCORE" && !file)) return;
+  if (kind !== "TESTIMONIAL" && kind !== "STUDENT_SCORE") return { ok: false, error: "INVALID_REVIEW" };
+  if (file === false) return { ok: false, error: "INVALID_IMAGE" };
+  if (kind === "STUDENT_SCORE" && !file) return { ok: false, error: "MISSING_IMAGE" };
   const studentName = read(formData, "studentName").slice(0, 180);
   const reviewTextAr = read(formData, "reviewTextAr").slice(0, 10_000);
   const reviewTextEn = read(formData, "reviewTextEn").slice(0, 10_000);
   const rating = Number(read(formData, "rating"));
   const examType = read(formData, "examType");
-  const score = Number(read(formData, "score"));
-  if (kind === "TESTIMONIAL" && (!studentName || !reviewTextAr || !Number.isInteger(rating) || rating < 1 || rating > 5)) return;
-  if (kind === "STUDENT_SCORE" && (!((examType === "EARLY" && Number.isInteger(score) && score >= 0 && score <= 1000) || (examType === "STANDARD" && Number.isInteger(score) && score >= 0 && score <= 100)))) return;
+  const scoreText = read(formData, "score");
+  const score = Number(scoreText);
+  if (kind === "TESTIMONIAL" && (!studentName || !reviewTextAr)) return { ok: false, error: "INVALID_REVIEW" };
+  if (kind === "TESTIMONIAL" && (!Number.isInteger(rating) || rating < 1 || rating > 5)) return { ok: false, error: "INVALID_RATING" };
+  if (kind === "STUDENT_SCORE" && (!scoreText || !((examType === "EARLY" && Number.isInteger(score) && score >= 0 && score <= 1000) || (examType === "STANDARD" && Number.isInteger(score) && score >= 0 && score <= 100)))) return { ok: false, error: "INVALID_SCORE" };
   const sortOrder = Number(read(formData, "sortOrder") || 0);
-  if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10_000) return;
-  const normalizedScoreImage = kind === "STUDENT_SCORE" && file ? await squareStoreImage(file.bytes) : null;
-  await prisma.storeProductMedia.create({
+  if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10_000) return { ok: false, error: "INVALID_SORT" };
+  let normalizedScoreImage: Uint8Array<ArrayBuffer> | null = null;
+  if (kind === "STUDENT_SCORE" && file) {
+    try { normalizedScoreImage = await squareStoreImage(file.bytes); }
+    catch { return { ok: false, error: "INVALID_IMAGE" }; }
+  }
+  try { await prisma.storeProductMedia.create({
     data: {
       kind,
       titleAr: read(formData, "titleAr").slice(0, 180) || null,
@@ -193,9 +203,15 @@ export async function saveStoreProductMedia(formData: FormData) {
       ...(file ? { imageData: normalizedScoreImage ?? file.bytes, imageMimeType: normalizedScoreImage ? "image/webp" : file.mimeType, fileName: file.name } : {}),
       sortOrder,
     },
-  });
+  }); } catch (error) {
+    console.error("[ghasham] Store media save failed", { type: error instanceof Error ? error.name : "unknown" });
+    return { ok: false, error: "SAVE_FAILED" };
+  }
   revalidatePath("/store");
   revalidatePath("/admin/store");
+  revalidatePath("/admin/store/reviews");
+  revalidatePath("/admin/store/scores");
+  return { ok: true };
 }
 
 export async function deleteStoreProductMedia(formData: FormData) {
@@ -206,6 +222,8 @@ export async function deleteStoreProductMedia(formData: FormData) {
   await prisma.storeProductMedia.deleteMany({ where: { id } });
   revalidatePath("/store");
   revalidatePath("/admin/store");
+  revalidatePath("/admin/store/reviews");
+  revalidatePath("/admin/store/scores");
 }
 
 export async function setStoreMediaVisibility(formData: FormData) {
@@ -216,6 +234,8 @@ export async function setStoreMediaVisibility(formData: FormData) {
   await prisma.storeProductMedia.updateMany({ where: { id }, data: { isVisible: read(formData, "isVisible") === "true" } });
   revalidatePath("/store");
   revalidatePath("/admin/store");
+  revalidatePath("/admin/store/reviews");
+  revalidatePath("/admin/store/scores");
 }
 
 export async function saveStoreCoupon(formData: FormData) {

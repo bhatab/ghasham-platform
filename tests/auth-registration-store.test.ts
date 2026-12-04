@@ -32,8 +32,11 @@ test("store lists every published course inline and sends buy-now directly to ch
   assert.match(page, /storeProduct\.findMany/);
   assert.match(storefront, /products\.map\(\(product, index\) => <ProductCard/);
   assert.match(storefront, /href=\{`\/store\/\$\{encodeURIComponent\(product\.shortCode\)\}\/checkout`\}/);
-  assert.match(storefront, /آراء طلابنا/);
-  assert.match(storefront, /درجات طلابنا/);
+  assert.match(storefront, /socialT\("reviewsTitle"\)/);
+  assert.match(storefront, /socialT\("scoresTitle"\)/);
+  const social = JSON.parse(source("messages/ar.json")).StoreSocial;
+  assert.equal(social.reviewsTitle, "آراء الطلاب");
+  assert.equal(social.scoresTitle, "درجات الطلاب");
 });
 
 test("free checkout uses server prices and atomically locks, invoices, redeems, and activates", () => {

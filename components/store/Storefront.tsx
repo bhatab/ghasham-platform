@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Check, GraduationCap, Sparkles, UsersRound } from "lucide-react";
 import { StoreCarousel, type StoreSlide } from "@/components/store/StoreCarousel";
 import { StoreMetric, StoreReveal } from "@/components/store/StoreMetric";
@@ -60,6 +61,7 @@ function ProductCard({ product, locale, index }: { product: StoreProductView; lo
 
 export function Storefront({ products, testimonials, scores, locale, telegramUrl }: { products: StoreProductView[]; testimonials: StoreSlide[]; scores: StoreSlide[]; locale: string; telegramUrl: string | null }) {
   const english = locale !== "ar";
+  const socialT = useTranslations("StoreSocial");
   const bookCount = products.reduce((sum, product) => sum + product.bookCount, 0);
   const yearsWithStudents = Math.max(8, new Date().getFullYear() - 2018);
   const offerings = english ? [
@@ -80,7 +82,7 @@ export function Storefront({ products, testimonials, scores, locale, telegramUrl
     <section id="courses" className="scroll-mt-8 mx-auto max-w-7xl px-5 pb-14 lg:px-8"><header className="mb-7 flex flex-wrap items-center justify-center gap-4 text-center sm:justify-between sm:text-start"><div><p className="text-xs font-black tracking-wide text-brand">{english ? "Choose your course" : "اختر الدورة المناسبة لك"}</p><h2 className="mt-1 text-2xl font-black sm:text-3xl">{english ? "Our courses" : "منتجاتنا التعليمية"}</h2></div><p className="mx-auto max-w-md text-xs leading-6 text-muted-foreground sm:mx-0">{english ? "Course contents, books, instructors, and pricing are all shown here." : "تعرّف هنا على الكتب والمعلمين ومميزات كل دورة وسعرها."}</p></header>
       {products.length ? <div className="grid gap-7">{products.map((product, index) => <ProductCard key={product.id} product={product} locale={locale} index={index}/>)}</div> : <div className="rounded-[1.75rem] border border-dashed border-border bg-card p-12 text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-muted text-muted-foreground"><BookOpen className="size-6"/></span><h3 className="mt-4 text-lg font-black">{english ? "Courses are being prepared" : "نعمل على تجهيز الدورات"}</h3><p className="mt-2 text-sm text-muted-foreground">{english ? "Published courses will appear here." : "ستظهر الدورات هنا بعد نشرها."}</p></div>}
     </section>
-    <section className="border-y border-border bg-muted/[0.15] px-5 py-14 sm:py-18"><StoreReveal className="mx-auto max-w-7xl"><div className="mb-7 text-center"><p className="text-xs font-black tracking-wide text-brand">{english ? "Student stories" : "تجارب من المنصة"}</p><h2 className="mt-1 text-2xl font-black sm:text-3xl">{english ? "What our students say" : "آراء طلابنا"}</h2></div><StoreCarousel slides={testimonials} label={english ? "Student testimonials" : "آراء الطلاب"} emptyLabel={english ? "Student testimonials will be shown here." : "ستظهر آراء الطلاب هنا عند إضافتها."}/></StoreReveal></section>
-    <section className="px-5 py-14 sm:py-18"><StoreReveal className="mx-auto max-w-7xl"><div className="mb-7 text-center"><p className="text-xs font-black tracking-wide text-brand">{english ? "Achievements" : "إنجازات ملهمة"}</p><h2 className="mt-1 text-2xl font-black sm:text-3xl">{english ? "Our students’ results" : "درجات طلابنا"}</h2></div><StoreCarousel slides={scores} label={english ? "Student results" : "درجات الطلاب"} emptyLabel={english ? "Student results will be shown here." : "ستظهر درجات الطلاب هنا عند إضافتها."}/></StoreReveal></section>
+    <section className="border-y border-border bg-muted/[0.15] px-5 py-14 sm:py-18"><StoreReveal className="mx-auto max-w-7xl"><div className="mb-7 text-center"><p className="text-xs font-black tracking-wide text-brand">{socialT("reviewsEyebrow")}</p><h2 className="mt-1 text-2xl font-black sm:text-3xl">{socialT("reviewsTitle")}</h2></div><StoreCarousel slides={testimonials} label={socialT("reviewsTitle")} emptyLabel={socialT("reviewsEmpty")}/></StoreReveal></section>
+    <section className="px-5 py-14 sm:py-18"><StoreReveal className="mx-auto max-w-7xl"><div className="mb-7 text-center"><p className="text-xs font-black tracking-wide text-brand">{socialT("scoresEyebrow")}</p><h2 className="mt-1 text-2xl font-black sm:text-3xl">{socialT("scoresTitle")}</h2></div><StoreCarousel slides={scores} label={socialT("scoresTitle")} emptyLabel={socialT("scoresEmpty")}/></StoreReveal></section>
   </main>;
 }
