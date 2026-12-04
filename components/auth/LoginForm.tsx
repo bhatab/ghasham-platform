@@ -2,7 +2,6 @@
 
 import { Eye, EyeOff, MessageSquareText, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { SiWhatsapp } from "react-icons/si";
 import { login, checkPhoneAccount, initiateRegistration, requestPasswordResetOtp, verifyPasswordResetOtp, completePasswordReset } from "@/actions/auth";
@@ -13,12 +12,12 @@ import { PasswordMatchStatus, PasswordRequirements } from "@/components/auth/Pas
 import StableButtonContent from "@/components/ui/StableButtonContent";
 import { useToast } from "@/components/ui/Toast";
 import { passwordRuleState } from "@/lib/password";
+import { navigateAfterSessionChange } from "@/lib/browser/session-transition";
 
 type ResetStep = "otp" | "password";
 
 export function LoginForm() {
   const t = useTranslations("Login");
-  const router = useRouter();
   const toast = useToast();
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>("SA");
   const [phone, setPhone] = useState("");
@@ -57,8 +56,7 @@ export function LoginForm() {
       if (result?.error) { toast.error(t("loginFailed"), result.error); return; }
       if (result?.success) {
         if (result.accountRestored) toast.success(t("accountRestored"));
-        router.replace(result.passwordChangeRequired ? "/change-password" : result.onboardingRequired ? "/onboarding" : "/");
-        router.refresh();
+        navigateAfterSessionChange(result.passwordChangeRequired ? "/change-password" : result.onboardingRequired ? "/onboarding" : "/");
       }
     });
   };

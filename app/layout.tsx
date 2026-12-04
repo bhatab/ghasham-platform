@@ -150,6 +150,7 @@ export default async function RootLayout({
                 enabled={hasRefreshToken}
                 accessExpiresAt={accessExpiresAt}
                 refreshImmediately={!accessToken || !user}
+                serverAuthenticated={Boolean(user)}
               />
               <EnglishNumericInputs />
               {children}

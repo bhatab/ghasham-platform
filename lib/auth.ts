@@ -2,8 +2,8 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 
 import prisma from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
 import { hashRefreshToken } from "@/lib/security/refresh-token";
+import { isSessionUsable } from "@/features/auth/server/session-state";
 
 export interface CurrentUser {
   id: string;
@@ -92,21 +92,12 @@ async function mapUnbannedCurrentUser(user: CurrentUserRow | null): Promise<Curr
 }
 
 /**
- * Resolves the signed-in identity. The normal path verifies the short-lived
- * access token. If it expired between navigations, a still-valid server-side
- * refresh session is accepted for that render so protected pages do not bounce
- * to /login while the client refreshes the access cookie.
+ * The durable refresh session is authoritative on every request. This keeps
+ * revoked devices out even while their short-lived access JWT is unexpired,
+ * and bridges an expired access cookie without a guest render.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get("access_token")?.value;
-  const payload = accessToken ? await verifyToken(accessToken) : null;
-
-  if (payload?.userId) {
-    const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: currentUserSelect });
-    return mapUnbannedCurrentUser(user);
-  }
-
   const refreshToken = cookieStore.get("refresh_token")?.value;
   if (!refreshToken) return null;
   const session = await prisma.refreshToken.findUnique({
@@ -117,6 +108,6 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       user: { select: currentUserSelect },
     },
   });
-  if (!session || session.isRevoked || session.expiresAt <= new Date()) return null;
+  if (!isSessionUsable(session)) return null;
   return mapUnbannedCurrentUser(session.user);
 });

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 
 import { changeRequiredPassword } from "@/features/auth/actions/profile-actions";
 import { Button } from "@/components/ui/button";
+import { navigateAfterSessionChange } from "@/lib/browser/session-transition";
 
 type Copy = {
   currentPassword: string;
@@ -15,7 +15,6 @@ type Copy = {
 };
 
 export function RequiredPasswordChangeForm({ copy }: { copy: Copy }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -33,8 +32,7 @@ export function RequiredPasswordChangeForm({ copy }: { copy: Copy }) {
             setError(copy.errors[result.error ?? "FAILED"] ?? copy.errors.FAILED);
             return;
           }
-          router.replace(result.nextPath ?? "/");
-          router.refresh();
+          navigateAfterSessionChange(result.nextPath ?? "/");
         });
       }}
     >

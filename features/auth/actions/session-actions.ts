@@ -11,6 +11,7 @@ import { authRateLimit } from "@/lib/ratelimit";
 import { getClientIp } from "@/lib/security/client-ip";
 import { hashRefreshToken } from "@/lib/security/refresh-token";
 import { createSession, refreshAccessSession } from "@/features/auth/server/session";
+import { isSessionUsable } from "@/features/auth/server/session-state";
 import { permanentlyDeleteUser } from "@/lib/account-deletion";
 import { loginInputSchema } from "@/features/auth/schemas/actions";
 
@@ -195,17 +196,13 @@ export async function refreshSession() {
         select: {
           isActive: true,
           phone: true,
+          deletionScheduledFor: true,
         },
       },
     },
   });
 
-  if (
-    !session ||
-    session.isRevoked ||
-    session.expiresAt <= new Date() ||
-    !session.user.isActive
-  ) {
+  if (!isSessionUsable(session)) {
     cookieStore.delete("access_token");
     cookieStore.delete("refresh_token");
     return { refreshed: false, invalidated: true };

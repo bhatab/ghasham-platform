@@ -184,7 +184,7 @@ Authentication uses two different token types for different jobs.
 - minimal identity claim (`userId`)
 - HttpOnly, Secure-in-production, SameSite=Strict cookie
 
-The application reloads current user/account/permission state from the database rather than treating profile or authorization data in a JWT as authoritative.
+Every authenticated server request requires a live, unrevoked refresh-session row. The server reloads current account and permission state from that row, so an expired access JWT does not cause a guest render and revoking a device takes effect on the next request. The access cookie still controls when the browser renews its short-lived JWT.
 
 A narrowly-scoped verifier accepts the old pre-refactor access-token shape only when it has the historical short access-token lifetime. Old refresh JWTs cannot pass that compatibility path.
 
@@ -193,7 +193,7 @@ A narrowly-scoped verifier accepts the old pre-refactor access-token shape only 
 - cryptographically random opaque bearer value
 - seven-day session lifetime
 - only SHA-256 digest stored in `refresh_tokens.token`
-- rotated whenever a refresh succeeds
+- stable during routine access-token renewal; replaced when a new login creates a session
 - HttpOnly, Secure-in-production, SameSite=Strict cookie
 - revocable per device/session
 

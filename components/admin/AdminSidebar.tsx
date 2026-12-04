@@ -46,6 +46,7 @@ import { getCourseDisplayName } from "@/lib/course-code";
 import type { PermissionKey } from "@/lib/permissions";
 import { usePermissions } from "@/components/admin/PermissionsProvider";
 import { BrandLoader } from "@/components/ui/BrandMark";
+import { navigateAfterSessionChange } from "@/lib/browser/session-transition";
 
 export interface AdminSidebarCourse {
   id: string;
@@ -321,8 +322,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
     setPendingAction("logout");
     startTransition(async () => {
       await logout();
-      router.push("/login");
-      router.refresh();
+      navigateAfterSessionChange("/login");
     });
   };
 

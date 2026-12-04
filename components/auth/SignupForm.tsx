@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, ArrowRight, MessageSquareText, Mars, RotateCcw, Venus } from "lucide-react";
 import { SiWhatsapp } from "react-icons/si";
@@ -16,6 +15,8 @@ import {
 } from "@/components/auth/PasswordRequirements";
 import { useToast } from "@/components/ui/Toast";
 import { passwordRuleState } from "@/lib/password";
+import { navigateAfterSessionChange } from "@/lib/browser/session-transition";
+import { LoginLink } from "@/components/auth/LoginLink";
 import {
   completeRegistration,
   initiateRegistration,
@@ -53,7 +54,6 @@ function SubmitButton({ pending, disabled = false, children }: { pending: boolea
 export default function SignupForm({ initialPhone, initialRetryAfter = 120, initialDeliveryMethod, initialFirstName = "", initialLastName = "" }: { initialPhone?: string; initialRetryAfter?: number; initialDeliveryMethod?: "sms" | "whatsapp"; initialFirstName?: string; initialLastName?: string }) {
   const t = useTranslations("Signup");
   const locale = useLocale();
-  const router = useRouter();
   const toast = useToast();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(initialPhone ? 2 : 1);
   const initialPhoneParts = initialPhone ? getPhoneParts(initialPhone) : { country: "SA" as PhoneCountry, localNumber: "" };
@@ -164,8 +164,7 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
     run(
       () => completeRegistration({ phone: submittedPhone, password, confirmPassword, firstName, lastName, gender, acceptedLegalPolicies }),
       () => {
-        router.replace("/");
-        router.refresh();
+        navigateAfterSessionChange("/");
       },
     );
   };
@@ -335,7 +334,7 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
 
       <div className="mt-6 text-center">
         <p className="text-xs text-muted-foreground">{t("hasAccount")}</p>
-        <Link href="/login" className="mt-2 inline-flex h-10 items-center justify-center rounded-xl border border-border px-4 text-xs font-bold text-foreground transition hover:border-brand/40 hover:bg-brand/5">{t("login")}</Link>
+        <LoginLink className="mt-2 inline-flex h-10 items-center justify-center rounded-xl border border-border px-4 text-xs font-bold text-foreground transition hover:border-brand/40 hover:bg-brand/5">{t("login")}</LoginLink>
       </div>
     </div>
   );

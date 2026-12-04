@@ -33,9 +33,11 @@ import { logout } from "@/actions/auth";
 import { updatePreferredLocale } from "@/actions/preferences";
 import type { CurrentUser } from "@/lib/auth";
 import { setClientCookie } from "@/lib/browser/cookies";
+import { navigateAfterSessionChange } from "@/lib/browser/session-transition";
 import { OfflineAwareLink } from "@/components/OfflineAwareLink";
 import { getAddressingGender } from "@/i18n/gender";
 import { Avatar } from "@/components/ui/avatar";
+import { LoginLink } from "@/components/auth/LoginLink";
 import AvataaarsAvatar from "@/components/avatar/AvataaarsAvatar";
 import StableButtonContent from "@/components/ui/StableButtonContent";
 import {
@@ -119,8 +121,7 @@ export default function Header({ user, hasActiveCourse = false, isTeacher = fals
       navigator.serviceWorker?.controller?.postMessage({ type: "PURGE_PRIVATE_SHELLS" });
       await logout();
       setAccountMenuOpen(false);
-      router.replace("/");
-      router.refresh();
+      navigateAfterSessionChange("/");
     } finally {
       setLogoutPending(false);
     }
@@ -302,9 +303,9 @@ export default function Header({ user, hasActiveCourse = false, isTeacher = fals
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Link href="/login" className="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-brand/20 transition-colors hover:bg-brand-hover">
+            <LoginLink className="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-brand/20 transition-colors hover:bg-brand-hover">
               {t("login")}
-            </Link>
+            </LoginLink>
           )}
         </div>
       </div>

@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { LockKeyhole } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { LoginLink } from "@/components/auth/LoginLink";
 
 export async function LockedOverlay() {
   const t = await getTranslations("LockedOverlay");
@@ -39,12 +39,11 @@ export async function LockedOverlay() {
         </p>
         <p className="mt-6 text-sm font-semibold text-muted-foreground">
           {t("alreadySubscribed")}{" "}
-          <Link
-            href="/login"
+          <LoginLink
             className="font-black text-brand underline-offset-4 hover:underline"
           >
             {t("loginFromHere")}
-          </Link>
+          </LoginLink>
         </p>
       </div>
     </div>
