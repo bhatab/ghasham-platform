@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/Card";
 
 const MAX_BYTES = 8 * 1024 * 1024;
-const TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-export function QuestionImagePicker({ name, label, hint, currentFileName, removeLabel, errors }: { name: string; label: string; hint: string; currentFileName?: string | null; removeLabel: string; errors: { invalid: string; tooLarge: string } }) {
+export function QuestionImagePicker({ name, label, hint, currentFileName, currentSrc, removeLabel, replaceLabel, errors, maxBytes = MAX_BYTES, acceptedTypes = TYPES, allowRemove = true, required = false }: { name: string; label: string; hint: string; currentFileName?: string | null; currentSrc?: string | null; removeLabel: string; replaceLabel?: string; errors: { invalid: string; tooLarge: string }; maxBytes?: number; acceptedTypes?: readonly string[]; allowRemove?: boolean; required?: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [removeExisting, setRemoveExisting] = useState(false);
@@ -24,8 +24,8 @@ export function QuestionImagePicker({ name, label, hint, currentFileName, remove
   const choose = (candidate: File | null) => {
     setError("");
     if (!candidate) return;
-    if (!TYPES.has(candidate.type)) { if (inputRef.current) inputRef.current.value = ""; setFile(null); setPreview(""); setError(errors.invalid); return; }
-    if (candidate.size > MAX_BYTES) { if (inputRef.current) inputRef.current.value = ""; setFile(null); setPreview(""); setError(errors.tooLarge); return; }
+    if (!acceptedTypes.includes(candidate.type)) { if (inputRef.current) inputRef.current.value = ""; setFile(null); setPreview(""); setError(errors.invalid); return; }
+    if (candidate.size > maxBytes) { if (inputRef.current) inputRef.current.value = ""; setFile(null); setPreview(""); setError(errors.tooLarge); return; }
     setFile(candidate);
     setPreview(URL.createObjectURL(candidate));
     setRemoveExisting(false);
@@ -42,9 +42,9 @@ export function QuestionImagePicker({ name, label, hint, currentFileName, remove
     };
     document.addEventListener("question-image-pasted", onPastedImage);
     return () => document.removeEventListener("question-image-pasted", onPastedImage);
-  // `choose` intentionally reads the latest localized error strings.
+  // `choose` intentionally reads the latest localized error strings and upload constraints.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [errors.invalid, errors.tooLarge]);
+  }, [errors.invalid, errors.tooLarge, maxBytes, acceptedTypes]);
 
   const drop = (event: DragEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -68,14 +68,14 @@ export function QuestionImagePicker({ name, label, hint, currentFileName, remove
       <span className="text-sm font-bold">{label}</span>
       <Card className="grid gap-3 p-3 sm:grid-cols-[1fr_auto] sm:items-center sm:p-4">
         <div className="flex min-w-0 items-center gap-3">
-          {preview ? <Image src={preview} alt="" width={64} height={64} unoptimized className="size-16 shrink-0 rounded-xl border border-border bg-background object-contain" /> : <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><ImagePlus className="size-5" /></span>}
+          {preview || (currentSrc && !removeExisting) ? <Image src={preview || currentSrc || ""} alt="" width={64} height={64} unoptimized className="size-16 shrink-0 rounded-xl border border-border bg-background object-contain" /> : <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><ImagePlus className="size-5" /></span>}
           <div className="min-w-0"><p className="truncate text-xs font-bold">{file?.name ?? (removeExisting ? removeLabel : currentFileName ?? label)}</p><p className="mt-1 text-[11px] font-medium text-muted-foreground">{hint}</p></div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          <input ref={inputRef} type="file" name={name} accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={(event) => choose(event.currentTarget.files?.[0] ?? null)} />
-          <Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()}><UploadCloud className="size-4" />{label}</Button>
+          <input ref={inputRef} type="file" name={name} accept={acceptedTypes.join(",")} required={required} className="sr-only" onChange={(event) => choose(event.currentTarget.files?.[0] ?? null)} />
+          <Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()}><UploadCloud className="size-4" />{currentSrc ? replaceLabel ?? label : label}</Button>
           {file && <Button type="button" size="icon-sm" variant="ghost" color="destructive" title={removeLabel} aria-label={removeLabel} onClick={reset}><Trash2 className="size-4" /></Button>}
-          {currentFileName && !file && <label className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-semibold text-muted-foreground"><input type="checkbox" name="removeImage" value="true" checked={removeExisting} onChange={(event) => setRemoveExisting(event.target.checked)} className="accent-brand" />{removeLabel}</label>}
+          {allowRemove && currentFileName && !file && <label className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-semibold text-muted-foreground"><input type="checkbox" name="removeImage" value="true" checked={removeExisting} onChange={(event) => setRemoveExisting(event.target.checked)} className="accent-brand" />{removeLabel}</label>}
         </div>
         <button type="button" onClick={() => inputRef.current?.click()} onDragOver={(event) => { event.preventDefault(); }} onDrop={drop} className="col-span-full rounded-lg border border-dashed border-border px-3 py-2 text-xs font-semibold text-muted-foreground transition hover:border-brand hover:text-brand">{hint}</button>
         {error && <p className="col-span-full rounded-lg bg-destructive/10 px-3 py-2 text-xs font-bold text-destructive">{error}</p>}

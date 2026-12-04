@@ -18,9 +18,11 @@ test("weighted rules reject invalid totals, blanks, and out of range weights", (
   assert.deepEqual(parseWeightedRuleWeights({highSchool:"30",qudurat:"30",tahsili:"40",step:"0"}),{highSchool:30,qudurat:30,tahsili:40,step:0});
   for (const values of [
     {highSchool:"30",qudurat:"30",tahsili:"39",step:"0"},
+    {highSchool:"30",qudurat:"30",tahsili:"39.99",step:"0"},
     {highSchool:"",qudurat:"30",tahsili:"70",step:"0"},
     {highSchool:"-1",qudurat:"30",tahsili:"71",step:"0"},
     {highSchool:"NaN",qudurat:"30",tahsili:"70",step:"0"},
+    {highSchool:"abc",qudurat:"30",tahsili:"70",step:"0"},
   ]) assert.equal(parseWeightedRuleWeights(values),null);
 });
 

@@ -10,6 +10,6 @@ export function parseWeightedRuleWeights(values: Record<keyof WeightedRuleWeight
   if (Object.values(values).some((value) => !value.trim())) return null;
   const weights = Object.values(result);
   if (weights.some((value) => !Number.isFinite(value) || value < 0 || value > 100)) return null;
-  if (Math.abs(weights.reduce((sum, value) => sum + value, 0) - 100) > 0.01) return null;
+  if (Math.abs(weights.reduce((sum, value) => sum + value, 0) - 100) > 1e-9) return null;
   return result;
 }

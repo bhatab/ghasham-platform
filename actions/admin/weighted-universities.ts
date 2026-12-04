@@ -45,7 +45,10 @@ export async function saveWeightedUniversityRule(formData: FormData) {
   if (!universityId || !weights || !["ALL", "MALE", "FEMALE"].includes(gender) || !["ALL", "SCIENCE", "GENERAL", "MEDICAL", "ENGINEERING"].includes(track)) return false;
   const { highSchool, qudurat, tahsili, step } = weights;
   const data = { highSchool, qudurat, tahsili, step, noteAr: read(formData, "noteAr").slice(0, 2000) || null, noteEn: read(formData, "noteEn").slice(0, 2000) || null };
-  if (id) await prisma.weightedUniversityRule.updateMany({ where: { id, universityId }, data: { ...data, gender, track } });
+  if (id) {
+    const updated = await prisma.weightedUniversityRule.updateMany({ where: { id, universityId }, data: { ...data, gender, track } });
+    if (!updated.count) return false;
+  }
   else await prisma.weightedUniversityRule.upsert({ where: { universityId_gender_track: { universityId, gender, track } }, create: { universityId, gender, track, ...data }, update: data });
   await logEvent("ADMIN_WEIGHTED_UNIVERSITY_RULE_SAVED", { actorId: actor.user.id, universityId, ruleId: id || null, gender, track });
   invalidate();
