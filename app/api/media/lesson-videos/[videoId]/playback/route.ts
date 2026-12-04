@@ -4,6 +4,8 @@ import { createHmac } from "node:crypto";
 import { getCurrentUser } from "@/lib/auth";
 import { apiError } from "@/lib/http/api";
 import prisma from "@/lib/prisma";
+import { hasTeacherScope } from "@/lib/teacher-access";
+import type { BookSubject } from "@/app/generated/prisma/enums";
 
 type MediaSource = { url: string; mimeType: string };
 
@@ -45,9 +47,11 @@ function sourcePriority(source: MediaSource) {
   return 2;
 }
 
-function createPlaybackUrl(url: string, videoId: string, gatewayUrl: string, secret: string) {
+type TeacherGrant = { userId: string; courseId: string; subject: BookSubject };
+
+function createPlaybackUrl(url: string, videoId: string, gatewayUrl: string, secret: string, teacher?: TeacherGrant) {
   const expiresAt = Math.floor(Date.now() / 1000) + 15 * 60;
-  const payload = Buffer.from(JSON.stringify({ url, videoId, exp: expiresAt })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ url, videoId, exp: expiresAt, ...(teacher ? { teacher } : {}) })).toString("base64url");
   const signature = createHmac("sha256", secret).update(payload).digest("base64url");
   return `${gatewayUrl.replace(/\/$/, "")}/hls/${payload}.${signature}`;
 }
@@ -60,22 +64,27 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
     select: {
       id: true, provider: true, opencastEventId: true, streamingFlavor: true,
       durationSeconds: true, status: true, approvedAt: true, downloadAllowed: true,
-      lesson: { select: { isVisibleInVideos: true, section: { select: { curriculum: { select: { courseId: true } } } } } },
+      lesson: { select: { isVisibleInVideos: true, section: { select: { curriculum: { select: { courseId: true, subject: true, course: { select: { isActive: true } } } } } } } },
     },
   });
   const freeVideo = video ? null : await prisma.freeExplanationLesson.findFirst({ where: { id: videoId, status: "ready", opencastEventId: { not: null }, explanation: { isVisible: true } }, select: { id: true, opencastEventId: true } });
   if (!video && !freeVideo) return apiError("VIDEO_NOT_FOUND", 404);
-  if (video && !video.lesson.isVisibleInVideos) return apiError("VIDEO_NOT_FOUND", 404);
+  if (video && (!video.lesson.isVisibleInVideos || !video.lesson.section.curriculum.course.isActive)) return apiError("VIDEO_NOT_FOUND", 404);
   if (!user && !freeVideo) return apiError("UNAUTHORIZED", 401);
   if (video && (video.provider !== "opencast" || !video.opencastEventId)) return apiError("VIDEO_NOT_FOUND", 404);
   if (video && (video.status !== "ready" || !video.approvedAt)) return apiError("VIDEO_NOT_READY", 409);
   if (new URL(request.url).searchParams.get("download") === "1" && (!video || !video.downloadAllowed)) return apiError("VIDEO_DOWNLOAD_NOT_ALLOWED", 403);
 
   const courseId = video?.lesson.section.curriculum.courseId;
+  let teacherGrant: TeacherGrant | undefined;
   if (courseId && !user?.isAdmin) {
     if (!user) return apiError("UNAUTHORIZED", 401);
-    const access = await prisma.activatedCourses.findUnique({ where: { userId_courseId: { userId: user.id, courseId } }, select: { isActive: true } });
-    if (!access?.isActive) return apiError("COURSE_ACCESS_REQUIRED", 403);
+    const [access, teacherAccess] = await Promise.all([
+      prisma.activatedCourses.findUnique({ where: { userId_courseId: { userId: user.id, courseId } }, select: { isActive: true } }),
+      hasTeacherScope(user.phone, courseId, video!.lesson.section.curriculum.subject),
+    ]);
+    if (!access?.isActive && !teacherAccess) return apiError("COURSE_ACCESS_REQUIRED", 403);
+    if (!access?.isActive && teacherAccess) teacherGrant = { userId: user.id, courseId, subject: video!.lesson.section.curriculum.subject };
   }
 
   const apiBase = process.env.OPENCAST_API_URL?.trim();
@@ -144,7 +153,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
 
     const protectedSources = playableSources.map((source) => ({
       mimeType: source.mimeType,
-      url: createPlaybackUrl(source.url, video?.id ?? freeVideo!.id, gatewayUrl, gatewaySecret),
+      url: createPlaybackUrl(source.url, video?.id ?? freeVideo!.id, gatewayUrl, gatewaySecret, teacherGrant),
     }));
 
     const displayName = user ? [user.firstName, user.lastName].filter(Boolean).join(" ").trim() : "";

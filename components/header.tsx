@@ -59,7 +59,7 @@ const futureLinks = {
   competition: "/competition",
 } as const;
 
-export default function Header({ user, hasActiveCourse = false }: { user: CurrentUser | null; hasActiveCourse?: boolean }) {
+export default function Header({ user, hasActiveCourse = false, isTeacher = false }: { user: CurrentUser | null; hasActiveCourse?: boolean; isTeacher?: boolean }) {
   const { theme, setTheme } = useTheme();
   const locale = useLocale();
   const t = useTranslations("Header");
@@ -233,10 +233,6 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
                   <ShoppingBag className="h-4 w-4 text-muted-foreground" />
                   <span>{locale === "ar" ? "طلباتي" : "My orders"}</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => router.push("/teacher")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname.startsWith("/teacher") ? "bg-accent text-accent-foreground" : ""}`}>
-                  <BookOpen className="h-4 w-4 text-muted-foreground" />
-                  <span>{locale === "ar" ? "لوحة المعلمين" : "Teacher portal"}</span>
-                </DropdownMenuItem>
                 {!hasActiveCourse && <DropdownMenuItem onSelect={() => router.push("/store")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/store" || pathname.startsWith("/store/") ? "bg-accent text-accent-foreground" : ""}`}>
                   <ShoppingBag className="h-4 w-4 text-muted-foreground" />
                   <span>{t("shop")}</span>
@@ -249,6 +245,10 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
                   <MonitorSmartphone className="h-4 w-4 text-muted-foreground" />
                   <span>{t("manageDevices")}</span>
                 </DropdownMenuItem>
+                {isTeacher && <DropdownMenuItem onSelect={() => router.push("/teacher")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname.startsWith("/teacher") ? "bg-accent text-accent-foreground" : ""}`}>
+                  <BookOpen className="h-4 w-4 text-muted-foreground" />
+                  <span>{t("teacherPortal")}</span>
+                </DropdownMenuItem>}
                 {(user.isAdmin || user.permissions !== "0") && (
                   <DropdownMenuItem onSelect={() => router.push("/admin")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname.startsWith("/admin") ? "bg-accent text-accent-foreground" : ""}`}>
                     <ShieldCheck className="h-4 w-4 text-muted-foreground" />

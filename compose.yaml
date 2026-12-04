@@ -90,6 +90,7 @@ services:
       HLS_GATEWAY_SECRET: "${HLS_GATEWAY_SECRET:?Run scripts/windows/prepare.ps1 first}"
       HLS_UPSTREAM_ORIGINS: ${HLS_UPSTREAM_ORIGINS:-http://opencast-presentation:8080}
       HLS_ALLOWED_ORIGINS: ${HLS_ALLOWED_ORIGINS:-http://localhost:3000}
+      HLS_TEACHER_AUTH_URL: http://ghasham:3000/api/media/teacher-grant
       OPENCAST_UPSTREAM_USERNAME: ${OPENCAST_API_USERNAME:-${OPENCAST_ADMIN_USER:-admin}}
       OPENCAST_UPSTREAM_PASSWORD: ${OPENCAST_API_PASSWORD:-${OPENCAST_ADMIN_PASS:-}}
     ports:

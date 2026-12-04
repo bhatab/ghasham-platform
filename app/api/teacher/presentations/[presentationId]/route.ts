@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { hasTeacherScope } from "@/lib/teacher-access";
 
 export async function GET(_: Request, { params }: { params: Promise<{ presentationId: string }> }) {
   const user = await getCurrentUser();
@@ -33,8 +34,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ presentati
     },
   });
   if (!item?.lesson.section.curriculum.course.isActive) return new NextResponse(null, { status: 404 });
-  const assignment = await prisma.instructor.findFirst({ where: { phone: user.phone, courseId: item.lesson.section.curriculum.courseId, subject: item.lesson.section.curriculum.subject, isActive: true }, select: { id: true } });
-  if (!assignment) return new NextResponse(null, { status: 404 });
+  if (!await hasTeacherScope(user.phone, item.lesson.section.curriculum.courseId, item.lesson.section.curriculum.subject)) return new NextResponse(null, { status: 404 });
   const safeName = item.fileName.replace(/[\r\n"\\]/g, "_");
   return new NextResponse(item.fileData, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(item.title)}.pdf`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
 }

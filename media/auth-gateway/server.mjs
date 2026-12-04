@@ -5,6 +5,7 @@ const port = Number(process.env.PORT || 8090);
 const secret = process.env.HLS_GATEWAY_SECRET || "";
 const upstreamUsername = process.env.OPENCAST_UPSTREAM_USERNAME || "";
 const upstreamPassword = process.env.OPENCAST_UPSTREAM_PASSWORD || "";
+const teacherAuthUrl = process.env.HLS_TEACHER_AUTH_URL || "";
 const allowedWebOrigins = new Set((process.env.HLS_ALLOWED_ORIGINS || "").split(",").map((entry) => {
   try { return new URL(entry.trim()).origin; } catch { return ""; }
 }).filter(Boolean));
@@ -32,14 +33,15 @@ function verify(token) {
   try {
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
     if (!payload || typeof payload.url !== "string" || typeof payload.exp !== "number" || payload.exp <= Date.now() / 1000) return null;
+    if (payload.teacher && (typeof payload.teacher.userId !== "string" || typeof payload.teacher.courseId !== "string" || !["math", "physics", "chemistry", "biology"].includes(payload.teacher.subject) || typeof payload.videoId !== "string")) return null;
     const url = new URL(payload.url);
     if (!allowedOrigins.has(url.origin) || !["http:", "https:"].includes(url.protocol)) return null;
     return { ...payload, url };
   } catch { return null; }
 }
 
-function signedChild(url, exp, videoId) {
-  return `/hls/${sign({ url: url.href, exp, videoId })}`;
+function signedChild(url, exp, videoId, teacher) {
+  return `/hls/${sign({ url: url.href, exp, videoId, ...(teacher ? { teacher } : {}) })}`;
 }
 
 async function proxy(req, res, token) {
@@ -49,6 +51,18 @@ async function proxy(req, res, token) {
   if (!origin || !allowedWebOrigins.has(origin)) { res.writeHead(403, { "Cache-Control": "no-store" }).end(); return; }
   const grant = verify(token);
   if (!grant) { res.writeHead(403, { "Cache-Control": "no-store" }).end("Forbidden"); return; }
+  if (grant.teacher) {
+    if (!teacherAuthUrl) { res.writeHead(503, { "Cache-Control": "no-store" }).end(); return; }
+    try {
+      const auth = await fetch(teacherAuthUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-hls-gateway-secret": secret },
+        body: JSON.stringify({ ...grant.teacher, videoId: grant.videoId }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!auth.ok) { res.writeHead(403, { "Cache-Control": "no-store" }).end(); return; }
+    } catch { res.writeHead(503, { "Cache-Control": "no-store" }).end(); return; }
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
   try {
@@ -86,7 +100,7 @@ async function proxy(req, res, token) {
         try {
           const child = new URL(value, base);
           if (!allowedOrigins.has(child.origin)) return "";
-          return signedChild(child, grant.exp, grant.videoId);
+          return signedChild(child, grant.exp, grant.videoId, grant.teacher);
         } catch { return ""; }
       };
       const rewritten = body.split(/\r?\n/).map((line) => {

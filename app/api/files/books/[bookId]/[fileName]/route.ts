@@ -16,6 +16,7 @@ import prisma from "@/lib/prisma";
 import { bookDownloadRateLimit } from "@/lib/ratelimit";
 import { readClientIp } from "@/lib/security/client-ip";
 import { awardXpOnce, XP_SOURCE } from "@/lib/xp";
+import { hasTeacherScope } from "@/lib/teacher-access";
 
 const MIME_TYPES: Record<string, string> = {
   ".pdf": "application/pdf",
@@ -185,10 +186,7 @@ export async function GET(
       "BOOKS_VIEW",
       "FILES_VIEW",
     ]);
-  const teacherAccess = Boolean(await prisma.instructor.findFirst({
-    where: { phone: user.phone, courseId: book.courseId, subject: book.subject, isActive: true },
-    select: { id: true },
-  }));
+  const teacherAccess = await hasTeacherScope(user.phone, book.courseId, book.subject);
   const courseAccess =
     hasAdminPermission || teacherAccess ||
     Boolean(
@@ -226,7 +224,7 @@ export async function GET(
     );
     return errorResponse("NO_ACCESS", 403);
   }
-  if (!book.filePath) return errorResponse("BOOK_UNAVAILABLE", 404);
+  if (!book.filePath || (teacherAccess && !hasAdminPermission && !book.isVisible)) return errorResponse("BOOK_UNAVAILABLE", 404);
   if (
     !hasAdminPermission && !teacherAccess &&
     (!book.curriculum ||

@@ -26,6 +26,7 @@
     "offlineMode": "وضع عدم الاتصال",
     "learningContent": "محتواي التعليمي",
     "manageDevices": "أجهزتي",
+    "teacherPortal": "لوحة المعلمين",
     "logout": "تسجيل الخروج",
     "login": "دخول",
     "home": "الرئيسية",
@@ -282,6 +283,17 @@
     "disabledByUser": "عطّل المستخدم هذا الجهاز",
     "disabledByAdmin": "عطّله المسؤول",
     "deleteAllDisabled": "حذف جميع الأجهزة المعطلة"
+  },
+  "TeacherPortal": {
+    "title": "لوحة المعلمين",
+    "description": "موارد المواد المسندة إليك في الدورات النشطة.",
+    "presentations": "عروض الدروس",
+    "videos": "شروحات الدروس",
+    "books": "كتب المنهج",
+    "presentationsEmpty": "لا توجد عروض دروس متاحة لموادك حالياً.",
+    "videosEmpty": "لا توجد شروحات دروس جاهزة لموادك حالياً.",
+    "booksEmpty": "لا توجد كتب منهج متاحة لموادك حالياً.",
+    "back": "العودة إلى لوحة المعلمين"
   },
   "MyContent": {
     "title": "محتواي التعليمي",

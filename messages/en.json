@@ -26,6 +26,7 @@
     "offlineMode": "Offline mode",
     "learningContent": "My educational content",
     "manageDevices": "My Devices",
+    "teacherPortal": "Teacher portal",
     "logout": "Log out",
     "login": "Sign in",
     "home": "Home",
@@ -282,6 +283,17 @@
     "disabledByUser": "You disabled this device",
     "disabledByAdmin": "Disabled by an administrator",
     "deleteAllDisabled": "Delete all disabled devices"
+  },
+  "TeacherPortal": {
+    "title": "Teacher portal",
+    "description": "Resources for your assigned subjects in active courses.",
+    "presentations": "Lesson presentations",
+    "videos": "Lesson explanations",
+    "books": "Curriculum books",
+    "presentationsEmpty": "No lesson presentations are available for your subjects yet.",
+    "videosEmpty": "No ready lesson explanations are available for your subjects yet.",
+    "booksEmpty": "No curriculum books are available for your subjects yet.",
+    "back": "Back to teacher portal"
   },
   "MyContent": {
     "title": "My educational content",
