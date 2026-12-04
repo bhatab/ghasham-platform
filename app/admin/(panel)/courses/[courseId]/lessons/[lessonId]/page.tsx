@@ -4,7 +4,6 @@ import { getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 
 import { createCurriculumSection, createLesson, deleteCurriculumSection, deleteLesson, renameCurriculumSection, renameLesson, updateCurriculumLessonSource } from "@/actions/admin/curricula";
-import { deleteLessonPresentation, saveLessonPresentation } from "@/actions/admin/teacher-resources";
 import { AdminActionsMenu } from "@/components/admin/AdminActionsMenu";
 import { AdminBackButton } from "@/components/admin/AdminBackButton";
 import { AdminModal } from "@/components/admin/AdminModal";
@@ -12,9 +11,9 @@ import { AdminSelectField } from "@/components/admin/AdminSelectField";
 import { AdminLessonDropZone, AdminSortableRow } from "@/components/admin/AdminSortableRow";
 import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { LessonPresentationsManager } from "@/components/admin/LessonPresentationsManager";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/Input";
 import { requireAdminCourseAccess } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { getAdminMetadata } from "@/lib/seo";
@@ -120,7 +119,7 @@ function SectionMenu({ t, section }: { t: Translator; section: { id: string; tit
 function LessonMenu({ t, lesson, courseId }: { t: Translator; lesson: { id: string; title: string; bookPageStart: number | null; bookPageEnd: number | null; isVisibleInVideos: boolean; isVisibleInTests: boolean; presentations: Array<{ id: string; title: string }> }; courseId: string }) {
   return <AdminActionsMenu label={t("actionsColumn")}>
     <Button asChild size="sm" variant="ghost"><Link href={`/admin/courses/${courseId}/questions?lessonId=${encodeURIComponent(lesson.id)}`}>إدارة أسئلة وتعليقات الدرس</Link></Button>
-    <AdminModal title="إدارة عرض الدرس" size="md" trigger={<Button size="sm" variant="ghost">إدارة العرض PDF</Button>}><div className="grid gap-4"><form action={saveLessonPresentation} className="grid gap-3 rounded-xl border border-border p-3"><input type="hidden" name="lessonId" value={lesson.id}/><label className="grid gap-2 text-sm font-bold">اسم العرض<Input name="title" required maxLength={180} placeholder={lesson.title}/></label><label className="grid gap-2 text-sm font-bold">ملف PDF<input type="file" name="file" accept="application/pdf,.pdf" required className="min-h-11 rounded-xl border border-border bg-background p-2 text-sm"/><span className="text-xs font-normal text-muted-foreground">حتى 20 MB. سيظهر للمعلم المسند إلى مادة هذا الدرس.</span></label><Button type="submit" color="brand">رفع العرض</Button></form><div className="space-y-2">{lesson.presentations.map((presentation)=><div key={presentation.id} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3"><span className="truncate text-sm font-bold">{presentation.title}</span><form action={deleteLessonPresentation}><input type="hidden" name="presentationId" value={presentation.id}/><Button type="submit" variant="outline" color="destructive" size="sm">حذف</Button></form></div>)}{!lesson.presentations.length&&<p className="text-center text-xs text-muted-foreground">لا توجد عروض مضافة لهذا الدرس.</p>}</div></div></AdminModal>
+    <LessonPresentationsManager lessonId={lesson.id} lessonTitle={lesson.title} presentations={lesson.presentations} />
     <AdminModal title={t("editLesson")} size="md" trigger={<Button size="sm" variant="ghost">{t("editLabel")}</Button>}>
       <form action={renameLesson} className="grid gap-4"><input type="hidden" name="lessonId" value={lesson.id} /><label className="grid gap-2 text-sm font-bold"><span>{t("lessonName")}</span><input name="title" required maxLength={180} defaultValue={lesson.title} /></label><div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-2 text-sm font-bold"><span>{t("bookPageStart")}</span><input name="bookPageStart" type="number" min={1} step={1} defaultValue={lesson.bookPageStart ?? ""} /></label><label className="grid gap-2 text-sm font-bold"><span>{t("bookPageEnd")}</span><input name="bookPageEnd" type="number" min={1} step={1} defaultValue={lesson.bookPageEnd ?? ""} /></label></div><fieldset className="grid gap-3 rounded-xl border border-border p-3 text-sm"><legend className="px-1 font-black">ظهور الدرس للطلاب</legend><label className="flex items-center gap-2"><input type="hidden" name="isVisibleInVideos" value="false"/><input type="checkbox" name="isVisibleInVideos" value="true" defaultChecked={lesson.isVisibleInVideos} className="size-4 accent-brand"/>إظهار الدرس في قائمة الفيديوهات</label><label className="flex items-center gap-2"><input type="hidden" name="isVisibleInTests" value="false"/><input type="checkbox" name="isVisibleInTests" value="true" defaultChecked={lesson.isVisibleInTests} className="size-4 accent-brand"/>إتاحة أسئلته في الاختبارات</label><p className="text-xs leading-5 text-muted-foreground">إخفاء العرض لا يحذف الدرس أو أسئلته؛ يمكنك إعادتهما لاحقاً.</p></fieldset><p className="text-xs leading-5 text-muted-foreground">{t("bookPageRangeHelp")}</p><Button type="submit" color="brand">{t("saveChanges")}</Button></form>
     </AdminModal>
