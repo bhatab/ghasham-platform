@@ -14,7 +14,7 @@ export async function createAppNotification(formData: FormData) {
   const scheduledValue = String(formData.get("scheduledAt") ?? "").trim();
   if (!titleAr || !titleEn || !bodyAr || !bodyEn) return;
   const targetUserId = targetValue === "all" ? null : targetValue;
-  if (targetUserId && !(await prisma.user.findFirst({ where: { id: targetUserId, isActive: true, isAdmin: false }, select: { id: true } }))) return;
+  if (targetUserId && !(await prisma.user.findFirst({ where: { id: targetUserId, isActive: true, isAdmin: false, permissions: "0", deletionScheduledFor: null }, select: { id: true } }))) return;
   const scheduledAt = scheduledValue ? new Date(`${scheduledValue}:00+03:00`) : new Date();
   if (!Number.isFinite(scheduledAt.getTime())) return;
   await prisma.appNotification.create({ data: { titleAr, titleEn, bodyAr, bodyEn, targetUserId, scheduledAt } });

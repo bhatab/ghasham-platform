@@ -8,6 +8,7 @@ import { getSelectedCourse } from "@/lib/courses";
 import prisma from "@/lib/prisma";
 
 import { getPrivatePageMetadata } from "@/lib/seo";
+import { requireFeatureEnabled } from "@/lib/feature-gate";
 
 export async function generateMetadata() {
   const t = await getTranslations("Tools");
@@ -19,6 +20,7 @@ export default async function WeightedGradePage() {
   if (!user) redirect("/login");
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) redirect("/my-content");
+  await requireFeatureEnabled("weighted-grade", user.id);
   const [t, universities] = await Promise.all([
     getTranslations("Tools"),
     prisma.weightedUniversity.findMany({ where: { isActive: true }, select: { id: true, nameAr: true, nameEn: true, logoMimeType: true, academicYear: true, sourceUrl: true, updatedAt: true, rules: true }, orderBy: { nameAr: "asc" } }),

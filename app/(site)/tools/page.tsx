@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getPrivatePageMetadata } from "@/lib/seo";
 import { getSelectedCourse } from "@/lib/courses";
 import { OfflineAwareLink } from "@/components/OfflineAwareLink";
+import { getFeatureFlagDecision } from "@/lib/feature-flags";
 
 const tools = [
   { key: "questionSearch", href: "/tools/question-search", icon: Search },
@@ -30,6 +31,11 @@ export default async function ToolsPage() {
   if (!user) redirect("/login");
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) redirect("/my-content");
+  const controlledFeatures = [["weighted-grade", "weightedGrade"], ["study-timer", "studyTimer"], ["unit-converter", "unitConverter"], ["periodic-table", "periodicTable"]] as const;
+  const decisions = await Promise.all(controlledFeatures.map(async ([flag, item]) => [item, (await getFeatureFlagDecision(flag, user.id)).enabled] as const));
+  const enabled = new Map(decisions);
+  const controlledKeys = { weightedGrade: true, studyTimer: true, unitConverter: true, periodicTable: true } as const;
+  const visibleTools = tools.filter(({ key }) => !(key in controlledKeys) || enabled.get(key as keyof typeof controlledKeys) === true);
   const t = await getTranslations("Tools");
   const identity = getAiAssistantIdentity();
   const assistantName = user.preferredLocale.toLowerCase().startsWith("en") ? identity.en : identity.ar;
@@ -39,7 +45,7 @@ export default async function ToolsPage() {
       <section className="container mx-auto max-w-7xl px-5 py-10 lg:px-8">
         <h1 className="mb-6 text-3xl font-black leading-tight">{t("title")}</h1>
         <div className="grid gap-4 md:grid-cols-2">
-          {[...tools, { key: "freeContent" as const, href: "/free-content", icon: BookOpen }].map(({ key, href, icon: Icon }) => (
+          {[...visibleTools, { key: "freeContent" as const, href: "/free-content", icon: BookOpen }].map(({ key, href, icon: Icon }) => (
             <OfflineAwareLink key={key} href={href} className="group flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-brand/35 hover:shadow-md sm:p-6">
               <div className="flex min-w-0 items-center gap-4">
                 <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white"><Icon className="size-5" /></span>

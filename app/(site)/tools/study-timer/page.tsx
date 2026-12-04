@@ -6,6 +6,7 @@ import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
 import { getPrivatePageMetadata } from "@/lib/seo";
+import { requireFeatureEnabled } from "@/lib/feature-gate";
 
 export async function generateMetadata() {
   const t = await getTranslations("Tools");
@@ -17,6 +18,7 @@ export default async function StudyTimerPage() {
   if (!user) redirect("/login");
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) redirect("/my-content");
+  await requireFeatureEnabled("study-timer", user.id);
   const t = await getTranslations("Tools");
 
   return (

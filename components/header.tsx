@@ -194,8 +194,8 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
           <OfflineAwareLink href={futureLinks.competition} className={desktopNavClass(pathname.startsWith("/competition"))} aria-current={pathname.startsWith("/competition") ? "page" : undefined}>{t("competition")}</OfflineAwareLink>
           <OfflineAwareLink href={futureLinks.tools} className={desktopNavClass(toolsActive)} aria-current={toolsActive ? "page" : undefined}>{t("tools")}</OfflineAwareLink>
           </> : <>
-            <Link href="/store" className={`${desktopNavClass(false)} ${(pathname === "/store" || pathname.startsWith("/store/")) ? "bg-brand text-white shadow-sm ring-1 ring-brand after:scale-x-100 hover:bg-brand-hover hover:text-white" : ""}`} aria-current={pathname === "/store" || pathname.startsWith("/store/") ? "page" : undefined}>{t("shop")}</Link>
-            <Link href={futureLinks.freeContent} className={`${desktopNavClass(freeContentActive)} font-bold text-brand`} aria-current={freeContentActive ? "page" : undefined}>{t("freeContent")}</Link>
+            <Link href="/store" className={desktopNavClass(pathname === "/store" || pathname.startsWith("/store/"))} aria-current={pathname === "/store" || pathname.startsWith("/store/") ? "page" : undefined}>{t("shop")}</Link>
+            <Link href={futureLinks.freeContent} className={desktopNavClass(freeContentActive)} aria-current={freeContentActive ? "page" : undefined}>{t("freeContent")}</Link>
           </>}
         </nav>
 
@@ -307,8 +307,8 @@ export default function Header({ user, hasActiveCourse = false }: { user: Curren
 
     </header>
       {(!user || !hasActiveCourse) && <nav ref={mobilePublicNavRef} className={`fixed inset-x-0 top-16 z-50 origin-top border-b border-border bg-background p-3 shadow-xl transition duration-200 ease-out md:top-20 lg:hidden ${mobilePublicNavOpen ? "translate-y-0 scale-y-100 opacity-100" : "pointer-events-none -translate-y-2 scale-y-95 opacity-0"}`} aria-label={t("mainNavigation")} aria-hidden={!mobilePublicNavOpen}>
-        <Link href="/store" tabIndex={mobilePublicNavOpen ? 0 : -1} onClick={() => setMobilePublicNavOpen(false)} aria-current={pathname === "/store" || pathname.startsWith("/store/") ? "page" : undefined} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${pathname === "/store" || pathname.startsWith("/store/") ? "bg-brand text-white hover:bg-brand-hover hover:text-white" : ""}`}>{t("shop")}</Link>
-        <OfflineAwareLink href={futureLinks.freeContent} tabIndex={mobilePublicNavOpen ? 0 : -1} onClick={() => setMobilePublicNavOpen(false)} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${freeContentActive ? "text-brand" : ""}`}>{t("freeContent")}</OfflineAwareLink>
+        <Link href="/store" tabIndex={mobilePublicNavOpen ? 0 : -1} onClick={() => setMobilePublicNavOpen(false)} aria-current={pathname === "/store" || pathname.startsWith("/store/") ? "page" : undefined} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${(pathname === "/store" || pathname.startsWith("/store/")) ? "bg-brand/10 text-brand" : ""}`}>{t("shop")}</Link>
+        <OfflineAwareLink href={futureLinks.freeContent} tabIndex={mobilePublicNavOpen ? 0 : -1} onClick={() => setMobilePublicNavOpen(false)} className={`flex min-h-12 items-center rounded-xl px-4 text-sm font-bold hover:bg-muted ${freeContentActive ? "bg-brand/10 text-brand" : ""}`}>{t("freeContent")}</OfflineAwareLink>
       </nav>}
       {user && hasActiveCourse && <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/70 bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden" aria-label={t("mobileNavigation")}>
         <div ref={mobileTestsMenuRef} aria-hidden={!mobileTestsOpen} className={`absolute inset-x-3 bottom-full mb-2 grid gap-1 rounded-2xl border border-border bg-background p-2 shadow-xl transition duration-200 ease-out ${mobileTestsOpen ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}>

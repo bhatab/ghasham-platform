@@ -3,6 +3,7 @@ import Image from "next/image";
 import { Building2, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { AdminModal } from "@/components/admin/AdminModal";
 import { requireAdminUser } from "@/lib/admin";
 import { getAdminMetadata } from "@/lib/seo";
 import prisma from "@/lib/prisma";
@@ -23,29 +24,17 @@ export default async function WeightedUniversitiesAdminPage() {
   return <div className="space-y-6">
     <PageHeader title={t("weightedUniversitiesTitle")} />
     <p className="max-w-4xl text-sm leading-7 text-muted-foreground">{t("weightedUniversitiesDescription")}</p>
-    {canEdit && <form action={saveWeightedUniversity} className="grid gap-4 rounded-2xl border border-border bg-card p-5">
-      <h2 className="flex items-center gap-2 font-black"><Plus className="size-4 text-brand"/>{t("addWeightedUniversity")}</h2>
-      <UniversityFields t={t} />
-      <Button type="submit" color="brand">{t("save")}</Button>
-    </form>}
-    <div className="grid gap-5">
-      {universities.map((university) => <section key={university.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <header className="flex items-center gap-3 border-b border-border p-4 sm:p-5">
-          <UniversityLogo src={university.logoMimeType ? `/api/weighted-universities/${university.id}/logo?v=${university.updatedAt.getTime()}` : null} label={university.nameAr} />
-          <div className="min-w-0 flex-1"><h2 className="font-black">{university.nameAr}</h2><p className="text-xs text-muted-foreground">{university.nameEn} · {university.academicYear}</p></div>
-          <a href={university.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t("weightedSourceLink")} className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground hover:text-brand"><ExternalLink className="size-4"/></a>
-        </header>
-        {canEdit && <form action={saveWeightedUniversity} className="grid gap-3 border-b border-border bg-muted/10 p-4 sm:p-5">
-          <input type="hidden" name="id" value={university.id}/><UniversityFields t={t} university={university}/>
-          <Button type="submit" variant="outline" className="justify-self-start">{t("save")}</Button>
-        </form>}
-        <div className="grid gap-3 p-4 sm:p-5">
-          <h3 className="text-sm font-black">{t("weightedRules")}</h3>
-          {university.rules.map((rule) => <RuleEditor key={rule.id} rule={rule} universityId={university.id} canEdit={canEdit} t={t}/>) }
-          {canEdit && <RuleEditor universityId={university.id} canEdit t={t}/>}
-          {!university.rules.length && <p className="text-sm text-muted-foreground">{t("weightedNoRules")}</p>}
-        </div>
-      </section>)}
+    {canEdit && <AdminModal title={t("addWeightedUniversity")} size="lg" trigger={<Button color="brand"><Plus className="size-4"/>{t("addWeightedUniversity")}</Button>}><form action={saveWeightedUniversity} className="grid gap-4"><UniversityFields t={t}/><Button type="submit" color="brand">{t("save")}</Button></form></AdminModal>}
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {universities.map((university) => <article key={university.id} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <div className="flex items-center gap-3"><UniversityLogo src={university.logoMimeType ? `/api/weighted-universities/${university.id}/logo?v=${university.updatedAt.getTime()}` : null} label={university.nameAr}/><div className="min-w-0 flex-1"><h2 className="truncate font-black">{university.nameAr}</h2><p className="truncate text-xs text-muted-foreground">{university.nameEn}</p></div><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${university.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>{university.isActive ? t("active") : t("inactive")}</span></div>
+        <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground"><span>{t("academicYear")}: {university.academicYear}</span><span>{university.rules.length} {t("weightedRules")}</span></div>
+        <div className="mt-4 flex flex-wrap items-center gap-2"><a href={university.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-xl border border-border px-3 text-xs font-bold hover:text-brand"><ExternalLink className="size-3.5"/>{t("weightedSourceLink")}</a>
+        {canEdit && <AdminModal title={t("save")} size="lg" trigger={<Button variant="outline" size="sm">تعديل الجامعة</Button>}><form action={saveWeightedUniversity} className="grid gap-4"><input type="hidden" name="id" value={university.id}/><UniversityFields t={t} university={university}/><Button type="submit" color="brand">{t("save")}</Button></form></AdminModal>}
+        {canEdit && <AdminModal title={t("addRule")} size="lg" trigger={<Button variant="outline" size="sm"><Plus className="size-4"/>{t("addRule")}</Button>}><RuleEditor universityId={university.id} canEdit t={t}/></AdminModal>}</div>
+        <div className="mt-4 grid gap-2">{university.rules.map(rule=><div key={rule.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background p-3"><div className="min-w-0"><p className="text-sm font-bold">{t(rule.gender === "MALE" ? "maleStudents" : rule.gender === "FEMALE" ? "femaleStudents" : "allStudents")} · {t(rule.track === "SCIENCE" ? "scienceTrack" : rule.track === "GENERAL" ? "generalTrack" : rule.track === "MEDICAL" ? "medicalTrack" : rule.track === "ENGINEERING" ? "engineeringTrack" : "allTracks")}</p><p className="mt-1 text-xs text-muted-foreground">ثانوي {rule.highSchool}% · قدرات {rule.qudurat}% · تحصيلي {rule.tahsili}% · STEP {rule.step}%</p></div>{canEdit&&<AdminModal title={t("saveRule")} size="lg" trigger={<Button variant="ghost" size="sm">تعديل</Button>}><RuleEditor rule={rule} universityId={university.id} canEdit t={t}/></AdminModal>}</div>)}{!university.rules.length&&<p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{t("weightedNoRules")}</p>}</div>
+      </article>)}
+      {universities.length===0&&<p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لا توجد جامعات بعد.</p>}
     </div>
   </div>;
 }

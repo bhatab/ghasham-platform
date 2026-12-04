@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getAdminActor } from "@/lib/admin";
 import { logEvent } from "@/lib/logger";
+import { isCatalogFeatureKey } from "@/lib/feature-flag-catalog";
 import prisma from "@/lib/prisma";
 
 export async function saveFeatureFlag(formData: FormData): Promise<void> {
@@ -19,7 +20,7 @@ export async function saveFeatureFlag(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "").trim();
   const status = statusValue === "ON" || statusValue === "BETA" ? statusValue : statusValue === "OFF" ? "OFF" : null;
 
-  if (!/^[a-z][a-z0-9._-]{1,79}$/u.test(key) || !name || !status
+  if (!isCatalogFeatureKey(key) || !/^[a-z][a-z0-9._-]{1,79}$/u.test(key) || !name || !status
     || !Number.isInteger(betaPercent) || betaPercent < 0 || betaPercent > 100
     || !Number.isInteger(variantAPercent) || variantAPercent < 0 || variantAPercent > 100) {
     return;
