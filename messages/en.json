@@ -3857,11 +3857,6 @@
   "AdminStoreOrders": {
     "title": "Orders and invoices",
     "description": "Review actual orders and statuses. Payment remains disabled.",
-    "revenueWeek": "Revenue, last 7 days",
-    "paidWeek": "Paid orders, last 7 days",
-    "revenueMonth": "Revenue, last 30 days",
-    "ordersMonth": "Orders, last 30 days",
-    "summary": "Orders in last 7 days: {week} · Results: {results}. Revenue counts paid orders only.",
     "search": "Search invoice, student, or product",
     "status": "Status",
     "all": "All statuses",
@@ -3883,9 +3878,11 @@
     "free": "Free",
     "viewInvoice": "View invoice",
     "empty": "No matching orders.",
-    "previous": "Previous",
-    "next": "Next",
-    "pagination": "Order pages"
+    "loading": "Loading orders…",
+    "loadError": "Could not load more orders.",
+    "retry": "Try again",
+    "loadMore": "Load more",
+    "end": "You've reached the end of the results."
   },
   "AdminStoreOverview": {
     "description": "Store metrics and administration tools.",
