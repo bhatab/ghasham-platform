@@ -339,7 +339,15 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
             alt={t("logoAlt")}
             width={76}
             height={34}
-            className="h-9 w-auto object-contain"
+            className="h-9 w-auto object-contain dark:hidden"
+            priority
+          />
+          <Image
+            src="/brand/logo-white.svg"
+            alt=""
+            width={76}
+            height={34}
+            className="hidden h-9 w-auto object-contain dark:block"
             priority
           />
           <span>{t("adminPanel")}</span>
@@ -377,7 +385,15 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
               alt={t("logoAlt")}
               width={82}
               height={38}
-              className="h-10 w-auto object-contain"
+              className="h-10 w-auto object-contain dark:hidden"
+              priority
+            />
+            <Image
+              src="/brand/logo-white.svg"
+              alt=""
+              width={82}
+              height={38}
+              className="hidden h-10 w-auto object-contain dark:block"
               priority
             />
             <span className="text-sm font-black text-foreground">

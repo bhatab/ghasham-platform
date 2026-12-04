@@ -3713,7 +3713,6 @@
     "back": "Back to teachers",
     "identity": "Teacher identity",
     "name": "Teacher name",
-    "identityHint": "Identity changes apply to every assignment linked to this phone.",
     "save": "Save identity",
     "addAssignment": "Add assignment",
     "course": "Course",
