@@ -78,8 +78,8 @@ function InstructorForm({ courseId, t, instructor }: { courseId: string; t: T; i
   return <form action={instructor ? renameInstructor : createInstructor} className="grid gap-4">
     <input type="hidden" name="courseId" value={courseId} />
     {instructor && <input type="hidden" name="instructorId" value={instructor.id} />}
-    <label className="grid gap-2 text-sm font-bold"><span>{t("instructorName")}</span><Input name="name" required maxLength={120} defaultValue={instructor?.name ?? ""} autoFocus={!instructor} /></label>
-    <label className="grid gap-2 text-sm font-bold"><span>رقم جوال دخول المعلم (اختياري)</span><Input name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+9665XXXXXXXX" defaultValue={instructor?.phone ?? ""} dir="ltr"/><span className="text-xs font-normal text-muted-foreground">اربطه بحساب المنصة الذي سيدخل إلى لوحة المعلمين. اكتب المفتاح الدولي، أو رقماً سعودياً.</span></label>
+    {!instructor && <><label className="grid gap-2 text-sm font-bold"><span>{t("instructorName")}</span><Input name="name" required maxLength={120} autoFocus /></label>
+    <label className="grid gap-2 text-sm font-bold"><span>{t("instructorPhone")}</span><Input name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+9665XXXXXXXX" dir="ltr"/><span className="text-xs font-normal text-muted-foreground">{t("instructorPhoneHint")}</span></label></>}
     {instructor ? <AdminToggleField name="isActive" label={t("activeLabel")} defaultChecked={instructor.isActive} /> : <AdminSelectField name="subject" label={t("instructorSubject")} defaultValue="" options={[{ value: "", label: t("selectSubject") }, ...subjects.map((subject) => ({ value: subject.key, label: t(subject.key) }))]} />}
     <Button type="submit" color="brand">{instructor ? t("saveChanges") : t("addInstructor")}</Button>
   </form>;

@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { PDFDocument } from "pdf-lib";
 
-import { getAdminActor } from "@/lib/admin";
-import { detectStoreImageMime, STORE_IMAGE_MAX_BYTES } from "@/lib/store-images";
-import { getCourseDisplayName } from "@/lib/course-code";
-import { getTranslations } from "next-intl/server";
+import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
+import { composeStoreCover, detectStoreImageMime, squareStoreImage, STORE_IMAGE_MAX_BYTES } from "@/lib/store-images";
+import { getStoreProductTitle } from "@/lib/store-product-title";
 import prisma from "@/lib/prisma";
 
 const read = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
@@ -25,18 +25,15 @@ async function readImage(file: FormDataEntryValue | null) {
 }
 
 export async function saveStoreProduct(formData: FormData) {
-  const actor = await getAdminActor({ permission: "COURSES_EDIT" });
-  if (!actor) return;
-
   const courseId = read(formData, "courseId");
+  const actor = courseId ? await getAdminCourseActor(courseId, { permission: "COURSES_EDIT" }) : null;
+  if (!actor) return { ok: false as const, error: "forbidden" as const };
   const course = courseId ? await prisma.availableCourses.findUnique({ where: { id: courseId }, select: { id: true, shortCode: true } }) : null;
-  if (!course) return;
-  const [arCourseT, enCourseT] = await Promise.all([
-    getTranslations({ locale: "ar", namespace: "MyContent" }),
-    getTranslations({ locale: "en", namespace: "MyContent" }),
-  ]);
-  const titleAr = getCourseDisplayName(course.shortCode, (key) => arCourseT(key));
-  const titleEn = getCourseDisplayName(course.shortCode, (key) => enCourseT(key));
+  if (!course) return { ok: false as const, error: "invalid" as const };
+  const titleAr = getStoreProductTitle(course.shortCode);
+  const titleEn = titleAr;
+  const totalUploadBytes = [...formData.values()].reduce((sum, value) => sum + (value instanceof File ? value.size : 0), 0);
+  if (totalUploadBytes > 20_000_000) return { ok: false as const, error: "invalid" as const };
   const price = parsePrice(read(formData, "price"));
   const compareAtRaw = read(formData, "compareAtPrice");
   const compareAt = compareAtRaw ? parsePrice(compareAtRaw) : null;
@@ -45,24 +42,61 @@ export async function saveStoreProduct(formData: FormData) {
   const accessEndMode = read(formData, "accessEndMode") as "OPEN" | "DATE" | "NEXT_COURSE";
   const accessEndDateText = read(formData, "accessEndDate");
   const accessEndAt = accessEndDateText ? new Date(`${accessEndDateText}T23:59:59+03:00`) : null;
-  const accessCanBeExtended = formData.get("accessCanBeExtended") === "on";
+  const accessCanBeExtended = false;
   const tierCourseIds = formData.getAll("tierCourseId").map((value) => String(value).trim()).filter(Boolean);
   const tierPriceRaw = formData.getAll("tierPrice").map((value) => String(value).trim());
   const tierCompareRaw = formData.getAll("tierCompareAtPrice").map((value) => String(value).trim());
-  if (tierCourseIds.length !== tierPriceRaw.length || tierCourseIds.length !== tierCompareRaw.length || new Set(tierCourseIds).size !== tierCourseIds.length) return;
+  if (tierCourseIds.length !== tierPriceRaw.length || tierCourseIds.length !== tierCompareRaw.length || new Set(tierCourseIds).size !== tierCourseIds.length) return { ok: false as const, error: "invalid" as const };
   const tiers = tierCourseIds.map((audienceCourseId, index) => {
     const tierPrice = parsePrice(tierPriceRaw[index]);
     const compareRaw = tierCompareRaw[index];
     const tierCompare = compareRaw ? parsePrice(compareRaw) : null;
     return { audienceCourseId, priceHalalas: tierPrice, compareAtHalalas: tierCompare, valid: tierPrice !== null && (!compareRaw || (tierCompare !== null && tierCompare > tierPrice)) };
   });
-  const bookCount = Number(read(formData, "bookCount"));
-  const image = await readImage(formData.get("cover"));
 
-  if (titleAr.length > 180 || titleEn.length > 180 || price === null || (compareAtRaw && (compareAt === null || compareAt <= price)) || (unpublishAt && Number.isNaN(unpublishAt.getTime())) || !["OPEN", "DATE", "NEXT_COURSE"].includes(accessEndMode) || (accessEndMode === "DATE" && (!accessEndDateText || !accessEndAt || Number.isNaN(accessEndAt.getTime()))) || tiers.some((tier) => !tier.valid) || !Number.isInteger(bookCount) || bookCount < 0 || bookCount > 999 || image === false) return;
-  if (tiers.length && (await prisma.availableCourses.count({ where: { id: { in: tierCourseIds, not: courseId } } })) !== tierCourseIds.length) return;
 
-  const product = await prisma.storeProduct.upsert({
+  if (titleAr.length > 180 || titleEn.length > 180 || price === null || (compareAtRaw && (compareAt === null || compareAt <= price)) || (unpublishAt && Number.isNaN(unpublishAt.getTime())) || !["OPEN", "DATE", "NEXT_COURSE"].includes(accessEndMode) || (accessEndMode === "DATE" && (!accessEndDateText || !accessEndAt || Number.isNaN(accessEndAt.getTime()))) || tiers.some((tier) => !tier.valid)) return { ok: false as const, error: "invalid" as const };
+  if (tiers.length && (await prisma.availableCourses.count({ where: { id: { in: tierCourseIds, not: courseId } } })) !== tierCourseIds.length) return { ok: false as const, error: "invalid" as const };
+  if (!actor.user.isAdmin && tiers.length && (await prisma.activatedCourses.count({ where: { userId: actor.user.id, isActive: true, courseId: { in: tierCourseIds } } })) !== tierCourseIds.length) return { ok: false as const, error: "invalid" as const };
+
+  const featuresAr = formData.getAll("featuresAr").map((value) => String(value).trim()).filter(Boolean).slice(0, 20);
+  const featuresEn = formData.getAll("featuresEn").map((value) => String(value).trim()).filter(Boolean).slice(0, 20);
+  if (featuresAr.length !== featuresEn.length) return { ok: false as const, error: "invalid" as const };
+  const sampleBookIds = [...new Set(formData.getAll("sampleBookIds").map(String).filter(Boolean))].slice(0, 80);
+  const validSampleBooks = sampleBookIds.length ? await prisma.books.findMany({ where: { id: { in: sampleBookIds }, courseId, isVisible: true, filePath: { not: null } }, select: { id: true } }) : [];
+  if (validSampleBooks.length !== sampleBookIds.length) return { ok: false as const, error: "invalid" as const };
+  const sampleCovers = new Map<string, Exclude<Awaited<ReturnType<typeof readImage>>, null | false>>();
+  const samplePreviews = new Map<string, { bytes: Uint8Array<ArrayBuffer>; name: string }>();
+  const sampleLimits = new Map<string, number>();
+  const sampleTitles = new Map<string, string>();
+  for (const bookId of sampleBookIds) {
+    const cover = await readImage(formData.get(`sampleCover-${bookId}`));
+    if (cover === false) return { ok: false as const, error: "invalid" as const };
+    if (cover) sampleCovers.set(bookId, cover);
+    const limit = Number(read(formData, `samplePageLimit-${bookId}`) || 5);
+    const title = read(formData, `sampleTitle-${bookId}`).slice(0, 180);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 10 || !title) return { ok: false as const, error: "invalid" as const };
+    sampleLimits.set(bookId, limit);
+    sampleTitles.set(bookId, title);
+    const file = formData.get(`samplePreview-${bookId}`);
+    if (!(file instanceof File) || !file.size) continue;
+    if (file.size > 10_000_000 || file.type !== "application/pdf") return { ok: false as const, error: "invalid" as const };
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") return { ok: false as const, error: "invalid" as const };
+    try {
+      const pdf = await PDFDocument.load(bytes, { ignoreEncryption: false });
+      if (pdf.getPageCount() < 1) return { ok: false as const, error: "invalid" as const };
+    } catch { return { ok: false as const, error: "invalid" as const }; }
+    samplePreviews.set(bookId, { bytes, name: file.name.replace(/[\\/\0]/g, "_").slice(0, 255) });
+  }
+  const allBooks = await prisma.books.findMany({ where: { courseId, isVisible: true, filePath: { not: null } }, select: { id: true }, orderBy: [{ subject: "asc" }, { sortOrder: "asc" }] });
+  const savedCovers = await prisma.storeProductSample.findMany({ where: { product: { courseId }, bookId: { in: sampleBookIds } }, select: { bookId: true, coverData: true } });
+  const covers = new Map(savedCovers.filter((item) => item.coverData).map((item) => [item.bookId, new Uint8Array(item.coverData!)]));
+  for (const [bookId, cover] of sampleCovers) covers.set(bookId, cover.bytes);
+  const completeCovers = allBooks.length > 0 && allBooks.every((book) => sampleBookIds.includes(book.id) && covers.has(book.id));
+  const composite = completeCovers ? await composeStoreCover(allBooks.map((book) => covers.get(book.id)!)) : null;
+  await prisma.$transaction(async (tx) => {
+    const product = await tx.storeProduct.upsert({
     where: { courseId },
     create: {
       courseId,
@@ -75,13 +109,12 @@ export async function saveStoreProduct(formData: FormData) {
       priceHalalas: price,
       existingStudentPriceHalalas: null,
       compareAtHalalas: compareAt,
-      bookCount,
-      isPublished: formData.get("isPublished") === "on",
+      isPublished: ["on", "true"].includes(read(formData, "isPublished")),
       unpublishAt,
       accessEndMode,
       accessEndAt: accessEndMode === "DATE" ? accessEndAt : null,
       accessCanBeExtended,
-      ...(image ? { coverData: image.bytes, coverMimeType: image.mimeType, coverFileName: image.name } : {}),
+      coverData: composite, coverMimeType: composite ? "image/webp" : null, coverFileName: composite ? "course-books.webp" : null,
     },
     update: {
       titleAr,
@@ -93,60 +126,48 @@ export async function saveStoreProduct(formData: FormData) {
       priceHalalas: price,
       existingStudentPriceHalalas: null,
       compareAtHalalas: compareAt,
-      bookCount,
-      isPublished: formData.get("isPublished") === "on",
+      isPublished: ["on", "true"].includes(read(formData, "isPublished")),
       unpublishAt,
       accessEndMode,
       accessEndAt: accessEndMode === "DATE" ? accessEndAt : null,
       accessCanBeExtended,
-      ...(image ? { coverData: image.bytes, coverMimeType: image.mimeType, coverFileName: image.name } : {}),
+      coverData: composite, coverMimeType: composite ? "image/webp" : null, coverFileName: composite ? "course-books.webp" : null,
     },
     select: { id: true },
   });
 
-  const featuresAr = formData.getAll("featuresAr").map((value) => String(value).trim()).filter(Boolean).slice(0, 20);
-  const featuresEn = formData.getAll("featuresEn").map((value) => String(value).trim()).filter(Boolean).slice(0, 20);
-  if (featuresAr.length !== featuresEn.length) return;
-  const sampleBookIds = [...new Set(formData.getAll("sampleBookIds").map(String).filter(Boolean))].slice(0, 80);
-  const samplePageLimit = Number(read(formData, "samplePageLimit") || 5);
-  if (!Number.isInteger(samplePageLimit) || samplePageLimit < 1 || samplePageLimit > 10) return;
-  const validSampleBooks = sampleBookIds.length ? await prisma.books.findMany({ where: { id: { in: sampleBookIds }, courseId, isVisible: true, filePath: { not: null } }, select: { id: true } }) : [];
-  if (validSampleBooks.length !== sampleBookIds.length) return;
-  const sampleCovers = new Map<string, Exclude<Awaited<ReturnType<typeof readImage>>, null | false>>();
-  for (const bookId of sampleBookIds) {
-    const cover = await readImage(formData.get(`sampleCover-${bookId}`));
-    if (cover === false) return;
-    if (cover) sampleCovers.set(bookId, cover);
-  }
-  await prisma.$transaction(async (tx) => {
+
     await tx.storeProductFeature.deleteMany({ where: { productId: product.id } });
     await tx.storeProductAudiencePrice.deleteMany({ where: { productId: product.id } });
     if (tiers.length) await tx.storeProductAudiencePrice.createMany({ data: tiers.map(({ audienceCourseId, priceHalalas, compareAtHalalas }) => ({ productId: product.id, audienceCourseId, priceHalalas: priceHalalas!, compareAtHalalas })) });
     await tx.storeProductSample.deleteMany({ where: { productId: product.id, ...(sampleBookIds.length ? { bookId: { notIn: sampleBookIds } } : {}) } });
     for (const [index, bookId] of sampleBookIds.entries()) {
       const cover = sampleCovers.get(bookId);
+      const preview = samplePreviews.get(bookId);
+      const title = sampleTitles.get(bookId)!;
+      const pageLimit = sampleLimits.get(bookId)!;
       await tx.storeProductSample.upsert({
         where: { productId_bookId: { productId: product.id, bookId } },
-        create: { productId: product.id, bookId, pageLimit: samplePageLimit, sortOrder: index, ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
-        update: { pageLimit: samplePageLimit, sortOrder: index, ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
+        create: { productId: product.id, bookId, title, pageLimit, sortOrder: index, ...(preview ? { previewData: preview.bytes, previewFileName: preview.name } : {}), ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
+        update: { title, pageLimit, sortOrder: index, ...(preview ? { previewData: preview.bytes, previewFileName: preview.name } : {}), ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
       });
     }
     if (featuresAr.length) {
       await tx.storeProductFeature.createMany({ data: featuresAr.map((labelAr, index) => ({ productId: product.id, labelAr: labelAr.slice(0, 180), labelEn: (featuresEn[index] || labelAr).slice(0, 180), sortOrder: index })) });
     }
-  });
+  }, { timeout: 30_000 });
 
   revalidatePath("/store");
   revalidatePath("/admin/store");
+  return { ok: true as const };
 }
 
 export async function saveStoreProductMedia(formData: FormData) {
-  const actor = await getAdminActor({ permission: "COURSES_EDIT" });
+  const actor = await getAdminActor({ isRootAdmin: true });
   if (!actor) return;
-  const productId = read(formData, "productId");
   const kind = read(formData, "kind");
   const file = await readImage(formData.get("image"));
-  if (!productId || (kind !== "TESTIMONIAL" && kind !== "STUDENT_SCORE") || file === false || (kind === "STUDENT_SCORE" && !file)) return;
+  if ((kind !== "TESTIMONIAL" && kind !== "STUDENT_SCORE") || file === false || (kind === "STUDENT_SCORE" && !file)) return;
   const studentName = read(formData, "studentName").slice(0, 180);
   const reviewTextAr = read(formData, "reviewTextAr").slice(0, 10_000);
   const reviewTextEn = read(formData, "reviewTextEn").slice(0, 10_000);
@@ -157,9 +178,9 @@ export async function saveStoreProductMedia(formData: FormData) {
   if (kind === "STUDENT_SCORE" && (!((examType === "EARLY" && Number.isInteger(score) && score >= 0 && score <= 1000) || (examType === "STANDARD" && Number.isInteger(score) && score >= 0 && score <= 100)))) return;
   const sortOrder = Number(read(formData, "sortOrder") || 0);
   if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10_000) return;
+  const normalizedScoreImage = kind === "STUDENT_SCORE" && file ? await squareStoreImage(file.bytes) : null;
   await prisma.storeProductMedia.create({
     data: {
-      productId,
       kind,
       titleAr: read(formData, "titleAr").slice(0, 180) || null,
       titleEn: read(formData, "titleEn").slice(0, 180) || null,
@@ -169,7 +190,7 @@ export async function saveStoreProductMedia(formData: FormData) {
       rating: kind === "TESTIMONIAL" ? rating : null,
       examType: kind === "STUDENT_SCORE" ? examType : null,
       score: kind === "STUDENT_SCORE" ? score : null,
-      ...(file ? { imageData: file.bytes, imageMimeType: file.mimeType, fileName: file.name } : {}),
+      ...(file ? { imageData: normalizedScoreImage ?? file.bytes, imageMimeType: normalizedScoreImage ? "image/webp" : file.mimeType, fileName: file.name } : {}),
       sortOrder,
     },
   });
@@ -178,18 +199,27 @@ export async function saveStoreProductMedia(formData: FormData) {
 }
 
 export async function deleteStoreProductMedia(formData: FormData) {
-  const actor = await getAdminActor({ permission: "COURSES_EDIT" });
+  const actor = await getAdminActor({ isRootAdmin: true });
   if (!actor) return;
   const id = read(formData, "id");
-  const productId = read(formData, "productId");
-  if (!id || !productId) return;
-  await prisma.storeProductMedia.deleteMany({ where: { id, productId } });
+  if (!id) return;
+  await prisma.storeProductMedia.deleteMany({ where: { id } });
+  revalidatePath("/store");
+  revalidatePath("/admin/store");
+}
+
+export async function setStoreMediaVisibility(formData: FormData) {
+  const actor = await getAdminActor({ isRootAdmin: true });
+  if (!actor) return;
+  const id = read(formData, "id");
+  if (!id) return;
+  await prisma.storeProductMedia.updateMany({ where: { id }, data: { isVisible: read(formData, "isVisible") === "true" } });
   revalidatePath("/store");
   revalidatePath("/admin/store");
 }
 
 export async function saveStoreCoupon(formData: FormData) {
-  const actor = await getAdminActor({ permission: "COURSES_EDIT" });
+  const actor = await getAdminActor({ isRootAdmin: true });
   if (!actor) return;
   const code = read(formData, "code").toUpperCase();
   const productIds = [...new Set(formData.getAll("productIds").map(String).map((value) => value.trim()).filter(Boolean))].slice(0, 100);
@@ -209,8 +239,8 @@ export async function saveStoreCoupon(formData: FormData) {
   await prisma.$transaction(async (tx) => {
     const coupon = await tx.storeCoupon.upsert({
       where: { code },
-      create: { code, productId: null, boundUserId, maxUses, kind, value, startsAt, expiresAt, isActive: formData.get("isActive") === "on" },
-      update: { productId: null, boundUserId, maxUses, kind, value, startsAt, expiresAt, isActive: formData.get("isActive") === "on" },
+      create: { code, productId: null, boundUserId, maxUses, kind, value, startsAt, expiresAt, isActive: ["on", "true"].includes(read(formData, "isActive")) },
+      update: { productId: null, boundUserId, maxUses, kind, value, startsAt, expiresAt, isActive: ["on", "true"].includes(read(formData, "isActive")) },
       select: { id: true },
     });
     await tx.storeCouponProduct.deleteMany({ where: { couponId: coupon.id } });
@@ -222,7 +252,7 @@ export async function saveStoreCoupon(formData: FormData) {
 }
 
 export async function deleteStoreCoupon(formData: FormData) {
-  const actor = await getAdminActor({ permission: "COURSES_EDIT" });
+  const actor = await getAdminActor({ isRootAdmin: true });
   if (!actor) return;
   const id = read(formData, "id");
   if (!id) return;

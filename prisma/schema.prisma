@@ -251,7 +251,6 @@ model StoreProduct {
   subtitleEn                  String?            @db.VarChar(240)
   descriptionAr               String?            @db.Text
   descriptionEn               String?            @db.Text
-  bookCount                   Int                @default(0)
   priceHalalas                Int
   existingStudentPriceHalalas Int?
   compareAtHalalas            Int?
@@ -310,7 +309,7 @@ model StoreProductAudiencePrice {
 
 model StoreProductMedia {
   id            String                @id @default(cuid())
-  productId     String
+  productId     String?
   kind          StoreProductMediaKind
   titleAr       String?               @db.VarChar(180)
   titleEn       String?               @db.VarChar(180)
@@ -327,7 +326,7 @@ model StoreProductMedia {
   sortOrder     Int                   @default(0)
   createdAt     DateTime              @default(now())
 
-  product StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product StoreProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([productId, kind, isVisible, sortOrder])
   @@map("store_product_media")
@@ -337,6 +336,9 @@ model StoreProductSample {
   id            String   @id @default(cuid())
   productId     String
   bookId        String
+  title         String?  @db.VarChar(180)
+  previewData   Bytes?   @db.LongBlob
+  previewFileName String? @db.VarChar(255)
   pageLimit     Int      @default(5)
   coverData     Bytes?   @db.LongBlob
   coverMimeType String?  @db.VarChar(40)
@@ -821,7 +823,7 @@ model Instructor {
   videos                    LessonVideo[]
   questionExplanationVideos PracticeQuestionExplanationVideo[]
 
-  @@unique([courseId, name])
+  @@unique([courseId, name, subject])
   @@index([courseId, subject, sortOrder])
   @@index([phone, isActive])
   @@map("instructors")

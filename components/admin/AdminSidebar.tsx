@@ -38,6 +38,7 @@ import {
   X,
 } from "lucide-react";
 
+import { isAdminRouteActive } from "@/lib/admin-navigation";
 import { logout } from "@/actions/auth";
 import { updateAdminPreference } from "@/actions/admin/preferences/write";
 import type { CurrentUser } from "@/lib/auth";
@@ -293,7 +294,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
   const isAllowed = (item: NavItem) =>
     !item.permissions || canAny(item.permissions);
   const isActive = (href: string) =>
-    href === "/admin" ? pathname === href : pathname.startsWith(href);
+    isAdminRouteActive(pathname, href, [...mainItems, ...courseItems, ...storeItems].map((item) => item.href));
   const closeMobile = () => setOpen(false);
 
   const changeLocale = () => {
@@ -423,7 +424,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
                 ))}
               </div>
             </>
-          ) : pathname.startsWith("/admin/store") ? (
+          ) : (pathname === "/admin/store" || pathname.startsWith("/admin/store/")) ? (
             <>
               <Link href="/admin" onClick={closeMobile} className="mb-4 flex items-center gap-3 rounded-2xl border border-brand/20 bg-brand/5 p-3 text-brand transition hover:bg-brand/10"><ArrowRight className="size-5 shrink-0 rtl:rotate-0 ltr:rotate-180"/><span className="min-w-0"><span className="block text-xs font-bold">{t("back")}</span><span className="block truncate text-sm font-black">{t("storeManagement")}</span></span></Link>
               <div className="space-y-1">{storeItems.filter(isAllowed).map(item=><SidebarLink key={item.href} item={item} active={isActive(item.href)} onClick={closeMobile}/>)}</div>
@@ -559,6 +560,7 @@ function SidebarLink({
   return (
     <Link
       href={item.href}
+      aria-current={active ? "page" : undefined}
       onClick={onClick}
       className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${active ? "bg-brand text-white shadow-sm shadow-brand/20" : "text-foreground hover:bg-muted"}`}
     >

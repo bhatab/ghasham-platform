@@ -11,6 +11,7 @@ export function AdminSelectField<T extends string>({
   defaultValue,
   options,
   disabled = false,
+  onValueChange,
   className,
 }: {
   name: string;
@@ -18,6 +19,7 @@ export function AdminSelectField<T extends string>({
   defaultValue: T;
   options: SelectMenuOption<T>[];
   disabled?: boolean;
+  onValueChange?: (value: T) => void;
   className?: string;
 }) {
   const [value, setValue] = useState<T>(defaultValue);
@@ -28,7 +30,7 @@ export function AdminSelectField<T extends string>({
       <input type="hidden" name={name} value={value} />
       <SelectMenu
         value={value}
-        onValueChange={setValue}
+        onValueChange={(next) => { setValue(next); onValueChange?.(next); }}
         options={options}
         disabled={disabled}
         className="h-[2.625rem] w-full"

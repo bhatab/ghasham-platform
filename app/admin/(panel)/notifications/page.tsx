@@ -1,32 +1,52 @@
 import { Bell, Plus } from "lucide-react";
 import { createAppNotification } from "@/actions/admin/notifications";
+import { AdminListFilters } from "@/components/admin/AdminListFilters";
 import { AdminModal } from "@/components/admin/AdminModal";
+import { AdminSelectField } from "@/components/admin/AdminSelectField";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/Input";
-import { AdminSelectField } from "@/components/admin/AdminSelectField";
+import { Textarea } from "@/components/ui/Textarea";
 import { requireAdminUser } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { getAdminMetadata } from "@/lib/seo";
-import { getTranslations } from "next-intl/server";
-export async function generateMetadata() { return getAdminMetadata("settingsTitle"); }
+import { getLocale, getTranslations } from "next-intl/server";
+
+export async function generateMetadata() { return getAdminMetadata("notifications"); }
 const label = "grid gap-2 text-sm font-bold";
-export default async function AdminNotificationsPage() {
- await requireAdminUser({ isRootAdmin: true });
- const [t, users, recent] = await Promise.all([
-  getTranslations("AdminNotifications"),
-  prisma.user.findMany({where:{isActive:true,isAdmin:false,permissions:"0",deletionScheduledFor:null},orderBy:[{firstName:"asc"},{lastName:"asc"}],take:1000,select:{id:true,firstName:true,lastName:true,phone:true}}),
-  prisma.appNotification.findMany({orderBy:{createdAt:"desc"},take:50,select:{id:true,titleAr:true,titleEn:true,bodyAr:true,targetUserId:true,scheduledAt:true,sentAt:true,_count:{select:{recipients:true}}}}),
- ]);
- const userMap=new Map(users.map(u=>[u.id,u]));
- const scheduled=recent.filter((item)=>!item.sentAt).length;
- return <div className="space-y-6"><PageHeader title={t("title")} description={t("description")}/>
-  <section className="grid gap-3 sm:grid-cols-3">{[["الطلاب النشطون",users.length],["الإشعارات المجدولة",scheduled],["سجل آخر 50 إشعاراً",recent.length]].map(([title,value])=><article key={title} className="rounded-2xl border border-border bg-card p-5"><p className="text-xs font-bold text-muted-foreground">{title}</p><p className="mt-2 text-2xl font-black tabular-nums">{value}</p></article>)}</section>
-  <AdminModal title={t("title")} size="lg" trigger={<Button color="brand"><Plus className="size-4"/>إشعار جديد</Button>}><form action={createAppNotification} className="grid gap-4 sm:grid-cols-2">
-   <label className={label}>{t("titleAr")}<Input name="titleAr" required maxLength={180}/></label><label className={label}>{t("titleEn")}<Input name="titleEn" required maxLength={180} dir="ltr"/></label>
-   <label className={`${label} sm:col-span-2`}>{t("bodyAr")}<textarea name="bodyAr" required maxLength={5000} rows={4} className="min-h-28 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-brand focus:ring-2 focus:ring-brand/10"/></label><label className={`${label} sm:col-span-2`}>{t("bodyEn")}<textarea name="bodyEn" required maxLength={5000} rows={4} dir="ltr" className="min-h-28 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-brand focus:ring-2 focus:ring-brand/10"/></label>
-   <AdminSelectField name="targetUserId" label={t("recipient")} defaultValue="all" options={[{value:"all",label:`${t("allStudents")} (${users.length})`},...users.map((u)=>({value:u.id,label:`${[u.firstName,u.lastName].filter(Boolean).join(" ")||u.phone} · ${u.phone}`}))]}/><label className={label}>{t("schedule")}<Input name="scheduledAt" type="datetime-local"/></label><Button type="submit" color="brand" className="sm:col-span-2">{t("send")}</Button>
-  </form></AdminModal>
-  <section className="grid gap-3 md:grid-cols-2">{recent.map(item=>{const target=item.targetUserId?userMap.get(item.targetUserId):null;return <article key={item.id} className="rounded-2xl border border-border bg-card p-5 shadow-sm"><div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><Bell className="size-5"/></span><div className="min-w-0 flex-1"><h2 className="font-black">{item.titleAr}</h2><p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">{item.bodyAr}</p></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${item.sentAt?"bg-success/10 text-success":"bg-amber-500/10 text-amber-700"}`}>{item.sentAt?t("sent"):t("scheduled")}</span></div><div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{target?`${target.firstName??""} ${target.lastName??""} · ${target.phone}`:t("allStudents")}</span><span>{item._count.recipients} مستلماً</span><span>{item.scheduledAt.toLocaleString("ar-SA",{timeZone:"Asia/Riyadh"})}</span></div></article>})}{recent.length===0&&<p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لا توجد إشعارات حتى الآن.</p>}</section>
- </div>;
+type Params = { q?: string; status?: string };
+export default async function AdminNotificationsPage({ searchParams }: { searchParams: Promise<Params> }) {
+  await requireAdminUser({ isRootAdmin: true });
+  const [{ q = "", status = "all" }, t, locale, users, recent] = await Promise.all([
+    searchParams,
+    getTranslations("AdminNotifications"),
+    getLocale(),
+    prisma.user.findMany({ where: { isActive: true, isAdmin: false, permissions: "0", deletionScheduledFor: null }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }], take: 1000, select: { id: true, firstName: true, lastName: true, phone: true } }),
+    prisma.appNotification.findMany({ orderBy: { createdAt: "desc" }, take: 200, select: { id: true, titleAr: true, titleEn: true, bodyAr: true, bodyEn: true, targetUserId: true, scheduledAt: true, sentAt: true, _count: { select: { recipients: true } } } }),
+  ]);
+  const userMap = new Map(users.map((user) => [user.id, user]));
+  const normalized = q.trim().toLocaleLowerCase().slice(0, 80);
+  const filtered = recent.filter((item) => {
+    const target = item.targetUserId ? userMap.get(item.targetUserId) : null;
+    const matches = !normalized || [item.titleAr, item.titleEn, item.bodyAr, item.bodyEn, target?.firstName, target?.lastName, target?.phone].some((value) => value?.toLocaleLowerCase().includes(normalized));
+    return matches && (status === "all" || (status === "sent" ? Boolean(item.sentAt) : !item.sentAt));
+  });
+  const date = (value: Date) => new Intl.DateTimeFormat(locale === "ar" ? "ar-SA-u-ca-gregory" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(value);
+  return <div className="space-y-6">
+    <PageHeader title={t("title")} description={t("description")} actions={<AdminModal title={t("new")} size="lg" trigger={<Button color="brand"><Plus className="size-4" />{t("new")}</Button>}><form action={createAppNotification} className="grid gap-4 sm:grid-cols-2">
+      <label className={label}>{t("titleAr")}<Input name="titleAr" required maxLength={180} /></label>
+      <label className={label}>{t("titleEn")}<Input name="titleEn" required maxLength={180} dir="ltr" /></label>
+      <label className={`${label} sm:col-span-2`}>{t("bodyAr")}<Textarea name="bodyAr" required maxLength={5000} rows={4} /></label>
+      <label className={`${label} sm:col-span-2`}>{t("bodyEn")}<Textarea name="bodyEn" required maxLength={5000} rows={4} dir="ltr" /></label>
+      <AdminSelectField name="targetUserId" label={t("recipient")} defaultValue="all" options={[{ value: "all", label: `${t("allStudents")} (${users.length})` }, ...users.map((user) => ({ value: user.id, label: `${[user.firstName, user.lastName].filter(Boolean).join(" ") || user.phone} · ${user.phone}` }))]} />
+      <label className={label}>{t("schedule")}<Input name="scheduledAt" type="datetime-local" /></label>
+      <Button type="submit" color="brand" className="sm:col-span-2">{t("send")}</Button>
+    </form></AdminModal>} />
+    <section className="grid gap-3 sm:grid-cols-3">{[[t("activeStudents"), users.length], [t("scheduledCount"), recent.filter((item) => !item.sentAt).length], [t("recentCount"), recent.length]].map(([title, value]) => <article key={title} className="rounded-2xl border border-border bg-card p-5"><p className="text-xs font-bold text-muted-foreground">{title}</p><p className="mt-2 text-2xl font-black tabular-nums">{value}</p></article>)}</section>
+    <AdminListFilters query={q} placeholder={t("search")} filters={[{ name: "status", label: t("status"), value: status, options: [{ value: "all", label: t("allStatuses") }, { value: "sent", label: t("sentInApp") }, { value: "scheduled", label: t("scheduled") }] }]} />
+    <section className="admin-data-table"><div className="admin-data-table-header hidden grid-cols-[2fr_1fr_1fr_1fr] gap-4 px-5 py-3 md:grid"><span>{t("notification")}</span><span>{t("recipient")}</span><span>{t("schedule")}</span><span>{t("status")}</span></div><div className="admin-data-table-body divide-y divide-border">{filtered.map((item) => {
+      const target = item.targetUserId ? userMap.get(item.targetUserId) : null;
+      return <article key={item.id} className="admin-data-table-row grid grid-cols-[2fr_1fr_1fr_1fr] gap-4 px-5 py-4 md:items-center"><div data-label={t("notification")} className="min-w-0"><p className="font-black">{locale === "ar" ? item.titleAr : item.titleEn}</p><p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{locale === "ar" ? item.bodyAr : item.bodyEn}</p></div><div data-label={t("recipient")} className="text-sm">{target ? `${target.firstName ?? ""} ${target.lastName ?? ""} · ${target.phone}` : t("allStudents")}<p className="text-xs text-muted-foreground">{t("recipientCount", { count: item._count.recipients })}</p></div><p data-label={t("schedule")} className="text-sm">{date(item.scheduledAt)}</p><div data-label={t("status")}><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${item.sentAt ? "bg-success/10 text-success" : "bg-amber-500/10 text-amber-700"}`}><Bell className="size-3" />{item.sentAt ? t("sentInApp") : item.scheduledAt <= new Date() ? t("pendingDispatch") : t("scheduled")}</span></div></article>;
+    })}{!filtered.length && <p className="p-10 text-center text-sm text-muted-foreground">{t("empty")}</p>}</div></section>
+  </div>;
 }

@@ -5,7 +5,7 @@ import { unlink } from "node:fs/promises";
 import path from "node:path";
 
 import { BookSubject, type BookSubject as BookSubjectValue } from "@/app/generated/prisma/enums";
-import { getAdminCourseActor } from "@/lib/admin";
+import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { telegramApi, telegramTokenFromEncrypted } from "@/lib/telegram";
 import { adminVideoUploadRoot } from "@/lib/admin-video-uploads";
@@ -30,6 +30,8 @@ function refreshCourseLessonAdmin(courseId: string, curriculumId?: string) {
     revalidatePath(`/admin/courses/${courseId}/explanations/${curriculumId}`);
   }
   revalidatePath("/lessons");
+  revalidatePath("/admin/teachers");
+  revalidatePath("/teacher");
 }
 
 export async function createInstructor(formData: FormData): Promise<void> {
@@ -41,8 +43,15 @@ export async function createInstructor(formData: FormData): Promise<void> {
   const guard = courseId ? await getAdminCourseActor(courseId, { permission: "COURSES_EDIT" }) : null;
   if (!guard || !name || !subject || (phoneRaw && !phone)) return;
 
-  const existing = await prisma.instructor.findFirst({ where: { courseId, name }, select: { id: true } });
+  if (phone) {
+    const linked = await prisma.instructor.findFirst({ where: { phone }, select: { name: true } });
+    if (linked && linked.name !== name) return;
+    const sameAssignment = await prisma.instructor.findFirst({ where: { phone, courseId, subject }, select: { name: true } });
+    if (sameAssignment && sameAssignment.name !== name) return;
+  }
+  const existing = await prisma.instructor.findFirst({ where: { courseId, name, subject }, select: { id: true, phone: true } });
   if (existing) {
+    if (existing.phone && existing.phone !== phone) return;
     await prisma.instructor.update({ where: { id: existing.id }, data: { subject, phone, isActive: true } });
     refreshCourseLessonAdmin(courseId);
     return;
@@ -61,23 +70,13 @@ export async function createInstructor(formData: FormData): Promise<void> {
 
 export async function renameInstructor(formData: FormData): Promise<void> {
   const instructorId = String(formData.get("instructorId") ?? "");
-  const name = cleanName(formData.get("name"));
-  const phoneRaw = String(formData.get("phone") ?? "").trim();
-  const phone = phoneRaw ? normalizePhoneE164(phoneRaw) : null;
   const instructor = await prisma.instructor.findUnique({ where: { id: instructorId }, select: { courseId: true } });
-  if (!instructor || !name || (phoneRaw && !phone)) return;
+  if (!instructor) return;
   const guard = await getAdminCourseActor(instructor.courseId, { permission: "COURSES_EDIT" });
   if (!guard) return;
-
-  const duplicate = await prisma.instructor.findFirst({
-    where: { courseId: instructor.courseId, name, id: { not: instructorId } },
-    select: { id: true },
-  });
-  if (duplicate) return;
-
   await prisma.instructor.update({
     where: { id: instructorId },
-    data: { name, phone, isActive: String(formData.get("isActive") ?? "") === "true" },
+    data: { isActive: String(formData.get("isActive") ?? "") === "true" },
   });
   refreshCourseLessonAdmin(instructor.courseId);
 }
@@ -322,4 +321,31 @@ export async function deleteLessonQuestion(formData: FormData): Promise<void> {
   if (!context) return;
   await prisma.lessonQuestion.delete({ where: { id: questionId } });
   refreshCourseLessonAdmin(context.courseId);
+}
+
+export async function updateTeacherIdentity(formData: FormData): Promise<void> {
+  const actor = await getAdminActor({ isRootAdmin: true });
+  if (!actor) return;
+  const instructorId = String(formData.get("instructorId") ?? "");
+  const name = cleanName(formData.get("name"));
+  const phoneRaw = String(formData.get("phone") ?? "").trim();
+  const phone = phoneRaw ? normalizePhoneE164(phoneRaw) : null;
+  if (!name || (phoneRaw && !phone)) return;
+  const leader = await prisma.instructor.findUnique({ where: { id: instructorId }, select: { id: true, phone: true } });
+  if (!leader) return;
+  const where = leader.phone ? { phone: leader.phone } : { id: leader.id };
+  const assignments = await prisma.instructor.findMany({ where, select: { id: true, courseId: true, subject: true } });
+  if (phone && await prisma.instructor.count({ where: { phone, id: { notIn: assignments.map((item) => item.id) } } })) return;
+  for (const assignment of assignments) {
+    if (await prisma.instructor.count({ where: { courseId: assignment.courseId, subject: assignment.subject, name, id: { notIn: assignments.map((item) => item.id) } } })) return;
+  }
+  await prisma.$transaction(async (tx) => {
+    for (const assignment of assignments) {
+      await tx.instructor.update({ where: { id: assignment.id }, data: { name, phone } });
+    }
+  });
+  for (const assignment of assignments) refreshCourseLessonAdmin(assignment.courseId);
+  revalidatePath("/admin/teachers");
+  revalidatePath(`/admin/teachers/${instructorId}`);
+  revalidatePath("/teacher");
 }

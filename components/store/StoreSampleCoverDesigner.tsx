@@ -2,14 +2,16 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 const palettes = [
-  { name: "أزرق", from: "#082f6b", to: "#3589e8", accent: "#dbeafe" },
-  { name: "بنفسجي", from: "#312e81", to: "#8b5cf6", accent: "#ede9fe" },
-  { name: "أخضر", from: "#064e3b", to: "#10b981", accent: "#d1fae5" },
+  { name: "blue", from: "#082f6b", to: "#3589e8", accent: "#dbeafe" },
+  { name: "purple", from: "#312e81", to: "#8b5cf6", accent: "#ede9fe" },
+  { name: "green", from: "#064e3b", to: "#10b981", accent: "#d1fae5" },
 ];
 
 export function StoreSampleCoverDesigner({ bookId, title }: { bookId: string; title: string }) {
+  const t = useTranslations("AdminStoreProductEditor");
   const [preview, setPreview] = useState<string | null>(null);
   const [chosen, setChosen] = useState(0);
 
@@ -64,8 +66,8 @@ export function StoreSampleCoverDesigner({ bookId, title }: { bookId: string; ti
   };
 
   return <div className="grid gap-2">
-    <div className="flex flex-wrap items-center gap-2">{palettes.map((palette, index) => <button key={palette.name} type="button" onClick={() => void generate(index)} aria-pressed={chosen === index} className={`size-8 rounded-full border-2 transition ${chosen === index ? "border-foreground ring-2 ring-brand/30" : "border-border"}`} style={{ background: `linear-gradient(135deg,${palette.from},${palette.to})` }} title={`توليد غلاف ${palette.name}`} aria-label={`توليد غلاف ${palette.name}`} />)}<span className="text-[11px] text-muted-foreground">ولّد غلافًا من أحد التصاميم، ويمكنك رفع صورة بديلة.</span></div>
-    {preview && <Image src={preview} alt={`معاينة غلاف ${title}`} width={90} height={90} unoptimized className="size-[72px] rounded-lg border border-border object-cover" />}
+    <div className="flex flex-wrap items-center gap-2">{palettes.map((palette, index) => <button key={palette.name} type="button" onClick={() => void generate(index)} aria-pressed={chosen === index} className={`size-8 rounded-full border-2 transition ${chosen === index ? "border-foreground ring-2 ring-brand/30" : "border-border"}`} style={{ background: `linear-gradient(135deg,${palette.from},${palette.to})` }} title={t("generateCover", {color:t(palette.name)})} aria-label={t("generateCover", {color:t(palette.name)})} />)}<span className="text-[11px] text-muted-foreground">{t("coverHint")}</span></div>
+    {preview && <Image src={preview} alt={t("coverPreview", {title})} width={90} height={90} unoptimized className="size-[72px] rounded-lg border border-border object-cover" />}
     <input name={`sampleCover-${bookId}`} type="file" accept="image/png,image/jpeg,image/webp" className="text-xs file:me-3 file:rounded-lg file:border-0 file:bg-brand/10 file:px-3 file:py-2 file:font-bold file:text-brand" />
   </div>;
 }

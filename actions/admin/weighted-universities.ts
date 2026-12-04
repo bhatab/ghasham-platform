@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { getAdminActor } from "@/lib/admin";
 import { logEvent } from "@/lib/logger";
 import prisma from "@/lib/prisma";
+import { parseWeightedRuleWeights } from "@/lib/weighted-rule-validation";
 import { detectWeightedUniversityLogoMime, WEIGHTED_UNIVERSITY_LOGO_MAX_BYTES } from "@/lib/weighted-university-logo";
 
 const read = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
-const asWeight = (formData: FormData, key: string) => Number(read(formData, key));
 const invalidate = () => { revalidatePath("/admin/weighted-universities"); revalidatePath("/tools/weighted-grade"); };
 
 export async function saveWeightedUniversity(formData: FormData) {
@@ -40,15 +40,11 @@ export async function saveWeightedUniversityRule(formData: FormData) {
   const universityId = read(formData, "universityId");
   const gender = read(formData, "gender");
   const track = read(formData, "track");
-  const highSchool = asWeight(formData, "highSchool");
-  const qudurat = asWeight(formData, "qudurat");
-  const tahsili = asWeight(formData, "tahsili");
-  const step = asWeight(formData, "step");
-  if (!universityId || !["ALL", "MALE", "FEMALE"].includes(gender) || !["ALL", "SCIENCE", "GENERAL", "MEDICAL", "ENGINEERING"].includes(track)) return;
-  const weights = [highSchool, qudurat, tahsili, step];
-  if (weights.some((value) => !Number.isFinite(value) || value < 0 || value > 100) || Math.abs(weights.reduce((a, b) => a + b, 0) - 100) > 0.01) return;
+  const weights = parseWeightedRuleWeights({ highSchool: read(formData, "highSchool"), qudurat: read(formData, "qudurat"), tahsili: read(formData, "tahsili"), step: read(formData, "step") });
+  if (!universityId || !weights || !["ALL", "MALE", "FEMALE"].includes(gender) || !["ALL", "SCIENCE", "GENERAL", "MEDICAL", "ENGINEERING"].includes(track)) return;
+  const { highSchool, qudurat, tahsili, step } = weights;
   const data = { highSchool, qudurat, tahsili, step, noteAr: read(formData, "noteAr").slice(0, 2000) || null, noteEn: read(formData, "noteEn").slice(0, 2000) || null };
-  if (id) await prisma.weightedUniversityRule.update({ where: { id }, data: { ...data, gender, track } });
+  if (id) await prisma.weightedUniversityRule.updateMany({ where: { id, universityId }, data: { ...data, gender, track } });
   else await prisma.weightedUniversityRule.upsert({ where: { universityId_gender_track: { universityId, gender, track } }, create: { universityId, gender, track, ...data }, update: data });
   await logEvent("ADMIN_WEIGHTED_UNIVERSITY_RULE_SAVED", { actorId: actor.user.id, universityId, ruleId: id || null, gender, track });
   invalidate();
