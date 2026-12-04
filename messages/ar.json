@@ -627,6 +627,8 @@
     "weightedNoRules": "لا توجد قواعد احتساب مضافة لهذه الجامعة.",
     "editWeightedUniversity": "تعديل الجامعة",
     "weightedNoUniversities": "لا توجد جامعات بعد.",
+    "weightedSavedSuccessfully": "حُفظت التغييرات بنجاح.",
+    "weightedSaveFailed": "تعذر حفظ التغييرات. تحقق من البيانات والأوزان وحاول مرة أخرى.",
     "studentGender": "الجنس",
     "maleStudents": "طلاب",
     "femaleStudents": "طالبات",
@@ -3605,7 +3607,10 @@
     "recipientCount": "{count} مستلم",
     "empty": "لا توجد إشعارات مطابقة.",
     "sentInApp": "أُرسل داخل المنصة",
-    "pendingDispatch": "بانتظار الإرسال"
+    "pendingDispatch": "بانتظار الإرسال",
+    "savedSuccessfully": "حُفظ الإشعار. ستظهر حالة الإرسال بعد تنفيذ الإرسال الفعلي.",
+    "saveFailed": "تعذر حفظ الإشعار. تحقق من المدخلات وحاول مرة أخرى.",
+    "saving": "جارٍ حفظ الإشعار…"
   },
   "AdminStore": {
     "accessHeading": "عبارة مدة الإتاحة للطالب",

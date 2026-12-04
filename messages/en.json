@@ -627,6 +627,8 @@
     "weightedNoRules": "No calculation rules have been added for this university.",
     "editWeightedUniversity": "Edit university",
     "weightedNoUniversities": "No universities yet.",
+    "weightedSavedSuccessfully": "Changes saved successfully.",
+    "weightedSaveFailed": "Could not save changes. Check the details and weights, then try again.",
     "studentGender": "Gender",
     "maleStudents": "Male students",
     "femaleStudents": "Female students",
@@ -3605,7 +3607,10 @@
     "recipientCount": "{count} recipients",
     "empty": "No matching notifications.",
     "sentInApp": "Delivered in app",
-    "pendingDispatch": "Awaiting dispatch"
+    "pendingDispatch": "Awaiting dispatch",
+    "savedSuccessfully": "Notification saved. Delivery status updates after dispatch runs.",
+    "saveFailed": "Could not save the notification. Check the fields and try again.",
+    "saving": "Saving notification…"
   },
   "AdminStore": {
     "accessHeading": "Student access notice",

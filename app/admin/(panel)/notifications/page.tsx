@@ -3,6 +3,7 @@ import { createAppNotification } from "@/actions/admin/notifications";
 import { AdminListFilters } from "@/components/admin/AdminListFilters";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { AdminSelectField } from "@/components/admin/AdminSelectField";
+import { AdminValidatedForm } from "@/components/admin/AdminValidatedForm";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/Input";
@@ -33,7 +34,7 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
   });
   const date = (value: Date) => new Intl.DateTimeFormat(locale === "ar" ? "ar-SA-u-ca-gregory" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(value);
   return <div className="space-y-6">
-    <PageHeader title={t("title")} description={t("description")} actions={<AdminModal title={t("new")} size="lg" trigger={<Button color="brand"><Plus className="size-4" />{t("new")}</Button>}><form action={createAppNotification} className="grid gap-4 sm:grid-cols-2">
+    <PageHeader title={t("title")} description={t("description")} actions={<AdminModal title={t("new")} size="lg" autoCloseOnSubmit={false} trigger={<Button color="brand"><Plus className="size-4" />{t("new")}</Button>}><AdminValidatedForm action={createAppNotification} className="grid gap-4 sm:grid-cols-2" successMessage={t("savedSuccessfully")} failureMessage={t("saveFailed")} savingMessage={t("saving")} resetOnSuccess>
       <label className={label}>{t("titleAr")}<Input name="titleAr" required maxLength={180} /></label>
       <label className={label}>{t("titleEn")}<Input name="titleEn" required maxLength={180} dir="ltr" /></label>
       <label className={`${label} sm:col-span-2`}>{t("bodyAr")}<Textarea name="bodyAr" required maxLength={5000} rows={4} /></label>
@@ -41,7 +42,7 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
       <AdminSelectField name="targetUserId" label={t("recipient")} defaultValue="all" options={[{ value: "all", label: `${t("allStudents")} (${users.length})` }, ...users.map((user) => ({ value: user.id, label: `${[user.firstName, user.lastName].filter(Boolean).join(" ") || user.phone} · ${user.phone}` }))]} />
       <label className={label}>{t("schedule")}<Input name="scheduledAt" type="datetime-local" /></label>
       <Button type="submit" color="brand" className="sm:col-span-2">{t("send")}</Button>
-    </form></AdminModal>} />
+    </AdminValidatedForm></AdminModal>} />
     <section className="grid gap-3 sm:grid-cols-3">{[[t("activeStudents"), users.length], [t("scheduledCount"), recent.filter((item) => !item.sentAt).length], [t("recentCount"), recent.length]].map(([title, value]) => <article key={title} className="rounded-2xl border border-border bg-card p-5"><p className="text-xs font-bold text-muted-foreground">{title}</p><p className="mt-2 text-2xl font-black tabular-nums">{value}</p></article>)}</section>
     <AdminListFilters query={q} placeholder={t("search")} filters={[{ name: "status", label: t("status"), value: status, options: [{ value: "all", label: t("allStatuses") }, { value: "sent", label: t("sentInApp") }, { value: "scheduled", label: t("scheduled") }] }]} />
     <section className="admin-data-table"><div className="admin-data-table-header hidden grid-cols-[2fr_1fr_1fr_1fr] gap-4 px-5 py-3 md:grid"><span>{t("notification")}</span><span>{t("recipient")}</span><span>{t("schedule")}</span><span>{t("status")}</span></div><div className="admin-data-table-body divide-y divide-border">{filtered.map((item) => {
