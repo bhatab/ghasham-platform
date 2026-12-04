@@ -99,7 +99,9 @@ export async function saveCurriculumBookFile(formData: FormData): Promise<void> 
   const displayFileName = safeFileName(file.name.endsWith(".pdf") ? file.name : `${file.name}.pdf`);
   const finalPath = path.join(PRIVATE_BOOK_DIR, `${bookId}.pdf`);
   const tempPath = `${finalPath}.${randomUUID()}.tmp`;
-  const protectedPath = `/api/files/books/${bookId}/${encodeURIComponent(displayFileName)}`;
+  // Keep the database path short and ASCII-safe. User supplied Arabic names
+  // expand several times when URL encoded and can overflow the DB VARCHAR.
+  const protectedPath = `/api/files/books/${bookId}/book.pdf`;
   const previousPath = existing ? resolveStoredBookPath(existing.id, existing.filePath) : null;
 
   try {

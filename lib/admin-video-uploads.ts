@@ -19,6 +19,7 @@ export type AdminVideoUpload = {
   createdAt: string;
   updatedAt: string;
   errorCode?: string;
+  errorDetail?: string;
   cutRange?: { startMs: number; endMs: number } | null;
 };
 

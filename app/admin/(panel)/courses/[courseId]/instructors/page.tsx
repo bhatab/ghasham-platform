@@ -9,6 +9,7 @@ import { HoldToConfirmButton } from "@/components/admin/HoldToConfirmButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/Input";
 import { requireAdminCourseAccess } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { getAdminMetadata } from "@/lib/seo";
@@ -21,7 +22,7 @@ const subjects = [
 ] as const;
 
 type SubjectKey = (typeof subjects)[number]["key"];
-type InstructorRow = { id: string; name: string; subject: SubjectKey | null; isActive: boolean; _count: { videos: number } };
+type InstructorRow = { id: string; name: string; phone: string | null; subject: SubjectKey | null; isActive: boolean; _count: { videos: number } };
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
 export async function generateMetadata() { return getAdminMetadata("instructorsTitle"); }
@@ -34,7 +35,7 @@ export default async function InstructorsPage({ params }: { params: Promise<{ co
     prisma.instructor.findMany({
       where: { courseId },
       orderBy: [{ subject: "asc" }, { isActive: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
-      select: { id: true, name: true, subject: true, isActive: true, _count: { select: { videos: true } } },
+      select: { id: true, name: true, phone: true, subject: true, isActive: true, _count: { select: { videos: true } } },
     }),
   ]);
   const rows = instructors as InstructorRow[];
@@ -65,7 +66,7 @@ export default async function InstructorsPage({ params }: { params: Promise<{ co
 function InstructorList({ courseId, t, instructors }: { courseId: string; t: T; instructors: InstructorRow[] }) {
   if (instructors.length === 0) return <p className="p-7 text-center text-sm font-medium text-muted-foreground">{t("noInstructorsInSubject")}</p>;
   return <div className="divide-y divide-border">{instructors.map((instructor) => <article key={instructor.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-    <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate font-black">{instructor.name}</p><span className={`rounded-full px-2.5 py-1 text-[11px] font-black ${instructor.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>{instructor.isActive ? t("activeInstructor") : t("inactiveInstructor")}</span></div><p className="mt-1 text-xs font-bold text-muted-foreground">{t("videoCount", { count: instructor._count.videos })}</p></div>
+    <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate font-black">{instructor.name}</p><span className={`rounded-full px-2.5 py-1 text-[11px] font-black ${instructor.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>{instructor.isActive ? t("activeInstructor") : t("inactiveInstructor")}</span></div><p className="mt-1 text-xs font-bold text-muted-foreground">{instructor.phone ?? "لم يُربط رقم دخول المعلم"} · {t("videoCount", { count: instructor._count.videos })}</p></div>
     <PermissionGuard permission="COURSES_EDIT"><div className="flex items-center gap-1.5">
       <AdminModal title={t("editInstructor")} size="md" trigger={<Button size="sm" variant="ghost">{t("editLabel")}</Button>}><InstructorForm courseId={courseId} t={t} instructor={instructor} /></AdminModal>
       <AdminModal title={t("delete")} size="sm" trigger={<Button size="sm" variant="ghost" color="destructive">{t("delete")}</Button>}><form action={deleteInstructor} className="grid gap-4"><input type="hidden" name="instructorId" value={instructor.id} /><HoldToConfirmButton label={t("holdToDelete")} holdingLabel={t("keepHolding")} showIcon={false} /></form></AdminModal>
@@ -77,7 +78,8 @@ function InstructorForm({ courseId, t, instructor }: { courseId: string; t: T; i
   return <form action={instructor ? renameInstructor : createInstructor} className="grid gap-4">
     <input type="hidden" name="courseId" value={courseId} />
     {instructor && <input type="hidden" name="instructorId" value={instructor.id} />}
-    <label className="grid gap-2 text-sm font-bold"><span>{t("instructorName")}</span><input name="name" required maxLength={120} defaultValue={instructor?.name ?? ""} autoFocus={!instructor} /></label>
+    <label className="grid gap-2 text-sm font-bold"><span>{t("instructorName")}</span><Input name="name" required maxLength={120} defaultValue={instructor?.name ?? ""} autoFocus={!instructor} /></label>
+    <label className="grid gap-2 text-sm font-bold"><span>رقم جوال دخول المعلم (اختياري)</span><Input name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+9665XXXXXXXX" defaultValue={instructor?.phone ?? ""} dir="ltr"/><span className="text-xs font-normal text-muted-foreground">اربطه بحساب المنصة الذي سيدخل إلى لوحة المعلمين. اكتب المفتاح الدولي، أو رقماً سعودياً.</span></label>
     {instructor ? <AdminToggleField name="isActive" label={t("activeLabel")} defaultChecked={instructor.isActive} /> : <AdminSelectField name="subject" label={t("instructorSubject")} defaultValue="" options={[{ value: "", label: t("selectSubject") }, ...subjects.map((subject) => ({ value: subject.key, label: t(subject.key) }))]} />}
     <Button type="submit" color="brand">{instructor ? t("saveChanges") : t("addInstructor")}</Button>
   </form>;

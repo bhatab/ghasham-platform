@@ -1,0 +1,4 @@
+ALTER TABLE `store_products`
+  ADD COLUMN `accessEndMode` ENUM('OPEN', 'DATE', 'NEXT_COURSE') NOT NULL DEFAULT 'OPEN',
+  ADD COLUMN `accessEndAt` DATETIME(3) NULL,
+  ADD COLUMN `accessCanBeExtended` BOOLEAN NOT NULL DEFAULT true;

@@ -123,6 +123,7 @@ export async function getFreeTestSourceContent(sourceId: string): Promise<FreeTe
         select: {
           title: true,
           lessons: {
+            where: { isVisibleInTests: true },
             orderBy: { sortOrder: "asc" },
             select: {
               id: true,
@@ -170,6 +171,7 @@ async function getQuestionPool(sourceId: string): Promise<{
     where: {
       isActive: true,
       lesson: {
+        isVisibleInTests: true,
         section: {
           curriculum: {
             courseId: source.courseId,
@@ -227,6 +229,7 @@ export async function freeQuestionBelongsToSource(sourceId: string, questionId: 
       id: questionId,
       isActive: true,
       lesson: {
+        isVisibleInTests: true,
         section: {
           curriculum: {
             courseId: source.courseId,

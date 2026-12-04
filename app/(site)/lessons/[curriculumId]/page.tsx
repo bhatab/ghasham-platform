@@ -56,6 +56,7 @@ export default async function LessonViewerPage({
       id: true,
       title: true,
       lessons: {
+        where: { isVisibleInVideos: true },
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
         select: {
           id: true,

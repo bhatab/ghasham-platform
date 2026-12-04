@@ -20,16 +20,16 @@ import { getAdminMetadata } from "@/lib/seo";
 
 export async function generateMetadata() { return getAdminMetadata("studentQuestionsTitle"); }
 
-export default async function StudentQuestionsPage({ params, searchParams }: { params: Promise<{ courseId: string }>; searchParams: Promise<{ page?: string; q?: string; status?: string; visibility?: string }> }) {
+export default async function StudentQuestionsPage({ params, searchParams }: { params: Promise<{ courseId: string }>; searchParams: Promise<{ page?: string; q?: string; status?: string; visibility?: string; lessonId?: string }> }) {
   const { courseId } = await params;
-  const { page: pageParam = "1", q = "", status = "all", visibility = "all" } = await searchParams;
+  const { page: pageParam = "1", q = "", status = "all", visibility = "all", lessonId = "" } = await searchParams;
   await requireAdminCourseAccess(courseId, { permission: "COURSES_VIEW" });
   const pageSize = 25;
   const requestedPage = Number.parseInt(pageParam, 10);
   const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const normalizedQuery = q.trim().slice(0, 100);
   const where: Prisma.LessonQuestionWhereInput = {
-    lesson: { section: { curriculum: { courseId } } },
+    lesson: { section: { curriculum: { courseId } }, ...(lessonId ? { id: lessonId.slice(0, 191) } : {}) },
     ...(status === "answered" ? { answer: { isNot: null } } : status === "unanswered" ? { answer: null } : {}),
     ...(visibility === "visible" ? { isVisible: true } : visibility === "hidden" ? { isVisible: false } : {}),
     ...(normalizedQuery ? { OR: [
@@ -60,7 +60,7 @@ export default async function StudentQuestionsPage({ params, searchParams }: { p
     prisma.lessonQuestion.count({ where }),
   ]);
   const formatter = new Intl.DateTimeFormat(getDateLocale(locale), { dateStyle: "medium", timeStyle: "short" });
-  const baseQuery = new URLSearchParams({ ...(q ? { q } : {}), ...(status !== "all" ? { status } : {}), ...(visibility !== "all" ? { visibility } : {}) });
+  const baseQuery = new URLSearchParams({ ...(lessonId ? { lessonId } : {}), ...(q ? { q } : {}), ...(status !== "all" ? { status } : {}), ...(visibility !== "all" ? { visibility } : {}) });
 
   return <div className="space-y-5">
     <PageHeader title={t("studentQuestionsTitle")} />

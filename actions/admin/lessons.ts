@@ -9,6 +9,7 @@ import { getAdminCourseActor } from "@/lib/admin";
 import prisma from "@/lib/prisma";
 import { telegramApi, telegramTokenFromEncrypted } from "@/lib/telegram";
 import { adminVideoUploadRoot } from "@/lib/admin-video-uploads";
+import { normalizePhoneE164 } from "@/lib/utils";
 
 function cleanName(value: FormDataEntryValue | null) {
   return String(value ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
@@ -35,12 +36,14 @@ export async function createInstructor(formData: FormData): Promise<void> {
   const courseId = String(formData.get("courseId") ?? "");
   const name = cleanName(formData.get("name"));
   const subject = parseSubject(formData.get("subject"));
+  const phoneRaw = String(formData.get("phone") ?? "").trim();
+  const phone = phoneRaw ? normalizePhoneE164(phoneRaw) : null;
   const guard = courseId ? await getAdminCourseActor(courseId, { permission: "COURSES_EDIT" }) : null;
-  if (!guard || !name || !subject) return;
+  if (!guard || !name || !subject || (phoneRaw && !phone)) return;
 
   const existing = await prisma.instructor.findFirst({ where: { courseId, name }, select: { id: true } });
   if (existing) {
-    await prisma.instructor.update({ where: { id: existing.id }, data: { subject, isActive: true } });
+    await prisma.instructor.update({ where: { id: existing.id }, data: { subject, phone, isActive: true } });
     refreshCourseLessonAdmin(courseId);
     return;
   }
@@ -51,7 +54,7 @@ export async function createInstructor(formData: FormData): Promise<void> {
     select: { sortOrder: true },
   });
   await prisma.instructor.create({
-    data: { courseId, subject, name, sortOrder: (last?.sortOrder ?? 0) + 10 },
+    data: { courseId, subject, name, phone, sortOrder: (last?.sortOrder ?? 0) + 10 },
   });
   refreshCourseLessonAdmin(courseId);
 }
@@ -59,8 +62,10 @@ export async function createInstructor(formData: FormData): Promise<void> {
 export async function renameInstructor(formData: FormData): Promise<void> {
   const instructorId = String(formData.get("instructorId") ?? "");
   const name = cleanName(formData.get("name"));
+  const phoneRaw = String(formData.get("phone") ?? "").trim();
+  const phone = phoneRaw ? normalizePhoneE164(phoneRaw) : null;
   const instructor = await prisma.instructor.findUnique({ where: { id: instructorId }, select: { courseId: true } });
-  if (!instructor || !name) return;
+  if (!instructor || !name || (phoneRaw && !phone)) return;
   const guard = await getAdminCourseActor(instructor.courseId, { permission: "COURSES_EDIT" });
   if (!guard) return;
 
@@ -72,7 +77,7 @@ export async function renameInstructor(formData: FormData): Promise<void> {
 
   await prisma.instructor.update({
     where: { id: instructorId },
-    data: { name, isActive: String(formData.get("isActive") ?? "") === "true" },
+    data: { name, phone, isActive: String(formData.get("isActive") ?? "") === "true" },
   });
   refreshCourseLessonAdmin(instructor.courseId);
 }

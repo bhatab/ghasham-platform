@@ -60,11 +60,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
     select: {
       id: true, provider: true, opencastEventId: true, streamingFlavor: true,
       durationSeconds: true, status: true, approvedAt: true, downloadAllowed: true,
-      lesson: { select: { section: { select: { curriculum: { select: { courseId: true } } } } } },
+      lesson: { select: { isVisibleInVideos: true, section: { select: { curriculum: { select: { courseId: true } } } } } },
     },
   });
   const freeVideo = video ? null : await prisma.freeExplanationLesson.findFirst({ where: { id: videoId, status: "ready", opencastEventId: { not: null }, explanation: { isVisible: true } }, select: { id: true, opencastEventId: true } });
   if (!video && !freeVideo) return apiError("VIDEO_NOT_FOUND", 404);
+  if (video && !video.lesson.isVisibleInVideos) return apiError("VIDEO_NOT_FOUND", 404);
   if (!user && !freeVideo) return apiError("UNAUTHORIZED", 401);
   if (video && (video.provider !== "opencast" || !video.opencastEventId)) return apiError("VIDEO_NOT_FOUND", 404);
   if (video && (video.status !== "ready" || !video.approvedAt)) return apiError("VIDEO_NOT_READY", 409);

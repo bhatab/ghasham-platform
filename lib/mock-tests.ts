@@ -74,7 +74,7 @@ export async function getMockCurriculumSource(courseId: string, groupId: string 
       subject: true,
       sections: {
         select: {
-          lessons: { select: { id: true } },
+          lessons: { where: { isVisibleInTests: true }, select: { id: true } },
         },
       },
     },

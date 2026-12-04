@@ -152,12 +152,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
         "COURSES_DELETE",
       ],
     },
-    {
-      href: "/admin/store",
-      label: t("storeManagement"),
-      icon: Store,
-      permissions: ["COURSES_VIEW"],
-    },
+    { href: "/admin/teachers", label: t("manageInstructors"), icon: UsersRound, permissions: ["COURSES_VIEW", "COURSES_EDIT"] },
     {
       href: "/admin/free-content",
       label: t("freeContent"),
@@ -285,6 +280,15 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
         },
       ]
     : [];
+
+  const storeItems: NavItem[] = [
+    { href: "/admin/store", label: t("storeOverview"), icon: BarChart3, permissions: ["COURSES_VIEW"] },
+    { href: "/admin/store/coupons", label: t("storeCoupons"), icon: Gift, permissions: ["COURSES_VIEW"] },
+    { href: "/admin/store/products", label: t("storeProducts"), icon: Store, permissions: ["COURSES_VIEW"] },
+    { href: "/admin/store/orders", label: t("storeOrders"), icon: FileQuestion, permissions: ["COURSES_VIEW"] },
+    { href: "/admin/store/reviews", label: t("storeReviews"), icon: MessageCircleQuestion, permissions: ["COURSES_VIEW"] },
+    { href: "/admin/store/scores", label: t("storeScores"), icon: Trophy, permissions: ["COURSES_VIEW"] },
+  ];
 
   const isAllowed = (item: NavItem) =>
     !item.permissions || canAny(item.permissions);
@@ -419,6 +423,11 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
                 ))}
               </div>
             </>
+          ) : pathname.startsWith("/admin/store") ? (
+            <>
+              <Link href="/admin" onClick={closeMobile} className="mb-4 flex items-center gap-3 rounded-2xl border border-brand/20 bg-brand/5 p-3 text-brand transition hover:bg-brand/10"><ArrowRight className="size-5 shrink-0 rtl:rotate-0 ltr:rotate-180"/><span className="min-w-0"><span className="block text-xs font-bold">{t("back")}</span><span className="block truncate text-sm font-black">{t("storeManagement")}</span></span></Link>
+              <div className="space-y-1">{storeItems.filter(isAllowed).map(item=><SidebarLink key={item.href} item={item} active={isActive(item.href)} onClick={closeMobile}/>)}</div>
+            </>
           ) : (
             <>
               <div className="space-y-1">
@@ -431,6 +440,8 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
                   />
                 ))}
               </div>
+
+              {canAny(["COURSES_VIEW"]) && <div className="mt-5 border-t border-border pt-4"><SidebarLink item={{href:"/admin/store",label:t("storeManagement"),icon:Store,permissions:["COURSES_VIEW"]}} active={false} onClick={closeMobile}/></div>}
 
               {canAny(["COURSES_VIEW"]) && (
                 <div className="mt-5 border-t border-border pt-5">

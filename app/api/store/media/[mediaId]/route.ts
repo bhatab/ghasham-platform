@@ -6,9 +6,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ mediaId: s
   const { mediaId } = await params;
   const media = await prisma.storeProductMedia.findUnique({
     where: { id: mediaId },
-    select: { imageData: true, imageMimeType: true, isVisible: true, product: { select: { isPublished: true } } },
+    select: { imageData: true, imageMimeType: true, isVisible: true, product: { select: { isPublished: true, unpublishAt: true } } },
   });
-  if (!media?.isVisible || !media.product.isPublished) return new NextResponse(null, { status: 404 });
+  if (!media?.isVisible || !media.imageData || !media.imageMimeType || !media.product.isPublished || (media.product.unpublishAt && media.product.unpublishAt <= new Date())) return new NextResponse(null, { status: 404 });
   return new NextResponse(media.imageData, {
     headers: {
       "content-type": media.imageMimeType,

@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function GET(_request: Request, { params }: { params: Promise<{ sampleId: string }> }) {
   const { sampleId } = await params;
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(sampleId)) return new Response(null, { status: 404 });
-  const sample = await prisma.storeProductSample.findFirst({ where: { id: sampleId, product: { isPublished: true, course: { isActive: true } }, book: { isVisible: true } }, select: { pageLimit: true, book: { select: { id: true, filePath: true } } } });
+  const sample = await prisma.storeProductSample.findFirst({ where: { id: sampleId, product: { isPublished: true, OR: [{ unpublishAt: null }, { unpublishAt: { gt: new Date() } }], course: { isActive: true } }, book: { isVisible: true } }, select: { pageLimit: true, book: { select: { id: true, filePath: true } } } });
   const filePath = sample ? resolveStoredBookPath(sample.book.id, sample.book.filePath) : null;
   if (!sample || !filePath) return new Response(null, { status: 404 });
   try {

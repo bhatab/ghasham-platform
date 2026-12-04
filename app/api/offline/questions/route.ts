@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
     where: {
       id: { in: uniqueQuestionIds },
       isActive: true,
-      lesson: { section: { curriculum: { id: { in: uniqueCurriculumIds }, courseId: selectedCourse.id, isVisible: true, hasLessons: true, hasOnlineTests: true } } },
+      lesson: { isVisibleInTests: true, section: { curriculum: { id: { in: uniqueCurriculumIds }, courseId: selectedCourse.id, isVisible: true, hasLessons: true, hasOnlineTests: true } } },
     },
     orderBy: [{ lesson: { sortOrder: "asc" } }, { sortOrder: "asc" }, { id: "asc" }],
     select: {

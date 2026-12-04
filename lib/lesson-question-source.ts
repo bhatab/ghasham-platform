@@ -75,6 +75,7 @@ export async function findEquivalentLessonIds(lessonId: string, expectedCourseId
   const lessons = await prisma.lesson.findMany({
     where: {
       title: context.lessonTitle,
+      isVisibleInTests: true,
       section: {
         title: context.sectionTitle,
         curriculumId: { in: curriculumIds },

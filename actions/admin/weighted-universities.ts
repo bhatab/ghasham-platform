@@ -16,13 +16,7 @@ export async function saveWeightedUniversity(formData: FormData) {
   const id = read(formData, "id");
   const nameAr = read(formData, "nameAr");
   const nameEn = read(formData, "nameEn");
-  const academicYear = read(formData, "academicYear");
-  const sourceUrl = read(formData, "sourceUrl");
-  if (!nameAr || !nameEn || !academicYear || nameAr.length > 120 || nameEn.length > 120 || academicYear.length > 40) return;
-  try {
-    const source = new URL(sourceUrl);
-    if (source.protocol !== "https:" || !source.hostname.endsWith(".edu.sa")) return;
-  } catch { return; }
+  if (!nameAr || !nameEn || nameAr.length > 120 || nameEn.length > 120) return;
   const logoFile = formData.get("logoFile");
   let logo: { logoData: Uint8Array<ArrayBuffer>; logoMimeType: string } | null = null;
   if (logoFile instanceof File && logoFile.size > 0) {
@@ -33,7 +27,7 @@ export async function saveWeightedUniversity(formData: FormData) {
     logo = { logoData: bytes, logoMimeType: mimeType };
   }
   if (!id && !logo) return;
-  const data = { nameAr, nameEn, academicYear, sourceUrl, isActive: read(formData, "isActive") !== "false", ...(logo ?? {}) };
+  const data = { nameAr, nameEn, isActive: read(formData, "isActive") !== "false", ...(logo ?? {}) };
   const university = id ? await prisma.weightedUniversity.update({ where: { id }, data }) : await prisma.weightedUniversity.create({ data });
   await logEvent("ADMIN_WEIGHTED_UNIVERSITY_SAVED", { actorId: actor.user.id, universityId: university.id });
   invalidate();

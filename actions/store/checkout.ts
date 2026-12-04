@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { resolveStorePrice } from "@/lib/store-pricing";
 
 export type FreeCheckoutResult = { ok: true; invoiceNumber: string } | { ok: false; error: string };
 
@@ -23,8 +24,8 @@ export async function completeFreeStoreCheckout(shortCodeRaw: string, couponRaw:
   try {
     const order = await prisma.$transaction(async (tx) => {
       const product = await tx.storeProduct.findFirst({
-        where: { isPublished: true, course: { shortCode, isActive: true } },
-        select: { id: true, courseId: true, titleAr: true, priceHalalas: true, existingStudentPriceHalalas: true, course: { select: { shortCode: true } } },
+        where: { isPublished: true, OR: [{ unpublishAt: null }, { unpublishAt: { gt: new Date() } }], course: { shortCode, isActive: true } },
+        select: { id: true, courseId: true, titleAr: true, priceHalalas: true, compareAtHalalas: true, existingStudentPriceHalalas: true, audiencePrices: { select: { audienceCourseId: true, priceHalalas: true, compareAtHalalas: true } }, course: { select: { shortCode: true } } },
       });
       if (!product) throw new Error("PRODUCT_NOT_AVAILABLE");
       await tx.$queryRaw`SELECT id FROM store_products WHERE id = ${product.id} FOR UPDATE`;
@@ -32,18 +33,19 @@ export async function completeFreeStoreCheckout(shortCodeRaw: string, couponRaw:
       const alreadyOwns = await tx.activatedCourses.findUnique({ where: { userId_courseId: { userId: user.id, courseId: product.courseId } }, select: { isActive: true } });
       if (alreadyOwns?.isActive) throw new Error("ALREADY_OWNED");
 
-      const hasOtherCourse = await tx.activatedCourses.findFirst({ where: { userId: user.id, isActive: true }, select: { id: true } });
-      const basePrice = hasOtherCourse && product.existingStudentPriceHalalas !== null ? product.existingStudentPriceHalalas : product.priceHalalas;
+      const activeCourses = await tx.activatedCourses.findMany({ where: { userId: user.id, isActive: true }, select: { courseId: true } });
+      const basePrice = resolveStorePrice(product, activeCourses.map((course) => course.courseId)).priceHalalas;
       let discountHalalas = 0;
       let couponId: string | null = null;
       let appliedCode: string | null = null;
       const now = new Date();
 
       if (couponCode) {
-        const coupon = await tx.storeCoupon.findUnique({ where: { code: couponCode } });
+        const coupon = await tx.storeCoupon.findUnique({ where: { code: couponCode }, include: { products: { select: { productId: true } } } });
         if (!coupon) throw new Error("COUPON_INVALID");
         await tx.$queryRaw`SELECT id FROM store_coupons WHERE id = ${coupon.id} FOR UPDATE`;
-        if (!coupon.isActive || (coupon.productId && coupon.productId !== product.id) || (coupon.boundUserId && coupon.boundUserId !== user.id) || (coupon.startsAt && coupon.startsAt > now) || (coupon.expiresAt && coupon.expiresAt <= now)) throw new Error("COUPON_INVALID");
+        const productAllowed = coupon.products.length ? coupon.products.some((item) => item.productId === product.id) : !coupon.productId || coupon.productId === product.id;
+        if (!coupon.isActive || !productAllowed || (coupon.boundUserId && coupon.boundUserId !== user.id) || (coupon.startsAt && coupon.startsAt > now) || (coupon.expiresAt && coupon.expiresAt <= now)) throw new Error("COUPON_INVALID");
         const [redeemed, usedByUser] = await Promise.all([
           tx.storeCouponRedemption.count({ where: { couponId: coupon.id } }),
           tx.storeCouponRedemption.findUnique({ where: { couponId_userId: { couponId: coupon.id, userId: user.id } }, select: { id: true } }),

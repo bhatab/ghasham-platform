@@ -34,27 +34,27 @@ model User {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  refreshTokens             RefreshToken[]
-  activatedCourses          ActivatedCourses[]
-  bookDownloads             BookDownload[]
-  lessonProgress            LessonProgress[]
-  lessonQuestions           LessonQuestion[]             @relation("LessonQuestionAuthor")
-  lessonAnswers             LessonQuestionAnswer[]       @relation("LessonAnswerAuthor")
-  authoredPracticeQuestions PracticeQuestion[]           @relation("PracticeQuestionAuthor")
-  trainingTests             TrainingTest[]
-  trainingAnswers           TrainingTestAnswer[]
-  trainingMutations         TrainingTestAnswerMutation[]
-  reviewBoxes               ReviewBox[]
-  xpEvents                  StudentXpEvent[]
-  aiUsageEvents             AiUsageEvent[]
-  aiBlocked                 Boolean          @default(false)
-  studySessions             StudySession[]
-  pushSubscriptions          PushSubscription[]
-  notificationRecipients    NotificationRecipient[]
+  refreshTokens                   RefreshToken[]
+  activatedCourses                ActivatedCourses[]
+  bookDownloads                   BookDownload[]
+  lessonProgress                  LessonProgress[]
+  lessonQuestions                 LessonQuestion[]                 @relation("LessonQuestionAuthor")
+  lessonAnswers                   LessonQuestionAnswer[]           @relation("LessonAnswerAuthor")
+  authoredPracticeQuestions       PracticeQuestion[]               @relation("PracticeQuestionAuthor")
+  trainingTests                   TrainingTest[]
+  trainingAnswers                 TrainingTestAnswer[]
+  trainingMutations               TrainingTestAnswerMutation[]
+  reviewBoxes                     ReviewBox[]
+  xpEvents                        StudentXpEvent[]
+  aiUsageEvents                   AiUsageEvent[]
+  aiBlocked                       Boolean                          @default(false)
+  studySessions                   StudySession[]
+  pushSubscriptions               PushSubscription[]
+  notificationRecipients          NotificationRecipient[]
   lessonAvailabilitySubscriptions LessonAvailabilitySubscription[]
-  storeOrders               StoreOrder[]
-  storeCouponRedemptions    StoreCouponRedemption[]
-  boundStoreCoupons         StoreCoupon[]              @relation("StoreCouponBoundUser")
+  storeOrders                     StoreOrder[]
+  storeCouponRedemptions          StoreCouponRedemption[]
+  boundStoreCoupons               StoreCoupon[]                    @relation("StoreCouponBoundUser")
 
   @@index([deletionScheduledFor])
   @@index([competitionBanned])
@@ -103,39 +103,39 @@ model RefreshToken {
 }
 
 model AiGovernanceSettings {
-  id                       String   @id @default("global") @db.VarChar(32)
-  enabled                  Boolean  @default(true)
-  bannerEnabled            Boolean  @default(false)
-  bannerMessageAr          String?  @db.VarChar(500)
-  bannerMessageEn          String?  @db.VarChar(500)
-  monthlyGlobalTokenLimit  Int      @default(10000000)
-  monthlyUserTokenLimit    Int      @default(100000)
-  maxContextTokens         Int      @default(12000)
-  maxOutputTokens          Int      @default(320)
-  updatedById              String?  @db.VarChar(191)
-  createdAt                DateTime @default(now())
-  updatedAt                DateTime @updatedAt
+  id                      String   @id @default("global") @db.VarChar(32)
+  enabled                 Boolean  @default(true)
+  bannerEnabled           Boolean  @default(false)
+  bannerMessageAr         String?  @db.VarChar(500)
+  bannerMessageEn         String?  @db.VarChar(500)
+  monthlyGlobalTokenLimit Int      @default(10000000)
+  monthlyUserTokenLimit   Int      @default(100000)
+  maxContextTokens        Int      @default(12000)
+  maxOutputTokens         Int      @default(320)
+  updatedById             String?  @db.VarChar(191)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 
   @@map("ai_governance_settings")
 }
 
 model AiUsageEvent {
-  id                    String   @id @default(cuid()) @db.VarChar(191)
-  requestId             String   @unique @db.VarChar(64)
-  userId                String?  @db.VarChar(191)
-  feature               String   @db.VarChar(40)
-  examId                String?  @db.VarChar(191)
-  questionId            String?  @db.VarChar(191)
-  provider              String   @db.VarChar(40)
-  model                 String   @db.VarChar(160)
-  status                String   @db.VarChar(24)
-  promptTokens          Int      @default(0)
-  completionTokens      Int      @default(0)
-  totalTokens           Int      @default(0)
-  estimatedUsage        Boolean  @default(false)
-  costUsd               Float?
-  latencyMs             Int?
-  createdAt             DateTime @default(now())
+  id               String   @id @default(cuid()) @db.VarChar(191)
+  requestId        String   @unique @db.VarChar(64)
+  userId           String?  @db.VarChar(191)
+  feature          String   @db.VarChar(40)
+  examId           String?  @db.VarChar(191)
+  questionId       String?  @db.VarChar(191)
+  provider         String   @db.VarChar(40)
+  model            String   @db.VarChar(160)
+  status           String   @db.VarChar(24)
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  totalTokens      Int      @default(0)
+  estimatedUsage   Boolean  @default(false)
+  costUsd          Float?
+  latencyMs        Int?
+  createdAt        DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
@@ -147,11 +147,11 @@ model AiUsageEvent {
 }
 
 model AiMonthlyUsage {
-  id         String   @id @db.VarChar(64)
-  scopeKey   String   @db.VarChar(220)
+  id          String   @id @db.VarChar(64)
+  scopeKey    String   @db.VarChar(220)
   periodStart DateTime @db.Date
-  usedTokens Int      @default(0)
-  updatedAt  DateTime @updatedAt
+  usedTokens  Int      @default(0)
+  updatedAt   DateTime @updatedAt
 
   @@unique([scopeKey, periodStart])
   @@index([periodStart, scopeKey])
@@ -173,22 +173,22 @@ model AiTokenReservation {
 }
 
 model AvailableCourses {
-  id                         String             @id @default(cuid())
-  shortCode                  String             @unique @db.VarChar(6)
+  id                         String                      @id @default(cuid())
+  shortCode                  String                      @unique @db.VarChar(6)
   startingDate               DateTime
   endingDate                 DateTime
-  examScheduleIsApproximate  Boolean            @default(false)
+  examScheduleIsApproximate  Boolean                     @default(false)
   periodOneExamWindowStart   DateTime?
   periodOneExamWindowEnd     DateTime?
   periodTwoExamWindowStart   DateTime?
   periodTwoExamWindowEnd     DateTime?
   periodOneApproxExamDate    DateTime?
-  periodOneDateSelectionOpen Boolean            @default(false)
+  periodOneDateSelectionOpen Boolean                     @default(false)
   periodTwoApproxExamDate    DateTime?
-  periodTwoDateSelectionOpen Boolean            @default(false)
-  isActive                   Boolean            @default(true)
-  quickTestCurriculumGroupId String?            @db.VarChar(64)
-  mockTestCurriculumGroupId  String?            @db.VarChar(64)
+  periodTwoDateSelectionOpen Boolean                     @default(false)
+  isActive                   Boolean                     @default(true)
+  quickTestCurriculumGroupId String?                     @db.VarChar(64)
+  mockTestCurriculumGroupId  String?                     @db.VarChar(64)
   activatedCourses           ActivatedCourses[]
   knownAlloweds              KnownAllowed[]
   pendingAllowlistEntries    KnownAllowedCourse[]
@@ -196,25 +196,26 @@ model AvailableCourses {
   curricula                  Curriculum[]
   instructors                Instructor[]
   trainingTests              TrainingTest[]
-  freeTestSources           FreeTestSource[]
-  telegramBots              TelegramBot[]
-  studentXpEvents           StudentXpEvent[]
-  storeProduct              StoreProduct?
+  freeTestSources            FreeTestSource[]
+  telegramBots               TelegramBot[]
+  studentXpEvents            StudentXpEvent[]
+  storeProduct               StoreProduct?
+  storeAudiencePrices        StoreProductAudiencePrice[]
 
   @@index([isActive])
   @@map("available_courses")
 }
 
 model ActivatedCourses {
-  id                String    @id @default(cuid())
-  userId            String
-  courseId          String
-  activatedAt       DateTime  @default(now())
-  isActive          Boolean   @default(true)
+  id                 String    @id @default(cuid())
+  userId             String
+  courseId           String
+  activatedAt        DateTime  @default(now())
+  isActive           Boolean   @default(true)
   canSubmitQuestions Boolean   @default(true)
-  migratedFrom      String?
-  periodOneExamDate DateTime?
-  periodTwoExamDate DateTime?
+  migratedFrom       String?
+  periodOneExamDate  DateTime?
+  periodTwoExamDate  DateTime?
 
   user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   course AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -235,32 +236,44 @@ enum StoreCouponKind {
   FIXED_HALALAS
 }
 
-model StoreProduct {
-  id                 String   @id @default(cuid())
-  courseId           String   @unique
-  titleAr            String   @db.VarChar(180)
-  titleEn            String   @db.VarChar(180)
-  subtitleAr         String?  @db.VarChar(240)
-  subtitleEn         String?  @db.VarChar(240)
-  descriptionAr      String?  @db.Text
-  descriptionEn      String?  @db.Text
-  bookCount          Int      @default(0)
-  priceHalalas       Int
-  existingStudentPriceHalalas Int?
-  compareAtHalalas   Int?
-  isPublished        Boolean  @default(false)
-  coverData          Bytes?   @db.LongBlob
-  coverMimeType      String?  @db.VarChar(40)
-  coverFileName      String?  @db.VarChar(255)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+enum StoreAccessEndMode {
+  OPEN
+  DATE
+  NEXT_COURSE
+}
 
-  course   AvailableCourses    @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  features StoreProductFeature[]
-  media    StoreProductMedia[]
-  coupons  StoreCoupon[]
-  samples  StoreProductSample[]
-  orders   StoreOrder[]
+model StoreProduct {
+  id                          String             @id @default(cuid())
+  courseId                    String             @unique
+  titleAr                     String             @db.VarChar(180)
+  titleEn                     String             @db.VarChar(180)
+  subtitleAr                  String?            @db.VarChar(240)
+  subtitleEn                  String?            @db.VarChar(240)
+  descriptionAr               String?            @db.Text
+  descriptionEn               String?            @db.Text
+  bookCount                   Int                @default(0)
+  priceHalalas                Int
+  existingStudentPriceHalalas Int?
+  compareAtHalalas            Int?
+  isPublished                 Boolean            @default(false)
+  unpublishAt                 DateTime?
+  accessEndMode               StoreAccessEndMode @default(OPEN)
+  accessEndAt                 DateTime?
+  accessCanBeExtended         Boolean            @default(true)
+  coverData                   Bytes?             @db.LongBlob
+  coverMimeType               String?            @db.VarChar(40)
+  coverFileName               String?            @db.VarChar(255)
+  createdAt                   DateTime           @default(now())
+  updatedAt                   DateTime           @updatedAt
+
+  course                   AvailableCourses            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  features                 StoreProductFeature[]
+  media                    StoreProductMedia[]
+  coupons                  StoreCoupon[]
+  couponProductAssignments StoreCouponProduct[]
+  audiencePrices           StoreProductAudiencePrice[]
+  samples                  StoreProductSample[]
+  orders                   StoreOrder[]
 
   @@index([isPublished, updatedAt])
   @@map("store_products")
@@ -280,14 +293,35 @@ model StoreProductFeature {
   @@map("store_product_features")
 }
 
+model StoreProductAudiencePrice {
+  id               String @id @default(cuid())
+  productId        String
+  audienceCourseId String
+  priceHalalas     Int
+  compareAtHalalas Int?
+
+  product        StoreProduct     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  audienceCourse AvailableCourses @relation(fields: [audienceCourseId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, audienceCourseId])
+  @@index([audienceCourseId, productId])
+  @@map("store_product_audience_prices")
+}
+
 model StoreProductMedia {
   id            String                @id @default(cuid())
   productId     String
   kind          StoreProductMediaKind
   titleAr       String?               @db.VarChar(180)
   titleEn       String?               @db.VarChar(180)
-  imageData     Bytes                 @db.LongBlob
-  imageMimeType String                @db.VarChar(40)
+  studentName   String?               @db.VarChar(180)
+  reviewTextAr  String?               @db.Text
+  reviewTextEn  String?               @db.Text
+  rating        Int?
+  examType      String?               @db.VarChar(20)
+  score         Int?
+  imageData     Bytes?                @db.LongBlob
+  imageMimeType String?               @db.VarChar(40)
   fileName      String?               @db.VarChar(255)
   isVisible     Boolean               @default(true)
   sortOrder     Int                   @default(0)
@@ -320,26 +354,38 @@ model StoreProductSample {
 }
 
 model StoreCoupon {
-  id             String         @id @default(cuid())
-  productId      String?
-  boundUserId    String?
-  code           String         @unique @db.VarChar(64)
-  kind           StoreCouponKind
-  value          Int
-  maxUses        Int?
-  isActive       Boolean        @default(true)
-  startsAt       DateTime?
-  expiresAt      DateTime?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id          String          @id @default(cuid())
+  productId   String?
+  boundUserId String?
+  code        String          @unique @db.VarChar(64)
+  kind        StoreCouponKind
+  value       Int
+  maxUses     Int?
+  isActive    Boolean         @default(true)
+  startsAt    DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 
-  product StoreProduct? @relation(fields: [productId], references: [id], onDelete: Cascade)
-  boundUser User?       @relation("StoreCouponBoundUser", fields: [boundUserId], references: [id], onDelete: SetNull)
+  product     StoreProduct?           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  products    StoreCouponProduct[]
+  boundUser   User?                   @relation("StoreCouponBoundUser", fields: [boundUserId], references: [id], onDelete: SetNull)
   redemptions StoreCouponRedemption[]
 
   @@index([isActive, startsAt, expiresAt])
   @@index([boundUserId, isActive])
   @@map("store_coupons")
+}
+
+model StoreCouponProduct {
+  couponId  String
+  productId String
+  coupon    StoreCoupon  @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([couponId, productId])
+  @@index([productId, couponId])
+  @@map("store_coupon_products")
 }
 
 enum StoreOrderStatus {
@@ -352,24 +398,24 @@ enum StoreOrderStatus {
 }
 
 model StoreOrder {
-  id                    String          @id @default(cuid())
-  invoiceNumber         String          @unique @db.VarChar(40)
-  userId                String
-  productId             String?
-  productTitle          String          @db.VarChar(180)
-  courseShortCode       String          @db.VarChar(6)
-  priceHalalas          Int
-  discountHalalas       Int             @default(0)
-  totalHalalas          Int
-  couponCode            String?         @db.VarChar(64)
-  status                StoreOrderStatus @default(PENDING_PAYMENT)
-  acceptedPolicyAt      DateTime
-  policyVersion         String          @default("2026-08-15") @db.VarChar(20)
-  createdAt             DateTime        @default(now())
-  paidAt                DateTime?
+  id               String           @id @default(cuid())
+  invoiceNumber    String           @unique @db.VarChar(40)
+  userId           String
+  productId        String?
+  productTitle     String           @db.VarChar(180)
+  courseShortCode  String           @db.VarChar(6)
+  priceHalalas     Int
+  discountHalalas  Int              @default(0)
+  totalHalalas     Int
+  couponCode       String?          @db.VarChar(64)
+  status           StoreOrderStatus @default(PENDING_PAYMENT)
+  acceptedPolicyAt DateTime
+  policyVersion    String           @default("2026-08-15") @db.VarChar(20)
+  createdAt        DateTime         @default(now())
+  paidAt           DateTime?
 
-  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product  StoreProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product          StoreProduct?          @relation(fields: [productId], references: [id], onDelete: SetNull)
   couponRedemption StoreCouponRedemption?
 
   @@index([userId, createdAt])
@@ -379,11 +425,11 @@ model StoreOrder {
 }
 
 model StoreCouponRedemption {
-  id          String   @id @default(cuid())
-  couponId    String
-  userId      String
-  orderId     String   @unique
-  redeemedAt  DateTime @default(now())
+  id         String   @id @default(cuid())
+  couponId   String
+  userId     String
+  orderId    String   @unique
+  redeemedAt DateTime @default(now())
 
   coupon StoreCoupon @relation(fields: [couponId], references: [id], onDelete: Restrict)
   user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -407,13 +453,13 @@ model AuditLog {
 }
 
 model KnownAllowed {
-  id                 String            @id @default(cuid())
+  id                 String               @id @default(cuid())
   phone              String
   firstName          String?
   lastName           String?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
-  availableCourses   AvailableCourses? @relation(fields: [availableCoursesId], references: [id])
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  availableCourses   AvailableCourses?    @relation(fields: [availableCoursesId], references: [id])
   availableCoursesId String?
   courses            KnownAllowedCourse[]
 
@@ -469,13 +515,13 @@ model Curriculum {
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
-  course          AvailableCourses    @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  lessonsSource   Curriculum?         @relation("CurriculumLessonSource", fields: [lessonsSourceId], references: [id], onDelete: SetNull)
-  linkedCurricula Curriculum[]        @relation("CurriculumLessonSource")
-  sections        CurriculumSection[]
-  book            Books?
+  course                 AvailableCourses        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessonsSource          Curriculum?             @relation("CurriculumLessonSource", fields: [lessonsSourceId], references: [id], onDelete: SetNull)
+  linkedCurricula        Curriculum[]            @relation("CurriculumLessonSource")
+  sections               CurriculumSection[]
+  book                   Books?
   telegramQuestionRoutes TelegramQuestionRoute[]
-  telegramTeacherScopes TelegramTeacherScope[]
+  telegramTeacherScopes  TelegramTeacherScope[]
 
   @@unique([courseId, subject, name])
   @@index([courseId, groupId])
@@ -501,22 +547,25 @@ model CurriculumSection {
 }
 
 model Lesson {
-  id        String   @id @default(cuid())
-  sectionId String
-  title     String   @db.VarChar(180)
-  sortOrder Int      @default(0)
-  bookPageStart Int?
-  bookPageEnd   Int?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                String   @id @default(cuid())
+  sectionId         String
+  title             String   @db.VarChar(180)
+  sortOrder         Int      @default(0)
+  bookPageStart     Int?
+  bookPageEnd       Int?
+  isVisibleInVideos Boolean  @default(true)
+  isVisibleInTests  Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  section           CurriculumSection  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  videos            LessonVideo[]
-  progress          LessonProgress[]
-  questions         LessonQuestion[]
-  practiceQuestions PracticeQuestion[]
+  section                    CurriculumSection                @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  videos                     LessonVideo[]
+  progress                   LessonProgress[]
+  questions                  LessonQuestion[]
+  practiceQuestions          PracticeQuestion[]
   telegramTeacherSubmissions TelegramTeacherSubmission[]
-  availabilitySubscriptions LessonAvailabilitySubscription[]
+  availabilitySubscriptions  LessonAvailabilitySubscription[]
+  presentations              LessonPresentation[]
 
   @@index([sectionId, sortOrder])
   @@map("lessons")
@@ -564,13 +613,13 @@ model PracticeQuestion {
 }
 
 model PracticeQuestionContentAsset {
-  id        String   @id @default(cuid()) @db.VarChar(191)
-  questionId String  @db.VarChar(191)
-  data      Bytes    @db.LongBlob
-  mimeType  String   @db.VarChar(80)
-  fileName  String   @db.VarChar(180)
-  altText   String   @default("") @db.VarChar(300)
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid()) @db.VarChar(191)
+  questionId String   @db.VarChar(191)
+  data       Bytes    @db.LongBlob
+  mimeType   String   @db.VarChar(80)
+  fileName   String   @db.VarChar(180)
+  altText    String   @default("") @db.VarChar(300)
+  createdAt  DateTime @default(now())
 
   question PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
@@ -747,7 +796,7 @@ model StudentXpEvent {
   metadata   Json?
   earnedAt   DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   course AvailableCourses? @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
   @@unique([userId, sourceType, sourceId])
@@ -762,6 +811,7 @@ model Instructor {
   courseId  String
   subject   BookSubject?
   name      String       @db.VarChar(120)
+  phone     String?      @db.VarChar(20)
   isActive  Boolean      @default(true)
   sortOrder Int          @default(0)
   createdAt DateTime     @default(now())
@@ -773,6 +823,7 @@ model Instructor {
 
   @@unique([courseId, name])
   @@index([courseId, subject, sortOrder])
+  @@index([phone, isActive])
   @@map("instructors")
 }
 
@@ -789,8 +840,8 @@ model PracticeQuestionExplanationVideo {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  question   PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade, map: "pqev_question_fk")
-  instructor Instructor       @relation(fields: [instructorId], references: [id], onDelete: Cascade, map: "pqev_instructor_fk")
+  question    PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade, map: "pqev_question_fk")
+  instructor  Instructor       @relation(fields: [instructorId], references: [id], onDelete: Cascade, map: "pqev_instructor_fk")
   lessonVideo LessonVideo?     @relation(fields: [lessonVideoId], references: [id], onDelete: Cascade, map: "pqev_lesson_video_fk")
 
   @@unique([questionId, instructorId], map: "pqev_question_instructor_uq")
@@ -801,27 +852,27 @@ model PracticeQuestionExplanationVideo {
 }
 
 model LessonVideo {
-  id             String   @id @default(cuid())
-  lessonId       String
-  instructorId   String
-  youtubeVideoId String?  @db.VarChar(32)
-  provider       String   @default("youtube") @db.VarChar(20)
-  opencastEventId String? @db.VarChar(191)
-  streamingFlavor String? @db.VarChar(120)
-  durationSeconds Float?
-  originalFilePath String?  @db.VarChar(500)
-  originalFileName String?  @db.VarChar(255)
-  status          String   @default("ready") @db.VarChar(32)
-  processedAt     DateTime?
-  approvedAt      DateTime?
-  downloadAllowed Boolean  @default(true)
-  isDefault      Boolean  @default(false)
-  sortOrder      Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id               String    @id @default(cuid())
+  lessonId         String
+  instructorId     String
+  youtubeVideoId   String?   @db.VarChar(32)
+  provider         String    @default("youtube") @db.VarChar(20)
+  opencastEventId  String?   @db.VarChar(191)
+  streamingFlavor  String?   @db.VarChar(120)
+  durationSeconds  Float?
+  originalFilePath String?   @db.VarChar(500)
+  originalFileName String?   @db.VarChar(255)
+  status           String    @default("ready") @db.VarChar(32)
+  processedAt      DateTime?
+  approvedAt       DateTime?
+  downloadAllowed  Boolean   @default(true)
+  isDefault        Boolean   @default(false)
+  sortOrder        Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  instructor Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  lesson               Lesson                             @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  instructor           Instructor                         @relation(fields: [instructorId], references: [id], onDelete: Cascade)
   questionExplanations PracticeQuestionExplanationVideo[]
 
   @@unique([lessonId, instructorId])
@@ -849,6 +900,21 @@ model LessonProgress {
   @@map("lesson_progress")
 }
 
+model LessonPresentation {
+  id        String   @id @default(cuid())
+  lessonId  String
+  title     String   @db.VarChar(180)
+  fileData  Bytes    @db.LongBlob
+  fileName  String   @db.VarChar(255)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId, createdAt])
+  @@map("lesson_presentations")
+}
+
 model LessonQuestion {
   id        String   @id @default(cuid())
   userId    String
@@ -858,9 +924,9 @@ model LessonQuestion {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user   User                  @relation("LessonQuestionAuthor", fields: [userId], references: [id], onDelete: Cascade)
-  lesson Lesson                @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  answer LessonQuestionAnswer?
+  user               User                       @relation("LessonQuestionAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  lesson             Lesson                     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  answer             LessonQuestionAnswer?
   telegramDispatches TelegramQuestionDispatch[]
 
   @@index([lessonId, createdAt])
@@ -898,9 +964,9 @@ model Books {
   createdAt               DateTime    @default(now())
   updatedAt               DateTime    @updatedAt
 
-  course     AvailableCourses @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  curriculum Curriculum?      @relation(fields: [curriculumId], references: [id], onDelete: SetNull)
-  downloads  BookDownload[]
+  course       AvailableCourses     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  curriculum   Curriculum?          @relation(fields: [curriculumId], references: [id], onDelete: SetNull)
+  downloads    BookDownload[]
   storeSamples StoreProductSample[]
 
   @@index([courseId])
@@ -924,30 +990,30 @@ model FreeBook {
 }
 
 model FreeExplanation {
-  id          String   @id @default(cuid())
-  name        String   @db.VarChar(180)
-  isVisible   Boolean  @default(true)
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  lessons     FreeExplanationLesson[]
+  id        String                  @id @default(cuid())
+  name      String                  @db.VarChar(180)
+  isVisible Boolean                 @default(true)
+  sortOrder Int                     @default(0)
+  createdAt DateTime                @default(now())
+  updatedAt DateTime                @updatedAt
+  lessons   FreeExplanationLesson[]
 
   @@index([isVisible, sortOrder])
   @@map("free_explanations")
 }
 
 model FreeExplanationLesson {
-  id               String   @id @default(cuid())
+  id               String          @id @default(cuid())
   explanationId    String
-  title            String   @db.VarChar(180)
-  description      String?  @db.Text
-  opencastEventId  String?  @unique @db.VarChar(191)
-  originalFilePath String?  @db.VarChar(500)
-  originalFileName String?  @db.VarChar(255)
-  status           String   @default("waiting") @db.VarChar(20)
-  sortOrder        Int      @default(0)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  title            String          @db.VarChar(180)
+  description      String?         @db.Text
+  opencastEventId  String?         @unique @db.VarChar(191)
+  originalFilePath String?         @db.VarChar(500)
+  originalFileName String?         @db.VarChar(255)
+  status           String          @default("waiting") @db.VarChar(20)
+  sortOrder        Int             @default(0)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
   explanation      FreeExplanation @relation(fields: [explanationId], references: [id], onDelete: Cascade)
 
   @@index([explanationId, sortOrder])
@@ -969,19 +1035,19 @@ model StudySession {
 }
 
 model AppNotification {
-  id             String   @id @default(cuid())
-  titleAr        String   @db.VarChar(180)
-  titleEn        String   @db.VarChar(180)
-  bodyAr         String   @db.Text
-  bodyEn         String   @db.Text
-  targetUserId   String?  @db.VarChar(191)
-  sourceType     String   @default("manual") @db.VarChar(32)
-  sourceId       String?  @db.VarChar(191)
-  scheduledAt    DateTime @default(now())
+  id                String                  @id @default(cuid())
+  titleAr           String                  @db.VarChar(180)
+  titleEn           String                  @db.VarChar(180)
+  bodyAr            String                  @db.Text
+  bodyEn            String                  @db.Text
+  targetUserId      String?                 @db.VarChar(191)
+  sourceType        String                  @default("manual") @db.VarChar(32)
+  sourceId          String?                 @db.VarChar(191)
+  scheduledAt       DateTime                @default(now())
   dispatchClaimedAt DateTime?
-  sentAt         DateTime?
-  createdAt      DateTime @default(now())
-  recipients     NotificationRecipient[]
+  sentAt            DateTime?
+  createdAt         DateTime                @default(now())
+  recipients        NotificationRecipient[]
 
   @@unique([sourceType, sourceId, targetUserId])
   @@index([sentAt, scheduledAt, dispatchClaimedAt])
@@ -1004,29 +1070,29 @@ model NotificationRecipient {
 }
 
 model PushSubscription {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   userId         String
-  endpointHash   String   @unique @db.Char(64)
-  endpoint       String   @db.Text
-  p256dh         String   @db.VarChar(255)
-  auth           String   @db.VarChar(255)
+  endpointHash   String    @unique @db.Char(64)
+  endpoint       String    @db.Text
+  p256dh         String    @db.VarChar(255)
+  auth           String    @db.VarChar(255)
   expirationTime DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("push_subscriptions")
 }
 
 model LessonAvailabilitySubscription {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   userId     String
   lessonId   String
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
   notifiedAt DateTime?
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson     Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
   @@unique([userId, lessonId])
   @@index([lessonId, notifiedAt])
@@ -1067,48 +1133,48 @@ model PendingRegistration {
 }
 
 model PasswordResetChallenge {
-  phone      String    @id @db.VarChar(32)
-  expiresAt  DateTime
-  verifiedAt DateTime?
+  phone       String    @id @db.VarChar(32)
+  expiresAt   DateTime
+  verifiedAt  DateTime?
   otpVerified Boolean   @default(false)
-  createdAt  DateTime  @default(now())
+  createdAt   DateTime  @default(now())
 
   @@index([expiresAt])
   @@map("password_reset_challenges")
 }
 
 model WeightedUniversity {
-  id           String                    @id @default(cuid())
-  nameAr       String                    @db.VarChar(120)
-  nameEn       String                    @db.VarChar(120)
-  logoMark     String?                   @db.VarChar(12)
-  logoData     Bytes?                    @db.LongBlob
-  logoMimeType String?                   @db.VarChar(50)
-  academicYear String                    @db.VarChar(40)
-  sourceUrl    String                    @db.Text
-  isActive     Boolean                   @default(true)
+  id           String                   @id @default(cuid())
+  nameAr       String                   @db.VarChar(120)
+  nameEn       String                   @db.VarChar(120)
+  logoMark     String?                  @db.VarChar(12)
+  logoData     Bytes?                   @db.LongBlob
+  logoMimeType String?                  @db.VarChar(50)
+  academicYear String?                  @db.VarChar(40)
+  sourceUrl    String?                  @db.Text
+  isActive     Boolean                  @default(true)
   rules        WeightedUniversityRule[]
-  createdAt    DateTime                  @default(now())
-  updatedAt    DateTime                  @updatedAt
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
 
   @@index([isActive, nameAr])
   @@map("weighted_universities")
 }
 
 model WeightedUniversityRule {
-  id             String             @id @default(cuid())
-  universityId   String
-  gender         String             @default("ALL") @db.VarChar(10)
-  track          String             @default("ALL") @db.VarChar(20)
-  highSchool     Float
-  qudurat        Float
-  tahsili        Float
-  step           Float              @default(0)
-  noteAr         String?            @db.Text
-  noteEn         String?            @db.Text
-  university     WeightedUniversity @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  id           String             @id @default(cuid())
+  universityId String
+  gender       String             @default("ALL") @db.VarChar(10)
+  track        String             @default("ALL") @db.VarChar(20)
+  highSchool   Float
+  qudurat      Float
+  tahsili      Float
+  step         Float              @default(0)
+  noteAr       String?            @db.Text
+  noteEn       String?            @db.Text
+  university   WeightedUniversity @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@unique([universityId, gender, track])
   @@index([universityId])
@@ -1194,23 +1260,23 @@ enum TelegramSubmissionStatus {
 }
 
 model TelegramBot {
-  id                    String          @id @default(cuid())
-  name                  String          @db.VarChar(120)
-  username              String?         @db.VarChar(64)
-  type                  TelegramBotType
-  tokenEncrypted        String          @db.Text
-  webhookSecret         String          @db.VarChar(128)
-  isActive              Boolean         @default(true)
-  courseId              String?
-  startMessage          String?         @db.Text
-  autoReplyMessage      String?         @db.Text
-  requireConfirmation   Boolean         @default(false)
-  contactTargetGroupId  String?
-  createdById           String          @db.VarChar(191)
-  createdAt             DateTime        @default(now())
-  updatedAt             DateTime        @updatedAt
+  id                   String          @id @default(cuid())
+  name                 String          @db.VarChar(120)
+  username             String?         @db.VarChar(64)
+  type                 TelegramBotType
+  tokenEncrypted       String          @db.Text
+  webhookSecret        String          @db.VarChar(128)
+  isActive             Boolean         @default(true)
+  courseId             String?
+  startMessage         String?         @db.Text
+  autoReplyMessage     String?         @db.Text
+  requireConfirmation  Boolean         @default(false)
+  contactTargetGroupId String?
+  createdById          String          @db.VarChar(191)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
 
-  course             AvailableCourses?          @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  course             AvailableCourses?           @relation(fields: [courseId], references: [id], onDelete: SetNull)
   groups             TelegramBotGroup[]
   joinGrants         TelegramBotJoinGrant[]
   questionRoutes     TelegramQuestionRoute[]
@@ -1338,13 +1404,13 @@ model TelegramContactMessage {
 }
 
 model TelegramContactPending {
-  id               String   @id @default(cuid())
-  botId            String
-  telegramUserId   String   @db.VarChar(64)
-  telegramChatId   String   @db.VarChar(64)
-  telegramMessageId String  @db.VarChar(64)
-  expiresAt        DateTime
-  createdAt        DateTime @default(now())
+  id                String   @id @default(cuid())
+  botId             String
+  telegramUserId    String   @db.VarChar(64)
+  telegramChatId    String   @db.VarChar(64)
+  telegramMessageId String   @db.VarChar(64)
+  expiresAt         DateTime
+  createdAt         DateTime @default(now())
 
   bot TelegramBot @relation(fields: [botId], references: [id], onDelete: Cascade)
 
@@ -1443,4 +1509,3 @@ model TelegramConversationState {
   @@index([expiresAt])
   @@map("telegram_conversation_states")
 }
-

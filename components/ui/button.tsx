@@ -1,7 +1,11 @@
+"use client";
+
 import * as React from "react";
+import { useFormStatus } from "react-dom";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 
+import StableButtonContent from "@/components/ui/StableButtonContent";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -247,6 +251,8 @@ function Button({
     asChild?: boolean;
   }) {
   const Comp = asChild ? Slot.Root : "button";
+  const { pending } = useFormStatus();
+  const isPending = pending && !asChild;
 
   return (
     <Comp
@@ -256,7 +262,10 @@ function Button({
       data-size={size}
       className={cn(buttonVariants({ variant, color, size, className }))}
       {...props}
-    />
+      disabled={isPending || props.disabled}
+    >
+      {asChild ? props.children : <StableButtonContent loading={isPending}>{props.children}</StableButtonContent>}
+    </Comp>
   );
 }
 

@@ -1,0 +1,3 @@
+ALTER TABLE `lessons`
+  ADD COLUMN `isVisibleInVideos` BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN `isVisibleInTests` BOOLEAN NOT NULL DEFAULT true;

@@ -113,7 +113,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ uploadId: 
   const file = await stat(uploadVideoPath(uploadId)).catch(() => null);
   // The manifest offset is the last fsync-confirmed byte. A longer partial
   // chunk is rolled back by the next PATCH, so it is never reported as saved.
-  return NextResponse.json({ id: upload.id, offset: upload.offset, fileName: upload.fileName, fileSize: upload.fileSize, state: upload.state, eventId: upload.eventId, errorCode: upload.errorCode, chunkSha256: upload.chunkSha256 ?? [], fileBytes: Math.min(file?.size ?? 0, upload.offset) }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ id: upload.id, offset: upload.offset, fileName: upload.fileName, fileSize: upload.fileSize, state: upload.state, eventId: upload.eventId, errorCode: upload.errorCode, errorDetail: upload.errorDetail, chunkSha256: upload.chunkSha256 ?? [], fileBytes: Math.min(file?.size ?? 0, upload.offset) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ uploadId: string }> }) {

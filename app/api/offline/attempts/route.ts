@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
     prisma.activatedCourses.findFirst({ where: { userId: user.id, courseId: attempt.courseId, isActive: true }, select: { id: true } }),
     prisma.availableCourses.findFirst({ where: { id: attempt.courseId, isActive: true }, select: { id: true, mockTestCurriculumGroupId: true } }),
     prisma.practiceQuestion.findMany({
-      where: { id: { in: attempt.questions.map((question) => question.questionId) } },
+      where: { id: { in: attempt.questions.map((question) => question.questionId) }, isActive: true, lesson: { isVisibleInTests: true, section: { curriculum: { courseId: attempt.courseId, isVisible: true, hasLessons: true, hasOnlineTests: true } } } },
       select: {
         id: true,
         lessonId: true,
@@ -141,7 +141,7 @@ export async function POST(request: NextRequest) {
         tx.activatedCourses.findFirst({ where: { userId: user.id, courseId: attempt.courseId, isActive: true }, select: { id: true } }),
         tx.availableCourses.findFirst({ where: { id: attempt.courseId, isActive: true }, select: { id: true, mockTestCurriculumGroupId: true } }),
         tx.practiceQuestion.findMany({
-          where: { id: { in: attempt.questions.map((question) => question.questionId) } },
+          where: { id: { in: attempt.questions.map((question) => question.questionId) }, isActive: true, lesson: { isVisibleInTests: true, section: { curriculum: { courseId: attempt.courseId, isVisible: true, hasLessons: true, hasOnlineTests: true } } } },
           select: { id: true, correctOption: true, lessonId: true, lesson: { select: { section: { select: { curriculum: { select: { courseId: true, subject: true, groupId: true } } } } } } },
         }),
       ]);

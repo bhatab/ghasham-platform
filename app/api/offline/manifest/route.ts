@@ -32,7 +32,7 @@ export async function GET() {
     prisma.practiceQuestion.findMany({
       where: {
         isActive: true,
-        lesson: { section: { curriculum: { courseId: selectedCourse.id, isVisible: true, hasLessons: true, hasOnlineTests: true } } },
+        lesson: { isVisibleInTests: true, section: { curriculum: { courseId: selectedCourse.id, isVisible: true, hasLessons: true, hasOnlineTests: true } } },
       },
       orderBy: [{ lesson: { sortOrder: "asc" } }, { sortOrder: "asc" }, { id: "asc" }],
       select: {
@@ -65,13 +65,14 @@ export async function GET() {
       INNER JOIN curricula curriculum ON curriculum.id = section.curriculumId
       WHERE curriculum.courseId = ${selectedCourse.id}
         AND curriculum.isVisible = 1 AND curriculum.hasLessons = 1 AND curriculum.hasOnlineTests = 1
+        AND lesson.isVisibleInTests = 1
         AND pq.isActive = 1
     `,
     prisma.lessonVideo.findMany({
       where: {
         provider: "opencast", status: "ready", approvedAt: { not: null }, opencastEventId: { not: null }, downloadAllowed: true,
         instructor: { isActive: true },
-        lesson: { section: { curriculum: { courseId: selectedCourse.id, isVisible: true, hasLessons: true, hasExplanations: true } } },
+        lesson: { isVisibleInVideos: true, section: { curriculum: { courseId: selectedCourse.id, isVisible: true, hasLessons: true, hasExplanations: true } } },
       },
       orderBy: [{ lesson: { section: { curriculum: { subject: "asc" } } } }, { lesson: { section: { sortOrder: "asc" } } }, { lesson: { sortOrder: "asc" } }, { createdAt: "asc" }],
       select: {

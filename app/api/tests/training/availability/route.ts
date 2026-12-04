@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
   const allowedLessons = await prisma.lesson.findMany({
     where: {
       id: { in: lessonIds },
+      isVisibleInTests: true,
       section: {
         curriculum: {
           courseId: selectedCourse.id,

@@ -76,6 +76,8 @@ export async function renameLesson(formData: FormData): Promise<void> {
   const title = String(formData.get("title") ?? "").trim().slice(0, 180);
   const rawStart = String(formData.get("bookPageStart") ?? "").trim();
   const rawEnd = String(formData.get("bookPageEnd") ?? "").trim();
+  const isVisibleInVideos = formData.getAll("isVisibleInVideos").includes("true");
+  const isVisibleInTests = formData.getAll("isVisibleInTests").includes("true");
   const bookPageStart = rawStart ? Number(rawStart) : null;
   const bookPageEnd = rawEnd ? Number(rawEnd) : null;
   if ((bookPageStart !== null && (!Number.isInteger(bookPageStart) || bookPageStart < 1)) || (bookPageEnd !== null && (!Number.isInteger(bookPageEnd) || bookPageEnd < 1))) return;
@@ -84,7 +86,7 @@ export async function renameLesson(formData: FormData): Promise<void> {
   if (!lesson || lesson.section.curriculum.lessonsSourceId || !title) return;
   const guard = await getAdminCourseActor(lesson.section.curriculum.courseId, { permission: "COURSES_EDIT" });
   if (!guard) return;
-  await prisma.lesson.update({ where: { id: lessonId }, data: { title, bookPageStart, bookPageEnd } });
+  await prisma.lesson.update({ where: { id: lessonId }, data: { title, bookPageStart, bookPageEnd, isVisibleInVideos, isVisibleInTests } });
   refreshCurriculumPaths(lesson.section.curriculum.courseId, lesson.section.curriculumId);
 }
 

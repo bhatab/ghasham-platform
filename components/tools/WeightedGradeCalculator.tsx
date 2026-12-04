@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Calculator, ExternalLink, RotateCcw } from "lucide-react";
+import { Building2, Calculator, RotateCcw } from "lucide-react";
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -10,7 +10,7 @@ type GradeKey = "highSchool" | "qudurat" | "tahsili" | "step";
 type GradeState = Record<GradeKey, string>;
 type WeightState = Record<GradeKey, number>;
 type Rule = { gender: string; track: string; highSchool: number; qudurat: number; tahsili: number; step: number; noteAr: string | null; noteEn: string | null };
-type University = { id: string; nameAr: string; nameEn: string; logoUrl: string | null; academicYear: string; sourceUrl: string; rules: Rule[] };
+type University = { id: string; nameAr: string; nameEn: string; logoUrl: string | null; rules: Rule[] };
 
 const defaults: WeightState = { highSchool: 30, qudurat: 30, tahsili: 40, step: 0 };
 const withStepDefaults: WeightState = { highSchool: 30, qudurat: 30, tahsili: 30, step: 10 };
@@ -27,14 +27,14 @@ export default function WeightedGradeCalculator({ universities, preferredGender 
   const [weights, setWeights] = useState<WeightState>(defaults);
   const [stepEnabled, setStepEnabled] = useState(false);
   const [selectedUniversityId, setSelectedUniversityId] = useState("");
-  const [gender, setGender] = useState<"ALL" | "MALE" | "FEMALE">(preferredGender === "male" ? "MALE" : preferredGender === "female" ? "FEMALE" : "ALL");
+  const initialGender = preferredGender === "male" ? "MALE" : preferredGender === "female" ? "FEMALE" : "UNSELECTED";
+  const [gender, setGender] = useState<"UNSELECTED" | "MALE" | "FEMALE">(initialGender);
   const [track, setTrack] = useState("SCIENCE");
 
   const selectedUniversity = universities.find((item) => item.id === selectedUniversityId) ?? null;
-  const matchingRules = selectedUniversity?.rules.filter((rule) => rule.gender === gender) ?? [];
-  const profileRule = matchingRules.find((rule) => rule.track === track) ?? matchingRules.find((rule) => rule.track === "ALL") ?? selectedUniversity?.rules.find((rule) => rule.gender === "ALL" && rule.track === "ALL");
+  const matchingRules = selectedUniversity?.rules.filter((rule) => rule.gender === gender || rule.gender === "ALL") ?? [];
+  const profileRule = gender === "UNSELECTED" ? undefined : matchingRules.find((rule) => rule.gender === gender && rule.track === track) ?? matchingRules.find((rule) => rule.gender === gender && rule.track === "ALL") ?? matchingRules.find((rule) => rule.gender === "ALL" && (rule.track === track || rule.track === "ALL"));
   const activeWeights: WeightState = profileRule ? { highSchool: profileRule.highSchool, qudurat: profileRule.qudurat, tahsili: profileRule.tahsili, step: profileRule.step } : weights;
-  const genderOptions = [...new Set(selectedUniversity?.rules.map((rule) => rule.gender) ?? [])];
   const trackOptions = [...new Set(matchingRules.map((rule) => rule.track))];
 
   const activeKeys = useMemo(() => (["highSchool", "qudurat", "tahsili", ...((profileRule ? profileRule.step > 0 : stepEnabled) ? ["step"] : [])] as GradeKey[]), [stepEnabled, profileRule]);
@@ -55,7 +55,7 @@ export default function WeightedGradeCalculator({ universities, preferredGender 
     setStepEnabled(false);
     setWeights(defaults);
     setSelectedUniversityId("");
-    setGender(preferredGender === "male" ? "MALE" : preferredGender === "female" ? "FEMALE" : "ALL");
+    setGender(initialGender);
     setTrack("SCIENCE");
   };
 
@@ -69,15 +69,15 @@ export default function WeightedGradeCalculator({ universities, preferredGender 
         <div className="border-b border-border p-4 sm:p-5">
           <h3 className="mb-3 text-sm font-black">{t("universitiesTitle")}</h3>
           <div className="grid gap-2 sm:grid-cols-2">
-            {universities.map((university) => <button key={university.id} type="button" aria-pressed={selectedUniversityId === university.id} onClick={() => { setSelectedUniversityId(university.id); setGender(preferredGender === "male" ? "MALE" : preferredGender === "female" ? "FEMALE" : "ALL"); setTrack("SCIENCE"); }} className={`flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-start transition ${selectedUniversityId === university.id ? "border-brand bg-brand/5 ring-2 ring-brand/10" : "border-border bg-background hover:border-brand/40"}`}>
+            {universities.map((university) => <button key={university.id} type="button" aria-pressed={selectedUniversityId === university.id} onClick={() => { setSelectedUniversityId(university.id); setGender(initialGender); const candidates = university.rules.filter((rule) => rule.gender === initialGender || rule.gender === "ALL"); setTrack(candidates.find((rule) => rule.track === "SCIENCE")?.track ?? candidates.find((rule) => rule.track === "ALL")?.track ?? candidates[0]?.track ?? "ALL"); }} className={`flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-start transition ${selectedUniversityId === university.id ? "border-brand bg-brand/5 ring-2 ring-brand/10" : "border-border bg-background hover:border-brand/40"}`}>
               {university.logoUrl ? <Image src={university.logoUrl} alt={university.nameAr} width={44} height={44} unoptimized className="size-11 shrink-0 rounded-xl border border-border bg-white object-contain p-1" /> : <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><Building2 className="size-5" /></span>}<span className="min-w-0 flex-1"><span className="block truncate text-sm font-black">{university.nameAr}</span><span className="block truncate text-[11px] text-muted-foreground">{university.nameEn}</span></span>
             </button>)}
             <button type="button" aria-pressed={!selectedUniversityId} onClick={() => setSelectedUniversityId("")} className={`flex min-h-16 items-center gap-3 rounded-2xl border p-3 text-start transition ${!selectedUniversityId ? "border-brand bg-brand/5 ring-2 ring-brand/10" : "border-border bg-background hover:border-brand/40"}`}><span className="grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground"><Calculator className="size-5"/></span><span className="text-sm font-black">{t("customWeights")}</span></button>
           </div>
           {selectedUniversity && <div className="mt-4 grid gap-3 rounded-2xl border border-border bg-background p-4 sm:grid-cols-2">
-            {genderOptions.some((value) => value !== "ALL") && <label className="grid gap-1.5 text-xs font-black text-muted-foreground">{t("admissionGender")}<SelectMenu value={gender} onValueChange={(value) => { const nextGender = value as "ALL" | "MALE" | "FEMALE"; setGender(nextGender); const candidates = selectedUniversity?.rules.filter((rule) => rule.gender === nextGender) ?? []; const firstTrack = candidates.find((rule) => rule.track === "SCIENCE")?.track ?? candidates.find((rule) => rule.track === "ALL")?.track ?? candidates[0]?.track; setTrack(firstTrack ?? "ALL"); }} options={[{ value: "ALL", label: t("selectGender") }, { value: "MALE", label: t("male") }, { value: "FEMALE", label: t("female") }]} ariaLabel={t("admissionGender")}/></label>}
+            <label className="grid gap-1.5 text-xs font-black text-muted-foreground">{t("admissionGender")}<SelectMenu value={gender} onValueChange={(value) => { const nextGender = value as "UNSELECTED" | "MALE" | "FEMALE"; setGender(nextGender); const candidates = selectedUniversity?.rules.filter((rule) => rule.gender === nextGender || rule.gender === "ALL") ?? []; const firstTrack = candidates.find((rule) => rule.gender === nextGender && rule.track === "SCIENCE")?.track ?? candidates.find((rule) => rule.track === "ALL")?.track ?? candidates[0]?.track; setTrack(firstTrack ?? "ALL"); }} options={[{ value: "UNSELECTED", label: t("selectGender") }, { value: "MALE", label: t("male") }, { value: "FEMALE", label: t("female") }]} ariaLabel={t("admissionGender")}/></label>
             {trackOptions.length > 1 && <label className="grid gap-1.5 text-xs font-black text-muted-foreground">{t("admissionTrack")}<SelectMenu value={track} onValueChange={setTrack} options={trackOptions.map((value) => ({ value, label: t(value === "SCIENCE" ? "scienceTrack" : value === "GENERAL" ? "generalTrack" : value === "MEDICAL" ? "medicalTrack" : value === "ENGINEERING" ? "engineeringTrack" : "allTracks") }))} ariaLabel={t("admissionTrack")}/></label>}
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground sm:col-span-2"><span>{t("admissionYear")}: {selectedUniversity.academicYear}</span><a href={selectedUniversity.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-brand hover:underline">{t("officialSource")}<ExternalLink className="size-3"/></a></div>
+            {gender === "UNSELECTED" && <p className="text-xs leading-6 text-amber-700 dark:text-amber-400 sm:col-span-2">{t("selectGender")}</p>}
             {profileRule?.noteAr && <p className="text-xs leading-6 text-muted-foreground sm:col-span-2">{profileRule.noteAr}</p>}
             {!profileRule && <p className="text-xs leading-6 text-amber-700 dark:text-amber-400 sm:col-span-2">{t("chooseUniversityTrack")}</p>}
           </div>}

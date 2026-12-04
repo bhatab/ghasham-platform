@@ -7,6 +7,8 @@ import { getLocale } from "next-intl/server";
 import { CheckoutPanel } from "@/components/store/CheckoutPanel";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { resolveStorePrice } from "@/lib/store-pricing";
+import { storeAccessNotice } from "@/lib/store-access-notice";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -19,16 +21,20 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function StoreCheckoutPage({ params }: { params: Promise<{ shortCode: string }> }) {
   const [{ shortCode: rawCode }, locale, user] = await Promise.all([params, getLocale(), getCurrentUser()]);
   const shortCode = decodeURIComponent(rawCode).toUpperCase();
+  const now = new Date();
   const product = await prisma.storeProduct.findFirst({
-    where: { isPublished: true, course: { shortCode, isActive: true } },
+    where: { isPublished: true, OR: [{ unpublishAt: null }, { unpublishAt: { gt: now } }], course: { shortCode, isActive: true } },
     select: {
       courseId: true, titleAr: true, titleEn: true, priceHalalas: true, existingStudentPriceHalalas: true, compareAtHalalas: true,
       coverMimeType: true, id: true, updatedAt: true,
+      accessEndMode: true, accessEndAt: true, accessCanBeExtended: true,
+      audiencePrices: { select: { audienceCourseId: true, priceHalalas: true, compareAtHalalas: true } },
     },
   });
   if (!product) notFound();
-  const hasOtherCourse = user ? Boolean(await prisma.activatedCourses.findFirst({ where: { userId: user.id, isActive: true, courseId: { not: product.courseId } }, select: { id: true } })) : false;
-  const currentPrice = hasOtherCourse && product.existingStudentPriceHalalas !== null ? product.existingStudentPriceHalalas : product.priceHalalas;
+  const activeCourses = user ? await prisma.activatedCourses.findMany({ where: { userId: user.id, isActive: true }, select: { courseId: true } }) : [];
+  const resolvedPrice = resolveStorePrice(product, activeCourses.map((course) => course.courseId));
+  const currentPrice = resolvedPrice.priceHalalas;
   const english = locale !== "ar";
   return <main className="min-h-[70vh] bg-background px-5 py-10 sm:py-14">
     <div className="mx-auto max-w-5xl">
@@ -40,7 +46,8 @@ export default async function StoreCheckoutPage({ params }: { params: Promise<{ 
         title={english ? product.titleEn : product.titleAr}
         cover={product.coverMimeType ? "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime() : null}
         priceHalalas={currentPrice}
-        compareAtHalalas={product.compareAtHalalas}
+        compareAtHalalas={resolvedPrice.compareAtHalalas}
+        accessMessage={storeAccessNotice(product.accessEndMode, product.accessEndAt, product.accessCanBeExtended, locale)}
         isSignedIn={Boolean(user && !user.isAdmin && user.permissions === "0")}
       />
     </div>

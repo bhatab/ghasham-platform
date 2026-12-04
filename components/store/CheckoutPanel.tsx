@@ -12,8 +12,8 @@ function price(halalas: number, locale: string) {
   return <span dir="ltr" className="inline-flex items-baseline gap-1"><span>{(halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span><span aria-label={locale === "ar" ? "ريال سعودي" : "Saudi riyal"}>{"\uE900"}</span></span>;
 }
 
-export function CheckoutPanel({ locale, shortCode, title, cover, priceHalalas, compareAtHalalas, isSignedIn }: {
-  locale: string; shortCode: string; title: string; cover: string | null; priceHalalas: number; compareAtHalalas: number | null; isSignedIn: boolean;
+export function CheckoutPanel({ locale, shortCode, title, cover, priceHalalas, compareAtHalalas, accessMessage, isSignedIn }: {
+  locale: string; shortCode: string; title: string; cover: string | null; priceHalalas: number; compareAtHalalas: number | null; accessMessage: string | null; isSignedIn: boolean;
 }) {
   const [coupon, setCoupon] = useState("");
   const [quote, setQuote] = useState<StoreQuote | null>(null);
@@ -42,6 +42,7 @@ export function CheckoutPanel({ locale, shortCode, title, cover, priceHalalas, c
         </div>
         <div className="min-w-0 flex-1"><p className="text-xs font-black text-brand">{shortCode}</p><h3 className="mt-1 font-black leading-6">{title}</h3><p className="mt-3 text-xs text-muted-foreground">{english ? "Digital educational content" : "محتوى تعليمي رقمي"}</p></div>
       </div>
+      {accessMessage && <p className="mt-3 rounded-xl border border-brand/15 bg-brand/[0.04] px-3 py-2 text-xs font-semibold leading-6 text-muted-foreground">{accessMessage}</p>}
       <div className="mt-5 space-y-3 border-t border-border pt-4 text-sm">
         {compareAtHalalas && compareAtHalalas > priceHalalas && <div className="flex justify-between gap-4 text-muted-foreground"><span>{english ? "Regular price" : "السعر قبل الخصم"}</span><del>{price(compareAtHalalas, locale)}</del></div>}
         <div className="flex justify-between gap-4"><span>{english ? "Product price" : "سعر المنتج"}</span><span className="font-bold">{price(priceHalalas, locale)}</span></div>

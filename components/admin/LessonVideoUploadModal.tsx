@@ -8,7 +8,7 @@ import { Check, CircleX, Eye, LoaderCircle, Scissors, UploadCloud, X } from "luc
 import { AdminModal } from "@/components/admin/AdminModal";
 import { Button } from "@/components/ui/button";
 
-type Upload = { id: string; fileName: string; fileSize: number; offset: number; chunkSha256?: string[]; state: "uploading" | "processing" | "ready" | "failed"; eventId: string | null; errorCode?: string };
+type Upload = { id: string; fileName: string; fileSize: number; offset: number; chunkSha256?: string[]; state: "uploading" | "processing" | "ready" | "failed"; eventId: string | null; errorCode?: string; errorDetail?: string };
 const CHUNK_SIZE = 8 * 1024 * 1024;
 const formatSize = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 async function jsonResponse(response: Response) {
@@ -61,12 +61,13 @@ export function LessonVideoUploadModal({ lessonId, instructorId, freeExplanation
       if (!active || !response?.ok) return;
       const body = await response.json() as Upload;
       setUpload(body);
+      if (body.state === "failed") setError([body.errorCode, body.errorDetail].filter(Boolean).join(" · ") || t("videoUploadFailed"));
       if (body.state === "ready") router.refresh();
     };
     void check();
     const timer = window.setInterval(() => void check(), 8000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [upload?.id, upload?.state, router]);
+  }, [upload?.id, upload?.state, router, t]);
 
   const sendChunk = (id: string, offset: number, chunk: Blob) => new Promise<{ offset: number; checksum: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -145,7 +146,7 @@ export function LessonVideoUploadModal({ lessonId, instructorId, freeExplanation
       const body = await jsonResponse(response) as unknown as Upload & { error?: string };
       if (!response.ok) throw new Error(body.error || "OPENCAST_INGEST_FAILED");
       setUpload(body);
-    } catch { setError(t("videoUploadFailed")); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t("videoUploadFailed")); }
     finally { setBusy(false); }
   };
 

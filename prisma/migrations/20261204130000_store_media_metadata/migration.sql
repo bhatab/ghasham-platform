@@ -1,0 +1,9 @@
+ALTER TABLE `store_product_media`
+  MODIFY COLUMN `imageData` LONGBLOB NULL,
+  MODIFY COLUMN `imageMimeType` VARCHAR(40) NULL,
+  ADD COLUMN `studentName` VARCHAR(180) NULL,
+  ADD COLUMN `reviewTextAr` TEXT NULL,
+  ADD COLUMN `reviewTextEn` TEXT NULL,
+  ADD COLUMN `rating` INTEGER NULL,
+  ADD COLUMN `examType` VARCHAR(20) NULL,
+  ADD COLUMN `score` INTEGER NULL;

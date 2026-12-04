@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
           where: {
             question: {
               isActive: true,
-              lesson: { section: { curriculum: { courseId: selectedCourse.id } } },
+              lesson: { isVisibleInTests: true, section: { curriculum: { courseId: selectedCourse.id, isVisible: true, hasOnlineTests: true } } },
             },
           },
           select: {
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
         subject: true,
         sections: {
           select: {
-            lessons: { select: { id: true } },
+            lessons: { where: { isVisibleInTests: true }, select: { id: true } },
           },
         },
       },

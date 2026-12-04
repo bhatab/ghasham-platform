@@ -5,6 +5,8 @@ import { Storefront, type StoreProductView } from "@/components/store/Storefront
 import prisma from "@/lib/prisma";
 import { siteConfig } from "@/lib/site-config";
 import { getCurrentUser } from "@/lib/auth";
+import { resolveStorePrice } from "@/lib/store-pricing";
+import { storeAccessNotice } from "@/lib/store-access-notice";
 
 export const metadata: Metadata = {
   title: { default: "المتجر التعليمي", template: "%s | منصة أ. غشام التعليمية" },
@@ -12,18 +14,20 @@ export const metadata: Metadata = {
 };
 
 export default async function StorePage() {
+  const now = new Date();
   const [locale, products, user] = await Promise.all([
     getLocale(),
     prisma.storeProduct.findMany({
-      where: { isPublished: true, course: { isActive: true } },
+      where: { isPublished: true, OR: [{ unpublishAt: null }, { unpublishAt: { gt: now } }], course: { isActive: true } },
       orderBy: [{ course: { shortCode: "desc" } }, { updatedAt: "desc" }],
       select: {
         id: true, courseId: true, titleAr: true, titleEn: true, subtitleAr: true, subtitleEn: true,
         descriptionAr: true, descriptionEn: true, bookCount: true, priceHalalas: true, existingStudentPriceHalalas: true,
-        compareAtHalalas: true, coverMimeType: true,
+        compareAtHalalas: true, coverMimeType: true, accessEndMode: true, accessEndAt: true, accessCanBeExtended: true,
+        audiencePrices: { select: { audienceCourseId: true, priceHalalas: true, compareAtHalalas: true } },
         updatedAt: true,
         features: { orderBy: { sortOrder: "asc" }, select: { labelAr: true, labelEn: true } },
-        media: { where: { isVisible: true }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }], select: { id: true, kind: true, titleAr: true, titleEn: true } },
+        media: { where: { isVisible: true }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }], select: { id: true, kind: true, titleAr: true, titleEn: true, studentName: true, reviewTextAr: true, reviewTextEn: true, rating: true, examType: true, score: true, imageMimeType: true } },
         samples: { orderBy: { sortOrder: "asc" }, select: { id: true, pageLimit: true, coverMimeType: true, book: { select: { title: true, subject: true } } } },
         course: {
           select: {
@@ -39,21 +43,21 @@ export default async function StorePage() {
   const english = locale !== "ar";
   const activeCourseIds = user ? new Set((await prisma.activatedCourses.findMany({ where: { userId: user.id, isActive: true }, select: { courseId: true } })).map((entry) => entry.courseId)) : new Set<string>();
   const viewProducts: StoreProductView[] = products.map((product) => ({
+    ...resolveStorePrice(product, activeCourseIds),
     id: product.id,
     shortCode: product.course.shortCode,
     title: english ? product.titleEn : product.titleAr,
     subtitle: english ? product.subtitleEn : product.subtitleAr,
     description: english ? product.descriptionEn : product.descriptionAr,
     bookCount: product.bookCount,
-    priceHalalas: [...activeCourseIds].some((id) => id !== product.courseId) && product.existingStudentPriceHalalas !== null ? product.existingStudentPriceHalalas : product.priceHalalas,
-    compareAtHalalas: product.compareAtHalalas,
+    accessMessage: storeAccessNotice(product.accessEndMode, product.accessEndAt, product.accessCanBeExtended, locale),
     cover: product.coverMimeType ? "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime() : null,
     features: product.features.map((feature) => english ? feature.labelEn : feature.labelAr),
     books: product.course.books.map((book) => ({ subject: book.subject, title: book.title, curriculum: book.curriculum?.name ?? null })),
     samples: product.samples.map((sample) => ({ id: sample.id, title: sample.book.title, subject: sample.book.subject, pageLimit: sample.pageLimit, cover: sample.coverMimeType ? `/api/store/samples/${sample.id}/cover` : null })),
     instructors: product.course.instructors.map((instructor) => ({ name: instructor.name, subject: instructor.subject })),
-    testimonials: product.media.filter((item) => item.kind === "TESTIMONIAL").map((item) => ({ id: item.id, src: "/api/store/media/" + item.id, title: english ? item.titleEn ?? "" : item.titleAr ?? "" })),
-    scores: product.media.filter((item) => item.kind === "STUDENT_SCORE").map((item) => ({ id: item.id, src: "/api/store/media/" + item.id, title: english ? item.titleEn ?? "" : item.titleAr ?? "" })),
+    testimonials: product.media.filter((item) => item.kind === "TESTIMONIAL").map((item) => ({ id: item.id, src: item.imageMimeType ? "/api/store/media/" + item.id : null, title: [item.studentName, item.rating ? "★".repeat(item.rating) : "", english ? item.reviewTextEn || item.reviewTextAr : item.reviewTextAr].filter(Boolean).join(" · ") || (english ? item.titleEn ?? "" : item.titleAr ?? "") })),
+    scores: product.media.filter((item) => item.kind === "STUDENT_SCORE").map((item) => ({ id: item.id, src: "/api/store/media/" + item.id, title: "", square: true, alt: `${item.examType === "EARLY" ? (english ? "Early Tahsili" : "تحصيلي مبكر") : (english ? "Standard Tahsili" : "تحصيلي اعتيادي")} ${item.score ?? ""}` })),
   }));
   return <Storefront
     products={viewProducts}

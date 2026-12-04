@@ -131,6 +131,7 @@ export async function GET(
       select: {
         id: true,
         title: true,
+        subject: true,
         courseId: true,
         filePath: true,
         isVisible: true,
@@ -184,8 +185,12 @@ export async function GET(
       "BOOKS_VIEW",
       "FILES_VIEW",
     ]);
+  const teacherAccess = Boolean(await prisma.instructor.findFirst({
+    where: { phone: user.phone, courseId: book.courseId, subject: book.subject, isActive: true },
+    select: { id: true },
+  }));
   const courseAccess =
-    hasAdminPermission ||
+    hasAdminPermission || teacherAccess ||
     Boolean(
       await prisma.activatedCourses.findFirst({
         where: {
@@ -223,7 +228,7 @@ export async function GET(
   }
   if (!book.filePath) return errorResponse("BOOK_UNAVAILABLE", 404);
   if (
-    !hasAdminPermission &&
+    !hasAdminPermission && !teacherAccess &&
     (!book.curriculum ||
       !book.isVisible ||
       !book.curriculum.isVisible ||
@@ -317,15 +322,8 @@ export async function GET(
           personalizedPdf: extension === ".pdf",
           requestedAt: download.createdAt.toISOString(),
         }),
-        awardXpOnce({
-          userId: user.id,
-          courseId: book.courseId,
-          sourceType: XP_SOURCE.bookAccess,
-          sourceId: book.id,
-          xp: 8,
-          metadata: { bookId: book.id },
-        }),
       ]);
+      if (!teacherAccess) await awardXpOnce({ userId: user.id, courseId: book.courseId, sourceType: XP_SOURCE.bookAccess, sourceId: book.id, xp: 8, metadata: { bookId: book.id } });
     });
     return new NextResponse(body, {
       headers: {

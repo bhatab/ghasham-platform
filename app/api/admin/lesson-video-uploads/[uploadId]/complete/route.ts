@@ -5,12 +5,13 @@ import { promisify } from "node:util";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import path from "node:path";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { readVideoUpload, uploadVideoPath, writeVideoUpload } from "@/lib/admin-video-uploads";
 import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { logEvent } from "@/lib/logger";
 
 export const maxDuration = 3600;
 const execFileAsync = promisify(execFile);
@@ -41,6 +42,50 @@ function multipartStream(fields: Array<[string, string]>, filePath: string, file
     yield Buffer.from(`\r\n--${boundary}--\r\n`);
   }
   return generate();
+}
+
+async function sendToOpencast(args: { upload: Awaited<ReturnType<typeof readVideoUpload>> & {}; filePath: string; fileName: string; fileSize: number; lessonTitle: string | null; creator: string; apiBase: string; username: string; password: string }) {
+  const { upload, filePath, fileName, fileSize, lessonTitle, creator, apiBase, username, password } = args;
+  const endpoint = new URL("ingest/addMediaPackage/schedule-and-upload", apiBase.endsWith("/") ? apiBase : `${apiBase}/`);
+  const boundary = `----ghasham-${crypto.randomUUID().replaceAll("-", "")}`;
+  const fields: Array<[string, string]> = [
+    ["title", lessonTitle ?? upload.fileName.replace(/\.[^.]+$/, "").slice(0, 180)],
+    ["creator", creator],
+    ["identifier", upload.eventId!],
+    ["flavor", "presenter/source"],
+    ["straightToPublishing", "true"],
+  ];
+  const prefixBytes = fields.reduce((sum, [name, value]) => sum + Buffer.byteLength(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`), 0)
+    + Buffer.byteLength(`--${boundary}\r\nContent-Disposition: form-data; name="BODY"; filename="${fileName.replace(/["\\\r\n]/g, "_")}\"\r\nContent-Type: application/octet-stream\r\n\r\n`)
+    + Buffer.byteLength(`\r\n--${boundary}--\r\n`);
+  try {
+    const streamBody = Readable.toWeb(Readable.from(multipartStream(fields, filePath, fileName, boundary)));
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`,
+        "Content-Type": `multipart/form-data; boundary=${boundary}`,
+        "Content-Length": String(fileSize + prefixBytes),
+        Accept: "application/xml, text/xml",
+      },
+      body: streamBody as unknown as BodyInit,
+      duplex: "half",
+      signal: AbortSignal.timeout(60 * 60 * 1000),
+      cache: "no-store",
+    } as RequestInit & { duplex: "half" });
+    const responseText = await response.text();
+    if (!response.ok) {
+      const detail = responseText.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
+      await writeVideoUpload({ ...upload, state: "failed", errorCode: `OPENCAST_INGEST_${response.status}`, errorDetail: detail || `OpenCast returned HTTP ${response.status}`, updatedAt: new Date().toISOString() });
+      await logEvent("ADMIN_LESSON_VIDEO_INGEST_FAILED", { uploadId: upload.id, status: response.status, detail });
+      return;
+    }
+    await writeVideoUpload({ ...upload, state: "processing", errorCode: undefined, errorDetail: undefined, updatedAt: new Date().toISOString() });
+  } catch (error) {
+    const detail = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 400) : String(error).slice(0, 400);
+    await writeVideoUpload({ ...upload, state: "failed", errorCode: "OPENCAST_UNREACHABLE", errorDetail: detail, updatedAt: new Date().toISOString() }).catch(() => undefined);
+    await logEvent("ADMIN_LESSON_VIDEO_INGEST_FAILED", { uploadId: upload.id, error: detail }).catch(() => undefined);
+  }
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ uploadId: string }> }) {
@@ -104,47 +149,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ upl
       if (check.status !== 404) return NextResponse.json({ error: "VIDEO_SERVICE_UNAVAILABLE", reference: upload.id }, { status: 503 });
     } catch { return NextResponse.json({ error: "VIDEO_SERVICE_UNAVAILABLE", reference: upload.id }, { status: 503 }); }
   }
-  const endpoint = new URL(`ingest/addMediaPackage/schedule-and-upload`, apiBase.endsWith("/") ? apiBase : `${apiBase}/`);
-  const boundary = `----ghasham-${crypto.randomUUID().replaceAll("-", "")}`;
-  const fields: Array<[string, string]> = [
-    ["title", lessonTitle ?? upload.fileName.replace(/\.[^.]+$/, "").slice(0, 180)],
-    ["creator", [user.firstName, user.lastName].filter(Boolean).join(" ") || instructor.name],
-    ["identifier", eventId],
-    ["flavor", "presenter/source"],
-    // This workflow parameter publishes admin-managed content without the
-    // teacher approval step. The event is still hidden from students until
-    // workflow completion is verified below.
-    ["straightToPublishing", "true"],
-  ];
-  const prefixBytes = fields.reduce((sum, [name, value]) => sum + Buffer.byteLength(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`), 0)
-    + Buffer.byteLength(`--${boundary}\r\nContent-Disposition: form-data; name="BODY"; filename="${upload.fileName.replace(/["\\\r\n]/g, "_")}"\r\nContent-Type: application/octet-stream\r\n\r\n`)
-    + Buffer.byteLength(`\r\n--${boundary}--\r\n`);
-  const streamBody = Readable.toWeb(Readable.from(multipartStream(fields, mediaPath, mediaName, boundary)));
-  try {
-    const init = {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`,
-        "Content-Type": `multipart/form-data; boundary=${boundary}`,
-        "Content-Length": String(mediaInfo.size + prefixBytes),
-        Accept: "application/xml, text/xml",
-      },
-      body: streamBody as unknown as BodyInit,
-      duplex: "half",
-      signal: AbortSignal.timeout(60 * 60 * 1000),
-      cache: "no-store",
-    } as RequestInit & { duplex: "half" };
-    const response = await fetch(endpoint, init);
-    const responseText = await response.text();
-    if (!response.ok) return NextResponse.json({ error: "OPENCAST_INGEST_FAILED", status: response.status, reference: upload.id }, { status: 502 });
-    const updated = { ...upload, state: "processing" as const, eventId, updatedAt: new Date().toISOString() };
-    await writeVideoUpload(updated);
-    return NextResponse.json({ id: upload.id, state: "processing", eventId, workflowAccepted: /workflow|mediapackage/i.test(responseText) }, { status: 202, headers: { "Cache-Control": "no-store" } });
-  } catch {
-    // Keep the complete, fsync-confirmed upload so the administrator can
-    // retry after a transient outage without choosing and uploading the file
-    // again. A stable identifier lets Opencast reject a duplicate ingest.
-    await writeVideoUpload({ ...upload, eventId, updatedAt: new Date().toISOString() });
-    return NextResponse.json({ error: "OPENCAST_UNREACHABLE", reference: upload.id }, { status: 503 });
-  }
+  const queued = { ...upload, eventId, state: "processing" as const, updatedAt: new Date().toISOString() };
+  await writeVideoUpload(queued);
+  after(() => sendToOpencast({ upload: queued, filePath: mediaPath, fileName: mediaName, fileSize: mediaInfo.size, lessonTitle, creator: [user.firstName, user.lastName].filter(Boolean).join(" ") || instructor.name, apiBase, username, password }));
+  return NextResponse.json({ id: upload.id, state: "processing", eventId }, { status: 202, headers: { "Cache-Control": "no-store" } });
 }
