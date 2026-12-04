@@ -10,14 +10,20 @@ import { adminVideoUploadRoot } from "@/lib/admin-video-uploads";
 let keysPromise: Promise<{ publicKey: string; privateKey: string }> | null = null;
 async function getKeys() {
   if (!keysPromise) keysPromise = (async () => {
-    const keyPath = path.join(path.dirname(adminVideoUploadRoot), "web-push-vapid.json");
-    try { return JSON.parse(await readFile(keyPath, "utf8")) as { publicKey: string; privateKey: string }; }
-    catch {
-      const keys = webpush.generateVAPIDKeys();
-      await mkdir(path.dirname(keyPath), { recursive: true, mode: 0o700 });
-      await writeFile(keyPath, JSON.stringify(keys), { mode: 0o600, flag: "wx" }).catch(async () => undefined);
-      return JSON.parse(await readFile(keyPath, "utf8")) as typeof keys;
+    const legacyPath = path.join(path.dirname(adminVideoUploadRoot), "web-push-vapid.json");
+    const keyPath = path.join(adminVideoUploadRoot, "web-push-vapid.json");
+    for (const candidate of [legacyPath, keyPath]) {
+      try { return JSON.parse(await readFile(candidate, "utf8")) as { publicKey: string; privateKey: string }; }
+      catch (error) {
+        if (!error || typeof error !== "object" || !("code" in error) || error.code !== "ENOENT") throw error;
+      }
     }
+    const keys = webpush.generateVAPIDKeys();
+    await mkdir(adminVideoUploadRoot, { recursive: true, mode: 0o700 });
+    await writeFile(keyPath, JSON.stringify(keys), { mode: 0o600, flag: "wx" }).catch((error: unknown) => {
+      if (!error || typeof error !== "object" || !("code" in error) || error.code !== "EEXIST") throw error;
+    });
+    return JSON.parse(await readFile(keyPath, "utf8")) as typeof keys;
   })();
   return keysPromise;
 }

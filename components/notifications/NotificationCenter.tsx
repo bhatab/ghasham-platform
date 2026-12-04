@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 
 type Item = { id: string; title: string; body: string; read: boolean; createdAt: string };
@@ -10,6 +10,8 @@ function decodeKey(value: string) { const padded = value + "=".repeat((4 - value
 
 export function NotificationCenter() {
   const t = useTranslations("Notifications");
+  const locale = useLocale();
+  const formatDate = (value: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-SA-u-ca-gregory" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(new Date(value));
   const [items, setItems] = useState<Item[]>([]);
   const [pushState, setPushState] = useState("loading");
   useEffect(() => {
@@ -19,11 +21,15 @@ export function NotificationCenter() {
       void navigator.serviceWorker.ready.then(async (registration) => {
         if (!active) return;
         const current = await registration.pushManager.getSubscription();
-        if (current) {
+        if (Notification.permission === "denied") {
+          if (current) await fetch("/api/notifications/push", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: current.endpoint }), keepalive: true }).catch(() => undefined);
+          setPushState("denied");
+          return;
+        }
+        if (current && Notification.permission === "granted") {
           const saved = await fetch("/api/notifications/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current), keepalive: true }).catch(() => null);
           if (saved?.ok) { setPushState("enabled"); return; }
         }
-        if (Notification.permission === "denied") { setPushState("denied"); return; }
         if (Notification.permission === "granted") {
           try {
             const keyResponse = await fetch("/api/notifications/push", { cache: "no-store" });
@@ -48,7 +54,7 @@ export function NotificationCenter() {
       const response = await fetch("/api/notifications/push");
       if (!response.ok) throw new Error("KEY_UNAVAILABLE");
       const { publicKey } = await response.json();
-      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decodeKey(publicKey) });
+      const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decodeKey(publicKey) });
       const saved = await fetch("/api/notifications/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(subscription) });
       if (!saved.ok) throw new Error("SAVE_FAILED");
       setPushState("enabled");
@@ -60,5 +66,5 @@ export function NotificationCenter() {
     await fetch("/api/notifications", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.id }) }).catch(() => undefined);
     window.dispatchEvent(new Event("notifications:refresh"));
   };
-  return <div className="mx-auto max-w-3xl space-y-5 px-4 py-8"><h1 className="text-2xl font-black">{t("title")}</h1><section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div className="flex items-center gap-3"><BellRing className="size-5 text-brand"/><div><p className="font-black">{t("pushTitle")}</p><p className="text-xs text-muted-foreground">{pushState === "enabled" ? t("enabled") : pushState === "denied" ? t("denied") : t("prompt")}</p></div></div>{pushState === "ready" && <Button type="button" onClick={() => void enable()}>{t("enable")}</Button>}</section><div className="space-y-3">{items.map((item) => <button type="button" key={item.id} onClick={() => void markRead(item)} className={`w-full rounded-2xl border p-4 text-start ${item.read ? "border-border bg-card" : "border-brand/30 bg-brand/5"}`}><p className="font-black">{item.title}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">{item.body}</p><time className="mt-2 block text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleString()}</time></button>)}{!items.length && <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{t("empty")}</p>}</div></div>;
+  return <div className="mx-auto max-w-3xl space-y-5 px-4 py-8"><h1 className="text-2xl font-black">{t("title")}</h1><section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div className="flex items-center gap-3"><BellRing className="size-5 text-brand"/><div><p className="font-black">{t("pushTitle")}</p><p className="text-xs text-muted-foreground">{pushState === "enabled" ? t("enabled") : pushState === "denied" ? t("denied") : t("prompt")}</p></div></div>{pushState === "ready" && <Button type="button" onClick={() => void enable()}>{t("enable")}</Button>}</section><div className="space-y-3">{items.map((item) => <button type="button" key={item.id} onClick={() => void markRead(item)} className={`w-full rounded-2xl border p-4 text-start ${item.read ? "border-border bg-card" : "border-brand/30 bg-brand/5"}`}><p className="font-black">{item.title}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">{item.body}</p><time className="mt-2 block text-xs text-muted-foreground">{formatDate(item.createdAt)} · {t("riyadhTime")}</time></button>)}{!items.length && <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{t("empty")}</p>}</div></div>;
 }
