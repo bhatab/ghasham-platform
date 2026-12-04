@@ -8,6 +8,7 @@ import { getAiAssistantIdentity } from "@/lib/ai/provider";
 import { getCurrentUser } from "@/lib/auth";
 import { getPrivatePageMetadata } from "@/lib/seo";
 import { getSelectedCourse } from "@/lib/courses";
+import { requireFeatureEnabled } from "@/lib/feature-gate";
 
 export async function generateMetadata() {
   const [t, locale] = await Promise.all([getTranslations("Tools"), getLocale()]);
@@ -21,6 +22,7 @@ export default async function ToolsAiPage() {
   if (!user) redirect("/login");
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) redirect("/my-content");
+  await requireFeatureEnabled("ai-tools", user.id);
   const t = await getTranslations("Tools");
   const identity = getAiAssistantIdentity();
   const assistantName = user.preferredLocale.toLowerCase().startsWith("en") ? identity.en : identity.ar;

@@ -5,6 +5,7 @@ import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
+import { requireFeatureEnabled } from "@/lib/feature-gate";
 import { redirect } from "next/navigation";
 
 import { getPrivatePageMetadata } from "@/lib/seo";
@@ -19,6 +20,7 @@ export default async function QuestionSearchPage() {
   if (!user) redirect("/login");
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) redirect("/my-content");
+  await requireFeatureEnabled("question-search", user.id);
   const t = await getTranslations("Tools");
   return (
     <main className="min-h-[calc(100vh-80px)] bg-background">

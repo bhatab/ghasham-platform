@@ -31,10 +31,10 @@ export default async function ToolsPage() {
   if (!user) redirect("/login");
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) redirect("/my-content");
-  const controlledFeatures = [["weighted-grade", "weightedGrade"], ["study-timer", "studyTimer"], ["unit-converter", "unitConverter"], ["periodic-table", "periodicTable"]] as const;
+  const controlledFeatures = [["question-search", "questionSearch"], ["video-explanations", "explanations"], ["ai-tools", "ai"], ["weighted-grade", "weightedGrade"], ["study-timer", "studyTimer"], ["unit-converter", "unitConverter"], ["periodic-table", "periodicTable"]] as const;
   const decisions = await Promise.all(controlledFeatures.map(async ([flag, item]) => [item, (await getFeatureFlagDecision(flag, user.id)).enabled] as const));
   const enabled = new Map(decisions);
-  const controlledKeys = { weightedGrade: true, studyTimer: true, unitConverter: true, periodicTable: true } as const;
+  const controlledKeys = { questionSearch: true, explanations: true, ai: true, weightedGrade: true, studyTimer: true, unitConverter: true, periodicTable: true } as const;
   const visibleTools = tools.filter(({ key }) => !(key in controlledKeys) || enabled.get(key as keyof typeof controlledKeys) === true);
   const t = await getTranslations("Tools");
   const identity = getAiAssistantIdentity();

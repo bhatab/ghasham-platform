@@ -6,6 +6,7 @@ import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import { getCurrentUser } from "@/lib/auth";
 import { getSelectedCourse } from "@/lib/courses";
+import { requireFeatureEnabled } from "@/lib/feature-gate";
 import prisma from "@/lib/prisma";
 
 import { getPrivatePageMetadata } from "@/lib/seo";
@@ -20,6 +21,7 @@ export default async function ExplanationFinderPage() {
   if (!user) redirect("/login");
   const { selectedCourse } = await getSelectedCourse(user);
   if (!selectedCourse) redirect("/my-content");
+  await requireFeatureEnabled("video-explanations", user.id);
   const t = await getTranslations("Tools");
 
   const curricula = await prisma.curriculum.findMany({
