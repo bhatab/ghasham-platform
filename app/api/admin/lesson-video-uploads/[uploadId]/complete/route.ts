@@ -1,17 +1,17 @@
 import { createReadStream } from "node:fs";
-import { rename, rm } from "node:fs/promises";
+import { access, constants, rename, rm } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import path from "node:path";
 import { after, NextResponse } from "next/server";
 
-import { readVideoUpload, uploadVideoPath, writeVideoUpload } from "@/lib/admin-video-uploads";
+import { readVideoUpload, statUploadFileOrNull, uploadVideoPath, writeVideoUpload } from "@/lib/admin-video-uploads";
 import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { logEvent } from "@/lib/logger";
+import { withVideoUploadStorageErrors } from "@/lib/video-upload-storage-error";
 
 export const maxDuration = 3600;
 const execFileAsync = promisify(execFile);
@@ -88,7 +88,7 @@ async function sendToOpencast(args: { upload: Awaited<ReturnType<typeof readVide
   }
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ uploadId: string }> }) {
+async function completeUpload(request: Request, { params }: { params: Promise<{ uploadId: string }> }) {
   const { uploadId } = await params;
   const context = await authorized(uploadId);
   if ("response" in context) return context.response;
@@ -97,8 +97,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ upl
   if (upload.state === "processing" && upload.eventId) return NextResponse.json({ id: upload.id, state: upload.state, eventId: upload.eventId }, { status: 202 });
   if (upload.state !== "uploading" || upload.offset !== upload.fileSize) return NextResponse.json({ error: "UPLOAD_INCOMPLETE", offset: upload.offset, fileSize: upload.fileSize }, { status: 409 });
   const filePath = uploadVideoPath(upload.id);
-  const info = await stat(filePath).catch(() => null);
+  const info = await statUploadFileOrNull(filePath);
   if (!info || info.size !== upload.fileSize) return NextResponse.json({ error: "UPLOAD_FILE_MISMATCH" }, { status: 409 });
+  await access(filePath, constants.R_OK);
   let body: { cutRange?: { startMs?: unknown; endMs?: unknown } } = {};
   try { body = await request.json() as typeof body; } catch { /* A missing body means no cut. */ }
   let mediaPath = filePath;
@@ -110,7 +111,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ upl
     if (!Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs) || startMs < 0 || endMs <= startMs || endMs - startMs < 1000) return NextResponse.json({ error: "INVALID_CUT_RANGE" }, { status: 400 });
     if (upload.cutRange && (upload.cutRange.startMs !== startMs || upload.cutRange.endMs !== endMs)) return NextResponse.json({ error: "CUT_RANGE_LOCKED" }, { status: 409 });
     const outputPath = path.join(path.dirname(filePath), "prepared.mp4");
-    const cached = await stat(outputPath).catch(() => null);
+    const cached = await statUploadFileOrNull(outputPath);
     if (!cached) {
       const temporaryOutput = path.join(path.dirname(filePath), `prepared-${crypto.randomUUID()}.mp4`);
       try {
@@ -128,7 +129,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ upl
     mediaName = `${upload.fileName.replace(/\.[^.]+$/, "")}-edited.mp4`;
     await writeVideoUpload({ ...upload, cutRange: { startMs, endMs }, updatedAt: new Date().toISOString() });
   }
-  const mediaInfo = await stat(mediaPath);
+  const mediaInfo = await statUploadFileOrNull(mediaPath);
+  if (!mediaInfo) return NextResponse.json({ error: "UPLOAD_FILE_MISMATCH" }, { status: 409 });
+  await access(mediaPath, constants.R_OK);
   const apiBase = process.env.OPENCAST_API_URL?.trim();
   const username = process.env.OPENCAST_API_USERNAME;
   const password = process.env.OPENCAST_API_PASSWORD;
@@ -154,3 +157,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ upl
   after(() => sendToOpencast({ upload: queued, filePath: mediaPath, fileName: mediaName, fileSize: mediaInfo.size, lessonTitle, creator: [user.firstName, user.lastName].filter(Boolean).join(" ") || instructor.name, apiBase, username, password }));
   return NextResponse.json({ id: upload.id, state: "processing", eventId }, { status: 202, headers: { "Cache-Control": "no-store" } });
 }
+
+export const POST = withVideoUploadStorageErrors(completeUpload);

@@ -9,6 +9,7 @@ umask 077
 mkdir -p /data/{mysql,redis,secrets,storage/books,storage/free-books,storage/telegram-tutorials,uploads,cache/paper-pdf} /run/mysqld /app/.next/cache
 chown -R mysql:mysql /data/mysql /run/mysqld
 chown -R app:app /data/redis /data/storage /data/uploads /data/cache /app/.next/cache
+bash /app/docker/prepare-video-upload-storage.sh "${GHASHAM_DATA_PATH:-/data/video-uploads}" app
 rm -rf /app/storage
 ln -sfnT /data/storage /app/storage
 rm -rf /app/public/uploads

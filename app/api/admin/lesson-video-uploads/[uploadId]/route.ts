@@ -1,12 +1,13 @@
-import { open, stat, unlink } from "node:fs/promises";
+import { open, unlink } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 
-import { adminVideoUploadRoot, deleteVideoUpload, readVideoUpload, uploadVideoPath, writeVideoUpload } from "@/lib/admin-video-uploads";
+import { adminVideoUploadRoot, deleteVideoUpload, readVideoUpload, statUploadFileOrNull, uploadVideoPath, writeVideoUpload } from "@/lib/admin-video-uploads";
 import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { videoUploadStorageErrorResponse, withVideoUploadStorageErrors } from "@/lib/video-upload-storage-error";
 
 const CHUNK_LIMIT = 8 * 1024 * 1024;
 const locks = new Map<string, Promise<void>>();
@@ -27,7 +28,7 @@ async function authorize(uploadId: string) {
   return { user, upload, lesson };
 }
 
-export async function GET(_: Request, { params }: { params: Promise<{ uploadId: string }> }) {
+async function getUpload(_: Request, { params }: { params: Promise<{ uploadId: string }> }) {
   const { uploadId } = await params;
   const context = await authorize(uploadId);
   if ("response" in context) return context.response;
@@ -110,13 +111,13 @@ export async function GET(_: Request, { params }: { params: Promise<{ uploadId: 
       } catch { /* Keep the processing session and retry status synchronization later. */ }
     }
   }
-  const file = await stat(uploadVideoPath(uploadId)).catch(() => null);
+  const file = await statUploadFileOrNull(uploadVideoPath(uploadId));
   // The manifest offset is the last fsync-confirmed byte. A longer partial
   // chunk is rolled back by the next PATCH, so it is never reported as saved.
-  return NextResponse.json({ id: upload.id, offset: upload.offset, fileName: upload.fileName, fileSize: upload.fileSize, state: upload.state, eventId: upload.eventId, errorCode: upload.errorCode, errorDetail: upload.errorDetail, chunkSha256: upload.chunkSha256 ?? [], fileBytes: Math.min(file?.size ?? 0, upload.offset) }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ id: upload.id, offset: upload.offset, fileName: upload.fileName, fileSize: upload.fileSize, state: upload.state, eventId: upload.eventId, errorCode: upload.errorCode, chunkSha256: upload.chunkSha256 ?? [], fileBytes: Math.min(file?.size ?? 0, upload.offset) }, { headers: { "Cache-Control": "no-store" } });
 }
 
-export async function PATCH(request: Request, { params }: { params: Promise<{ uploadId: string }> }) {
+async function patchUpload(request: Request, { params }: { params: Promise<{ uploadId: string }> }) {
   const { uploadId } = await params;
   const context = await authorize(uploadId);
   if ("response" in context) return context.response;
@@ -144,7 +145,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ up
   let written = 0;
   const checksum = createHash("sha256");
   try {
-    handle = await open(uploadVideoPath(uploadId), "a+");
+    handle = await open(uploadVideoPath(uploadId), "a+", 0o600);
     const actual = (await handle.stat()).size;
     if (actual !== fresh.offset) await handle.truncate(fresh.offset);
     const reader = request.body.getReader();
@@ -168,8 +169,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ up
     const updated = { ...fresh, offset: fresh.offset + written, chunkSha256: [...(fresh.chunkSha256 ?? []), expectedChecksum.toLowerCase()], updatedAt: new Date().toISOString() };
     await writeVideoUpload(updated);
     return NextResponse.json({ id: upload.id, offset: updated.offset, fileSize: upload.fileSize, state: updated.state, chunkSha256: updated.chunkSha256 }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
     await handle?.truncate(fresh.offset).catch(() => undefined);
+    const storageResponse = videoUploadStorageErrorResponse(error);
+    if (storageResponse) return storageResponse;
     return NextResponse.json({ error: "CHUNK_WRITE_FAILED", offset: fresh.offset }, { status: 500 });
   } finally {
     await handle?.close();
@@ -178,7 +181,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ up
   }
 }
 
-export async function DELETE(_: Request, { params }: { params: Promise<{ uploadId: string }> }) {
+async function deleteUpload(_: Request, { params }: { params: Promise<{ uploadId: string }> }) {
   const { uploadId } = await params;
   const context = await authorize(uploadId);
   if ("response" in context) return context.response;
@@ -197,3 +200,7 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ uploadI
   await deleteVideoUpload(uploadId);
   return new NextResponse(null, { status: 204 });
 }
+
+export const GET = withVideoUploadStorageErrors(getUpload);
+export const PATCH = withVideoUploadStorageErrors(patchUpload);
+export const DELETE = withVideoUploadStorageErrors(deleteUpload);

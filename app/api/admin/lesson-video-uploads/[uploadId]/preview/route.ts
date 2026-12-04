@@ -1,14 +1,15 @@
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { access, constants } from "node:fs/promises";
 import { Readable } from "node:stream";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { readVideoUpload, uploadVideoPath } from "@/lib/admin-video-uploads";
+import { readVideoUpload, statUploadFileOrNull, uploadVideoPath } from "@/lib/admin-video-uploads";
 import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { withVideoUploadStorageErrors } from "@/lib/video-upload-storage-error";
 
-export async function GET(_: Request, { params }: { params: Promise<{ uploadId: string }> }) {
+async function previewUpload(_: Request, { params }: { params: Promise<{ uploadId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return new NextResponse(null, { status: 401 });
   const { uploadId } = await params;
@@ -23,8 +24,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ uploadId: 
     if (!lesson || !(await getAdminCourseActor(lesson.section.curriculum.courseId, { permission: "COURSES_EDIT" }))) return new NextResponse(null, { status: 403 });
   }
   const filePath = uploadVideoPath(uploadId);
-  const info = await stat(filePath).catch(() => null);
+  const info = await statUploadFileOrNull(filePath);
   if (!info || info.size !== upload.fileSize) return new NextResponse(null, { status: 404 });
+  await access(filePath, constants.R_OK);
   const mime = ({ ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm" } as Record<string, string>)[path.extname(upload.fileName).toLowerCase()] ?? "application/octet-stream";
   const range = _.headers.get("range");
   const headers = new Headers({ "Content-Type": mime, "Accept-Ranges": "bytes", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
@@ -41,3 +43,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ uploadId: 
   headers.set("Content-Length", String(info.size));
   return new NextResponse(Readable.toWeb(createReadStream(filePath)) as ReadableStream, { headers });
 }
+
+export const GET = withVideoUploadStorageErrors(previewUpload);

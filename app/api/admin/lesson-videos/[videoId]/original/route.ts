@@ -1,18 +1,19 @@
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { access, constants } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
 import path from "node:path";
 
-import { adminVideoUploadRoot } from "@/lib/admin-video-uploads";
+import { adminVideoUploadRoot, statUploadFileOrNull } from "@/lib/admin-video-uploads";
 import { getAdminCourseActor } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { withVideoUploadStorageErrors } from "@/lib/video-upload-storage-error";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(request: Request, { params }: { params: Promise<{ videoId: string }> }) {
+async function downloadOriginal(request: Request, { params }: { params: Promise<{ videoId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   const { videoId } = await params;
@@ -21,8 +22,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
   if (!(await getAdminCourseActor(video.lesson.section.curriculum.courseId, { permission: "COURSES_EDIT" }))) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const filePath = path.resolve(video.originalFilePath);
   if (!filePath.startsWith(`${path.resolve(adminVideoUploadRoot)}${path.sep}`)) return NextResponse.json({ error: "ORIGINAL_NOT_FOUND" }, { status: 404 });
-  const info = await stat(filePath).catch(() => null);
+  const info = await statUploadFileOrNull(filePath);
   if (!info?.isFile()) return NextResponse.json({ error: "ORIGINAL_NOT_FOUND" }, { status: 404 });
+  await access(filePath, constants.R_OK);
   const fileName = video.originalFileName.replace(/[\r\n"\\]/g, "_");
   const asciiName = fileName.replace(/[^\x20-\x7E]/g, "_");
   const headers = new Headers({ "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" });
@@ -40,3 +42,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ vide
   headers.set("Content-Length", String(info.size));
   return new NextResponse(Readable.toWeb(createReadStream(filePath)) as ReadableStream, { status: 200, headers });
 }
+
+export const GET = withVideoUploadStorageErrors(downloadOriginal);

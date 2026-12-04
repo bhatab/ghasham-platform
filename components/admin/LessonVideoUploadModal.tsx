@@ -8,7 +8,7 @@ import { Check, CircleX, Eye, LoaderCircle, Scissors, UploadCloud, X } from "luc
 import { AdminModal } from "@/components/admin/AdminModal";
 import { Button } from "@/components/ui/button";
 
-type Upload = { id: string; fileName: string; fileSize: number; offset: number; chunkSha256?: string[]; state: "uploading" | "processing" | "ready" | "failed"; eventId: string | null; errorCode?: string; errorDetail?: string };
+type Upload = { id: string; fileName: string; fileSize: number; offset: number; chunkSha256?: string[]; state: "uploading" | "processing" | "ready" | "failed"; eventId: string | null };
 const CHUNK_SIZE = 8 * 1024 * 1024;
 const formatSize = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 async function jsonResponse(response: Response) {
@@ -35,10 +35,15 @@ export function LessonVideoUploadModal({ lessonId, instructorId, freeExplanation
   const uploadTarget = freeExplanationLessonId
     ? `freeExplanationLessonId=${encodeURIComponent(freeExplanationLessonId)}`
     : `lessonId=${encodeURIComponent(lessonId ?? "")}&instructorId=${encodeURIComponent(instructorId ?? "")}`;
+  const uploadError = (code: string | undefined) => code === "UPLOAD_STORAGE_UNAVAILABLE" ? t("videoStorageUnavailable") : t("videoUploadFailed");
 
   const loadExisting = useCallback(async () => {
     const response = await fetch(`/api/admin/lesson-video-uploads?${uploadTarget}`, { cache: "no-store" });
-    if (!response.ok) return;
+    if (!response.ok) {
+      const body = await jsonResponse(response);
+      if (body.error === "UPLOAD_STORAGE_UNAVAILABLE") setError(t("videoStorageUnavailable"));
+      return;
+    }
     const body = await jsonResponse(response) as unknown as { uploads: Upload[] };
     const latest = body.uploads.at(-1) ?? null;
     if (latest) {
@@ -46,7 +51,7 @@ export function LessonVideoUploadModal({ lessonId, instructorId, freeExplanation
       const restored = detail.ok ? await jsonResponse(detail) as unknown as Upload : latest;
       setUpload(restored); setProgress(restored.fileSize ? Math.floor(restored.offset / restored.fileSize * 100) : 0);
     }
-  }, [uploadTarget]);
+  }, [uploadTarget, t]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => { void loadExisting(); }, 0);
@@ -58,10 +63,15 @@ export function LessonVideoUploadModal({ lessonId, instructorId, freeExplanation
     let active = true;
     const check = async () => {
       const response = await fetch(`/api/admin/lesson-video-uploads/${upload.id}`, { cache: "no-store" }).catch(() => null);
-      if (!active || !response?.ok) return;
+      if (!active || !response) return;
+      if (!response.ok) {
+        const failure = await jsonResponse(response);
+        if (failure.error === "UPLOAD_STORAGE_UNAVAILABLE") setError(t("videoStorageUnavailable"));
+        return;
+      }
       const body = await response.json() as Upload;
       setUpload(body);
-      if (body.state === "failed") setError([body.errorCode, body.errorDetail].filter(Boolean).join(" · ") || t("videoUploadFailed"));
+      if (body.state === "failed") setError(t("videoUploadFailed"));
       if (body.state === "ready") router.refresh();
     };
     void check();
@@ -113,7 +123,7 @@ export function LessonVideoUploadModal({ lessonId, instructorId, freeExplanation
         setUpload((current) => current ? { ...current, offset, chunkSha256: [...(current.chunkSha256 ?? []), result.checksum] } : current);
       }
     } catch (cause) {
-      setError(cause instanceof Error && cause.message === "UPLOAD_FILE_MISMATCH" ? t("sameFileToResume") : t("videoUploadFailed"));
+      setError(cause instanceof Error && cause.message === "UPLOAD_FILE_MISMATCH" ? t("sameFileToResume") : uploadError(cause instanceof Error ? cause.message : undefined));
       const response = await fetch(`/api/admin/lesson-video-uploads/${session.id}`, { cache: "no-store" }).catch(() => null);
       if (response?.ok) setUpload(await jsonResponse(response) as unknown as Upload);
     } finally { setBusy(false); }
@@ -133,7 +143,7 @@ export function LessonVideoUploadModal({ lessonId, instructorId, freeExplanation
       await resumeWith(selectedFile, body);
     } catch (cause) {
       if (cause instanceof Error && cause.message === "UPLOAD_ALREADY_EXISTS") { await loadExisting(); setError(t("sameFileToResume")); }
-      else setError(t("videoUploadFailed"));
+      else setError(uploadError(cause instanceof Error ? cause.message : undefined));
     }
     finally { setBusy(false); }
   };
@@ -146,7 +156,7 @@ export function LessonVideoUploadModal({ lessonId, instructorId, freeExplanation
       const body = await jsonResponse(response) as unknown as Upload & { error?: string };
       if (!response.ok) throw new Error(body.error || "OPENCAST_INGEST_FAILED");
       setUpload(body);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : t("videoUploadFailed")); }
+    } catch (cause) { setError(uploadError(cause instanceof Error ? cause.message : undefined)); }
     finally { setBusy(false); }
   };
 
@@ -170,7 +180,7 @@ export function LessonVideoUploadModal({ lessonId, instructorId, freeExplanation
   return <AdminModal title={hasVideo ? t("replaceLessonVideo") : t("uploadLessonVideo")} size="lg" autoCloseOnSubmit={false} trigger={<Button type="button" size="sm" variant={hasVideo ? "outline" : "solid"} color="brand"><UploadCloud className="size-4"/>{hasVideo ? t("replaceLessonVideo") : t("uploadLessonVideo")}</Button>}>
     <div className="grid gap-4">
       {(!upload || upload.state === "failed") && <button type="button" onClick={() => inputRef.current?.click()} onDragEnter={(event) => { event.preventDefault(); dragDepth.current += 1; setDragging(true); }} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={(event) => { event.preventDefault(); dragDepth.current -= 1; if (dragDepth.current <= 0) { dragDepth.current = 0; setDragging(false); } }} onDrop={acceptDrop} className={`grid min-h-36 place-items-center rounded-2xl border border-dashed px-5 py-7 text-center transition ${dragging ? "border-brand bg-brand/10" : "border-border bg-muted/20 hover:border-brand/50"}`}>
-        <span><UploadCloud className="mx-auto size-8 text-brand"/><span className="mt-3 block text-sm font-black">{t("chooseVideo")}</span><span className="mt-1 block text-xs text-muted-foreground">MP4 · MOV · M4V · WebM, up to 10 GB</span></span>
+        <span><UploadCloud className="mx-auto size-8 text-brand"/><span className="mt-3 block text-sm font-black">{t("chooseVideo")}</span><span className="mt-1 block text-xs text-muted-foreground">{t("videoFileLimit")}</span></span>
       </button>}
       <input ref={inputRef} className="sr-only" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm" onChange={(event) => { void chooseFile(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }}/>
 

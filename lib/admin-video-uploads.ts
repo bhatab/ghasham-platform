@@ -2,7 +2,7 @@ import "server-only";
 
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 
 export type AdminVideoUpload = {
   id: string;
@@ -33,6 +33,14 @@ export const uploadDirectory = (id: string) => {
 export const uploadVideoPath = (id: string) => path.join(uploadDirectory(id), "source.part");
 const manifestPath = (id: string) => path.join(uploadDirectory(id), "manifest.json");
 
+export async function statUploadFileOrNull(filePath: string) {
+  try { return await stat(filePath); }
+  catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 export async function createVideoUpload(manifest: AdminVideoUpload) {
   const directory = uploadDirectory(manifest.id);
   await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -41,10 +49,13 @@ export async function createVideoUpload(manifest: AdminVideoUpload) {
 
 export async function readVideoUpload(id: string): Promise<AdminVideoUpload | null> {
   try {
-    const value = JSON.parse(await readFile(manifestPath(id), "utf8")) as AdminVideoUpload;
-    if (value.id !== id || !safeId(value.id)) return null;
-    return value;
-  } catch { return null; }
+    const value = JSON.parse(await readFile(manifestPath(id), "utf8")) as unknown;
+    if (!value || typeof value !== "object" || !("id" in value) || typeof value.id !== "string" || value.id !== id || !safeId(value.id)) return null;
+    return value as AdminVideoUpload;
+  } catch (error) {
+    if (error instanceof SyntaxError || (error && typeof error === "object" && "code" in error && error.code === "ENOENT")) return null;
+    throw error;
+  }
 }
 
 export async function writeVideoUpload(manifest: AdminVideoUpload) {

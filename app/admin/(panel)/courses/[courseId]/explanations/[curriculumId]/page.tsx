@@ -65,7 +65,7 @@ function ExplanationReviewModal({
   return <AdminModal title={`${t("manageExplanations")} — ${lesson.title}`} size="xl" trigger={<Button size="sm" variant="outline">{t("manageExplanations")}</Button>}>
     <div className="overflow-x-auto rounded-2xl border border-border">
       <table className="w-full min-w-[760px] text-sm">
-        <thead><tr className="border-b border-border bg-muted/35 text-xs text-muted-foreground"><th className="px-4 py-3 text-start">{t("instructorName")}</th><th className="px-4 py-3 text-start">الفيديو</th><th className="px-4 py-3 text-start">{t("status")}</th></tr></thead>
+        <thead><tr className="border-b border-border bg-muted/35 text-xs text-muted-foreground"><th className="px-4 py-3 text-start">{t("instructorName")}</th><th className="px-4 py-3 text-start">{t("video")}</th><th className="px-4 py-3 text-start">{t("status")}</th></tr></thead>
         <tbody>
           {instructors.map((instructor) => {
             const video = videoByInstructor.get(instructor.id);
@@ -84,8 +84,8 @@ function ExplanationReviewModal({
               <td className="px-4 py-4">
                 {video?.provider === "opencast" ? <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-brand/20 bg-brand/10 px-2.5 py-1 text-xs font-bold text-brand">{t(`videoStatus_${video.status}` as never)}</span>
-                  {video.status !== "ready" && <form action={syncOpenCastLessonVideoStatus}><input type="hidden" name="videoId" value={video.id} /><Button type="submit" size="sm" variant="outline">تحديث الحالة</Button></form>}
-                  {video.status === "waiting_approval" && <form action={approveOpenCastLessonVideo}><input type="hidden" name="videoId" value={video.id} /><Button type="submit" size="sm" color="brand">اعتماد</Button></form>}
+                  {video.status !== "ready" && <form action={syncOpenCastLessonVideoStatus}><input type="hidden" name="videoId" value={video.id} /><Button type="submit" size="sm" variant="outline">{t("refreshVideoStatus")}</Button></form>}
+                  {video.status === "waiting_approval" && <form action={approveOpenCastLessonVideo}><input type="hidden" name="videoId" value={video.id} /><Button type="submit" size="sm" color="brand">{t("approveVideo")}</Button></form>}
                 </div> : <span className="text-xs text-muted-foreground">—</span>}
               </td>
             </tr>;

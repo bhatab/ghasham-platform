@@ -8,11 +8,12 @@ import { getAdminCourseActor } from "@/lib/admin";
 import { getAdminActor } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { withVideoUploadStorageErrors } from "@/lib/video-upload-storage-error";
 
 const MAX_VIDEO_BYTES = 10 * 1024 * 1024 * 1024;
 const cleanFileName = (value: unknown) => String(value ?? "video.mp4").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 180) || "video.mp4";
 
-export async function POST(request: Request) {
+async function createUpload(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   let body: Record<string, unknown>;
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
   return NextResponse.json({ id, offset: 0, chunkSize: 8 * 1024 * 1024, state: "uploading" }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
 
-export async function GET(request: Request) {
+async function listUploads(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   const url = new URL(request.url);
@@ -74,3 +75,6 @@ export async function GET(request: Request) {
   const uploads = await listVideoUploads(lessonId, instructorId, user.id);
   return NextResponse.json({ uploads: uploads.map(({ id, fileName, fileSize, offset, chunkSha256, state, eventId, createdAt }) => ({ id, fileName, fileSize, offset, chunkSha256, state, eventId, createdAt })) }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const POST = withVideoUploadStorageErrors(createUpload);
+export const GET = withVideoUploadStorageErrors(listUploads);
