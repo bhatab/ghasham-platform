@@ -10,6 +10,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ActivatePage() {
   const user = await getCurrentUser();
-  if (user) redirect(user.mustChangePassword ? "/change-password" : !user.onboardingCompletedAt && !user.isAdmin && user.permissions === "0" ? "/onboarding" : "/");
+  if (user) redirect(user.mustChangePassword ? "/change-password" : "/");
   redirect("/login");
 }

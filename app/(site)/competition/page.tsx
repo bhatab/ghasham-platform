@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { CompetitionExperience } from "@/components/competition/CompetitionExperience";
 import { getCurrentUser } from "@/lib/auth";
 import { getCompetitionProfile, getCourseLeaderboard } from "@/lib/xp";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 
 import { getPrivatePageMetadata } from "@/lib/seo";
 
@@ -16,7 +16,7 @@ export async function generateMetadata() {
 export default async function CompetitionPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   if (!selectedCourse) redirect("/my-content");
   const t = await getTranslations("Competition");
   const [profile, leaderboard] = await Promise.all([

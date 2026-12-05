@@ -11,7 +11,7 @@ import { completeFreeStoreCheckout } from "@/actions/store/checkout";
 import { SaudiRiyalIcon } from "@/components/store/SaudiRiyalIcon";
 
 function price(halalas: number, locale: string) {
-  return <span dir="ltr" className="inline-flex items-center gap-1 tabular-nums" aria-label={`${(halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${locale === "ar" ? "ريال سعودي" : "Saudi riyals"}`}><span>{(halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span><SaudiRiyalIcon className="h-[0.85em] w-auto shrink-0" /></span>;
+  return <span dir={locale === "ar" ? "rtl" : "ltr"} className="inline-flex items-center gap-1 tabular-nums" aria-label={`${(halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${locale === "ar" ? "ريال سعودي" : "Saudi riyals"}`}><span dir="ltr">{(halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span><SaudiRiyalIcon className="h-[0.85em] w-auto shrink-0" /></span>;
 }
 
 export function CheckoutPanel({ locale, shortCode, title, cover, priceHalalas, compareAtHalalas, accessMessage, isSignedIn }: {
@@ -45,14 +45,13 @@ export function CheckoutPanel({ locale, shortCode, title, cover, priceHalalas, c
       <h2 className="text-xl font-black">{t("summary")}</h2>
       <div className="mt-5 flex items-center gap-4 rounded-2xl border border-border bg-muted/15 p-3">
         <div className="relative size-24 shrink-0 overflow-hidden rounded-xl bg-brand/10">
-          {cover ? <Image src={cover} alt={title} fill unoptimized sizes="96px" className="object-cover" /> : <Image src="/brand/logo.svg" alt="" fill sizes="96px" className="object-contain p-3 dark:hidden" />}
-          {!cover && <Image src="/brand/logo-white.svg" alt="" fill sizes="96px" className="hidden object-contain p-3 dark:block" />}
+          <Image src={cover ?? "/brand/store-course-fallback.svg"} alt={title} fill unoptimized sizes="96px" className="object-cover" />
         </div>
         <div className="min-w-0 flex-1"><h3 className="font-black leading-7">{title}</h3><p className="mt-2 text-xs text-muted-foreground">{t("digitalContent")}</p></div>
       </div>
       {accessMessage && <p className="mt-3 rounded-xl border border-brand/15 bg-brand/[0.04] px-3 py-2 text-xs font-semibold leading-6 text-muted-foreground">{accessMessage}</p>}
       <div className="mt-5 space-y-3 border-t border-border pt-4 text-sm">
-        {compareAtHalalas && compareAtHalalas > priceHalalas && <div className="flex justify-between gap-4 text-muted-foreground"><span>{t("regularPrice")}</span><del>{price(compareAtHalalas, locale)}</del></div>}
+        {compareAtHalalas && compareAtHalalas > priceHalalas && <div className="flex justify-between gap-4 text-muted-foreground"><span>{t("regularPrice")}</span><del className="[&_span_span]:line-through">{price(compareAtHalalas, locale)}</del></div>}
         <div className="flex justify-between gap-4"><span>{t("productPrice")}</span><span className="font-bold">{price(priceHalalas, locale)}</span></div>
         {activeQuote && activeQuote.discountHalalas > 0 && <div className="flex justify-between gap-4 text-success"><span>{t("discount")}</span><span className="font-bold">− {price(activeQuote.discountHalalas, locale)}</span></div>}
         <div className="flex justify-between gap-4 border-t border-border pt-3 text-base font-black"><span>{t("total")}</span><span className="text-brand">{price(displayedTotal, locale)}</span></div>

@@ -4,7 +4,7 @@ import QuestionSearchClient from "@/components/tools/QuestionSearchClient";
 import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import { getCurrentUser } from "@/lib/auth";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import { requireFeatureEnabled } from "@/lib/feature-gate";
 import { redirect } from "next/navigation";
 
@@ -18,7 +18,7 @@ export async function generateMetadata() {
 export default async function QuestionSearchPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   if (!selectedCourse) redirect("/my-content");
   await requireFeatureEnabled("question-search", user.id);
   const t = await getTranslations("Tools");

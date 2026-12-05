@@ -51,7 +51,7 @@ function SubmitButton({ pending, disabled = false, children }: { pending: boolea
   );
 }
 
-export default function SignupForm({ initialPhone, initialRetryAfter = 120, initialDeliveryMethod, initialFirstName = "", initialLastName = "" }: { initialPhone?: string; initialRetryAfter?: number; initialDeliveryMethod?: "sms" | "whatsapp"; initialFirstName?: string; initialLastName?: string }) {
+export default function SignupForm({ initialPhone, initialRetryAfter = 120, initialDeliveryMethod, initialFirstName = "", initialLastName = "", returnTo = null }: { initialPhone?: string; initialRetryAfter?: number; initialDeliveryMethod?: "sms" | "whatsapp"; initialFirstName?: string; initialLastName?: string; returnTo?: string | null }) {
   const t = useTranslations("Signup");
   const locale = useLocale();
   const toast = useToast();
@@ -164,7 +164,7 @@ export default function SignupForm({ initialPhone, initialRetryAfter = 120, init
     run(
       () => completeRegistration({ phone: submittedPhone, password, confirmPassword, firstName, lastName, gender, acceptedLegalPolicies }),
       () => {
-        navigateAfterSessionChange("/");
+        navigateAfterSessionChange(returnTo ?? "/");
       },
     );
   };

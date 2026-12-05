@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import TestBuilder from "@/components/tests/TestBuilder";
 import { getCurrentUser } from "@/lib/auth";
 import { getPrivatePageMetadata } from "@/lib/seo";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import { getNextMockTitle } from "@/lib/mock-tests";
 import prisma from "@/lib/prisma";
 import { normalizeSubjectKeys } from "@/lib/training-tests";
@@ -18,7 +18,7 @@ export default async function NewMockTestPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   if (!selectedCourse) redirect("/tests/mock");
 
   const [course, previousTests, paperTitle, electronicTitle] = await Promise.all([

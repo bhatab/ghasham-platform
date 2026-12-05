@@ -4,7 +4,7 @@ import { pTable } from "periodic-table-data-complete";
 import PeriodicTable, { type PeriodicElement } from "@/components/tools/PeriodicTable";
 import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import { getCurrentUser } from "@/lib/auth";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import { getPrivatePageMetadata } from "@/lib/seo";
 import { requireFeatureEnabled } from "@/lib/feature-gate";
 
@@ -18,7 +18,7 @@ export async function generateMetadata() {
 export default async function PeriodicTablePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   if (!selectedCourse) redirect("/my-content");
   await requireFeatureEnabled("periodic-table", user.id);
   const t = await getTranslations("Tools");

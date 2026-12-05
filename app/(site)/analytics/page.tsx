@@ -18,7 +18,7 @@ import { getNumberLocale } from "@/i18n/format";
 import AnalyticsDetailSelectors from "@/components/tests/AnalyticsDetailSelectors";
 import AnalyticsRepeatedMistakes from "@/components/tests/AnalyticsRepeatedMistakes";
 import { getCurrentUser } from "@/lib/auth";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import { getTestPrepContentGroups } from "@/lib/test-prep";
 import { getPrivatePageMetadata } from "@/lib/seo";
 import {
@@ -62,7 +62,7 @@ export default async function AnalyticsPage({
   const rangeDays = normalizeAnalyticsRange(query.range);
   const tab = normalizeTab(query.tab);
   const [{ selectedCourse }, t, subjectT] = await Promise.all([
-    getSelectedCourse(user),
+    getSelectedCourseForPage(user),
     getTranslations("Analytics"),
     getTranslations("TestPrep.subjects"),
   ]);

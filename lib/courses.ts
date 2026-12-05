@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { redirect } from "next/navigation";
 
 import type { CurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
@@ -97,3 +98,9 @@ export const getSelectedCourse = cache(async (user: CurrentUser | null) => {
     selectedCourse,
   };
 });
+
+export async function getSelectedCourseForPage(user: CurrentUser | null) {
+  const selection = await getSelectedCourse(user);
+  if (user && !user.isAdmin && user.permissions === "0" && selection.selectedCourse && !user.onboardingCompletedAt) redirect("/onboarding");
+  return selection;
+}

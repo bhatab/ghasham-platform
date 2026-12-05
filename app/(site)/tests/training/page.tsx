@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import TrainingTestsDashboard from "@/components/tests/TrainingTestsDashboard";
 import { getCurrentUser } from "@/lib/auth";
 import { getPrivatePageMetadata } from "@/lib/seo";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import prisma from "@/lib/prisma";
 import { getStudentAnalytics } from "@/lib/student-analytics";
 import { reviewBoxDisplayName } from "@/lib/automatic-error-box";
@@ -19,7 +19,7 @@ export default async function TrainingTestsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   if (!selectedCourse) redirect("/my-content");
   await finalizeExpiredTrainingTests(user.id, selectedCourse.id);
   const locale = await getLocale();

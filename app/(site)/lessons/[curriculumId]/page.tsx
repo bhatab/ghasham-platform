@@ -9,7 +9,7 @@ import { LessonPlayerPanel } from "@/components/lessons/LessonPlayerPanel";
 import { LessonWorkspace } from "@/components/lessons/LessonWorkspace";
 import { LessonQuestions, type LessonQuestionItem } from "@/components/lessons/LessonQuestions";
 import { getCurrentUser } from "@/lib/auth";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import { countEquivalentLessonQuestions } from "@/lib/lesson-question-source";
 import { getProtectedBookUrl } from "@/lib/book-files";
 import prisma from "@/lib/prisma";
@@ -40,7 +40,7 @@ export default async function LessonViewerPage({
   ]);
   if (!user) redirect("/login");
 
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   if (!selectedCourse) redirect("/my-content");
 
   const curriculum = await prisma.curriculum.findFirst({

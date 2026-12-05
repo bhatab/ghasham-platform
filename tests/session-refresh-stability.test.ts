@@ -96,7 +96,7 @@ test("auth transitions replace the document and background reconciliation update
   assert.match(locked, /<LoginLink/);
   assert.match(loginLink, /href="\/login"[\s\S]*?prefetch=\{false\}/);
   assert.match(loginLink, /window\.location\.assign/);
-  assert.match(loginPage, /if \(await getCurrentUser\(\)\) redirect\("\/"\)/);
+  assert.match(loginPage, /if \(await getCurrentUser\(\)\) redirect\(returnTo \?\? "\/"\)/);
   assert.match(home, /if \(!user\) return <StorePage \/>/);
   assert.match(rootLayout, /serverAuthenticated=\{Boolean\(user\)\}/);
 });

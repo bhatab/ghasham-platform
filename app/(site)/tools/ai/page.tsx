@@ -7,7 +7,7 @@ import ToolsBackLink from "@/components/tools/ToolsBackLink";
 import { getAiAssistantIdentity } from "@/lib/ai/provider";
 import { getCurrentUser } from "@/lib/auth";
 import { getPrivatePageMetadata } from "@/lib/seo";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import { requireFeatureEnabled } from "@/lib/feature-gate";
 
 export async function generateMetadata() {
@@ -20,7 +20,7 @@ export async function generateMetadata() {
 export default async function ToolsAiPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   if (!selectedCourse) redirect("/my-content");
   await requireFeatureEnabled("ai-tools", user.id);
   const t = await getTranslations("Tools");

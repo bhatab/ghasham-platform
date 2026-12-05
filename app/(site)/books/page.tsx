@@ -9,7 +9,7 @@ import { DownloadBookButton } from "@/components/books/DownloadBookButton";
 import { OfflinePageGuard } from "@/components/offline/OfflinePageGuard";
 import { getCurrentUser } from "@/lib/auth";
 import { getProtectedBookUrl } from "@/lib/book-files";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import prisma from "@/lib/prisma";
 import { getPageMetadata } from "@/lib/seo";
 
@@ -28,7 +28,7 @@ export default async function BooksPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   if (!selectedCourse) redirect("/my-content");
 
   const curricula = await prisma.curriculum.findMany({

@@ -4,9 +4,16 @@ html { scroll-behavior: smooth; }
 
 .store-reveal { transition: opacity 650ms ease, transform 650ms cubic-bezier(.2,.7,.2,1); }
 .store-reveal:not(.store-revealed) { opacity: .82; transform: translateY(14px); }
+.store-marquee { scrollbar-width: none; }
+.store-marquee::-webkit-scrollbar { display: none; }
+.store-marquee-animated { animation: store-marquee 40s linear infinite; }
+.store-marquee:hover .store-marquee-animated, .store-marquee:focus-within .store-marquee-animated { animation-play-state: paused; }
+@keyframes store-marquee { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .store-reveal, .store-reveal:not(.store-revealed) { opacity: 1; transform: none; transition: none; }
+  .store-marquee-animated { animation: none; }
+  .store-marquee-copy { display: none; }
 }
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";

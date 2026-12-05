@@ -17,6 +17,7 @@ export default async function MyContentPage() {
 
   const t = await getTranslations("MyContent");
   const { courseOptions, selectedCourse } = await getSelectedCourse(user);
+  if (!user.isAdmin && user.permissions === "0" && selectedCourse && !user.onboardingCompletedAt) redirect("/onboarding");
   const storeUrl = "/store";
 
   return (

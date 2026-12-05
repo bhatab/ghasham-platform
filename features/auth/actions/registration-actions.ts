@@ -291,7 +291,7 @@ export async function completeRegistration(userData: {
           isActive: true,
           isAdmin: false,
           preferredLocale,
-          onboardingStep: 0,
+          onboardingStep: 1,
         },
         select: {
           id: true,

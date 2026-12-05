@@ -15,7 +15,7 @@ export function StarRating({ value = 0, name, label }: { value?: number; name?: 
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const rating = Math.min(5, Math.max(0, Math.trunc(name ? selected : value)));
 
-  if (!name) return <span role="img" aria-label={rating ? t("value", { value: rating }) : t("unselected")} className="inline-flex items-center gap-0.5 text-amber-500" dir="ltr">
+  if (!name) return <span role="img" aria-label={rating ? t("value", { value: rating }) : t("unselected")} className="inline-flex items-center gap-0.5 text-amber-500" dir={rtl ? "rtl" : "ltr"}>
     {values.map((star) => <Star key={star} aria-hidden="true" className="size-4" fill={star <= rating ? "currentColor" : "none"} />)}
   </span>;
 

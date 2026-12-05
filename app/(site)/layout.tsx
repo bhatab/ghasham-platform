@@ -23,7 +23,6 @@ export default async function SiteLayout({
     : [{ selectedCourse: null }, false];
 
   if (user?.mustChangePassword) redirect("/change-password");
-  if (isStudent && selectedCourse && user && !user.onboardingCompletedAt) redirect("/onboarding");
 
   return (
     <div className={`flex min-h-screen flex-col bg-background text-foreground ${user && selectedCourse ? "pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0" : ""}`}>

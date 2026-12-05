@@ -7,7 +7,7 @@ import { AiAssistantName } from "@/components/ai/AiAssistantButton";
 import { getCurrentUser } from "@/lib/auth";
 
 import { getPrivatePageMetadata } from "@/lib/seo";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import { OfflineAwareLink } from "@/components/OfflineAwareLink";
 import { getFeatureFlagDecision } from "@/lib/feature-flags";
 
@@ -29,7 +29,7 @@ export async function generateMetadata() {
 export default async function ToolsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   if (!selectedCourse) redirect("/my-content");
   const controlledFeatures = [["question-search", "questionSearch"], ["video-explanations", "explanations"], ["ai-tools", "ai"], ["weighted-grade", "weightedGrade"], ["study-timer", "studyTimer"], ["unit-converter", "unitConverter"], ["periodic-table", "periodicTable"]] as const;
   const decisions = await Promise.all(controlledFeatures.map(async ([flag, item]) => [item, (await getFeatureFlagDecision(flag, user.id)).enabled] as const));

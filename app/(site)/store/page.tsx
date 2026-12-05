@@ -28,7 +28,7 @@ export default async function StorePage() {
       select: {
         id: true, courseId: true, titleAr: true, titleEn: true, subtitleAr: true, subtitleEn: true,
         priceHalalas: true, existingStudentPriceHalalas: true,
-        compareAtHalalas: true, coverMimeType: true, accessEndMode: true, accessEndAt: true, accessCanBeExtended: true,
+        compareAtHalalas: true, coverMimeType: true, accessEndMode: true, accessEndAt: true,
         audiencePrices: { select: { audienceCourseId: true, priceHalalas: true, compareAtHalalas: true } },
         updatedAt: true,
         features: { orderBy: { sortOrder: "asc" }, select: { labelAr: true, labelEn: true } },
@@ -45,7 +45,7 @@ export default async function StorePage() {
     }),
     getCurrentUser(),
     prisma.storeProductMedia.findMany({ where: { isVisible: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }], select: { id: true, kind: true, titleAr: true, titleEn: true, studentName: true, reviewTextAr: true, reviewTextEn: true, rating: true, examType: true, score: true, imageMimeType: true } }),
-    prisma.featureFlag.findMany({ where: { status: "ON", key: { in: ["weighted-grade", "study-timer", "unit-converter", "periodic-table"] } }, select: { key: true } }),
+    prisma.featureFlag.findMany({ where: { status: "ON", key: { in: ["question-search", "weighted-grade", "study-timer", "unit-converter", "periodic-table"] } }, select: { key: true } }),
     getTranslations({ locale: "ar", namespace: "MyContent" }),
     getTranslations({ locale: "en", namespace: "MyContent" }),
   ]);
@@ -61,7 +61,7 @@ export default async function StorePage() {
     displayName: getCourseDisplayName(product.course.shortCode, (key) => parseCourseShortCode(product.course.shortCode)?.language === "en" ? courseNameEn(key) : courseNameAr(key)),
     subtitle: english ? product.subtitleEn : product.subtitleAr,
     bookCount: deriveStoreCourseDetails(product.course).availableCount,
-    accessMessage: storeAccessNotice(product.accessEndMode, product.accessEndAt, product.accessCanBeExtended, locale),
+    accessMessage: storeAccessNotice(product.accessEndMode, product.accessEndAt, locale),
     cover: "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime(),
     features: product.features.map((feature) => english ? feature.labelEn : feature.labelAr),
     samples: product.pdfSamples.map((sample) => ({ id: sample.id, title: sample.title, subject: sample.subject, pageLimit: sample.pageLimit, cover: null })),

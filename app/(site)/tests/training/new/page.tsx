@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 
 import TestBuilder from "@/components/tests/TestBuilder";
 import { getCurrentUser } from "@/lib/auth";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import { getPrivatePageMetadata } from "@/lib/seo";
 import prisma from "@/lib/prisma";
 import { getTestPrepContentGroups } from "@/lib/test-prep";
@@ -18,7 +18,7 @@ export default async function NewTrainingTestPage({ searchParams }: { searchPara
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   await finalizeExpiredTrainingTests(user.id, selectedCourse?.id ?? null);
   const { source } = await searchParams;
 

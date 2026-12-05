@@ -16,7 +16,7 @@ import { navigateAfterSessionChange } from "@/lib/browser/session-transition";
 
 type ResetStep = "otp" | "password";
 
-export function LoginForm() {
+export function LoginForm({ returnTo }: { returnTo: string | null }) {
   const t = useTranslations("Login");
   const toast = useToast();
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>("SA");
@@ -56,7 +56,7 @@ export function LoginForm() {
       if (result?.error) { toast.error(t("loginFailed"), result.error); return; }
       if (result?.success) {
         if (result.accountRestored) toast.success(t("accountRestored"));
-        navigateAfterSessionChange(result.passwordChangeRequired ? "/change-password" : result.onboardingRequired ? "/onboarding" : "/");
+        navigateAfterSessionChange(result.passwordChangeRequired ? "/change-password" : returnTo ?? "/");
       }
     });
   };
@@ -67,7 +67,7 @@ export function LoginForm() {
     setResetMode(true);
   });
 
-  if (signupPhone) return <SignupForm initialPhone={signupPhone} initialRetryAfter={signupRetryAfter} initialDeliveryMethod={signupDeliveryMethod} initialFirstName={signupNames.firstName} initialLastName={signupNames.lastName} />;
+  if (signupPhone) return <SignupForm initialPhone={signupPhone} initialRetryAfter={signupRetryAfter} initialDeliveryMethod={signupDeliveryMethod} initialFirstName={signupNames.firstName} initialLastName={signupNames.lastName} returnTo={returnTo} />;
   if (resetMode) return <PasswordResetFlow phone={submittedPhone} onCancel={() => setResetMode(false)} />;
 
   return <form onSubmit={accountExists ? handleLogin : continueWithPhone} className="grid gap-4">

@@ -6,7 +6,7 @@ import { getTranslations } from "next-intl/server";
 
 import type { BookSubject } from "@/app/generated/prisma/enums";
 import { getCurrentUser } from "@/lib/auth";
-import { getSelectedCourse } from "@/lib/courses";
+import { getSelectedCourseForPage } from "@/lib/courses";
 import prisma from "@/lib/prisma";
 import { getPageMetadata } from "@/lib/seo";
 import { OfflineAwareLink } from "@/components/OfflineAwareLink";
@@ -25,7 +25,7 @@ export default async function LessonsPage() {
   const t = await getTranslations("Lessons");
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const { selectedCourse } = await getSelectedCourse(user);
+  const { selectedCourse } = await getSelectedCourseForPage(user);
   if (!selectedCourse) redirect("/my-content");
 
   const curricula = await prisma.curriculum.findMany({ where: { courseId: selectedCourse.id, isVisible: true, hasLessons: true }, orderBy: [{ subject: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, subject: true } });
