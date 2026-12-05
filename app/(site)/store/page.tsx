@@ -11,6 +11,8 @@ import { getCourseDisplayName, parseCourseShortCode } from "@/lib/course-code";
 import { storeAccessNotice } from "@/lib/store-access-notice";
 import { FEATURE_FLAG_CATALOG } from "@/lib/feature-flag-catalog";
 import { deriveStoreCourseDetails } from "@/lib/store-course-details";
+import arMessages from "@/messages/ar.json";
+import enMessages from "@/messages/en.json";
 
 export const metadata: Metadata = {
   title: { default: "المتجر التعليمي", template: "%s | منصة أ. غشام التعليمية" },
@@ -45,29 +47,33 @@ export default async function StorePage() {
     }),
     getCurrentUser(),
     prisma.storeProductMedia.findMany({ where: { isVisible: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }], select: { id: true, kind: true, titleAr: true, titleEn: true, studentName: true, reviewTextAr: true, reviewTextEn: true, rating: true, examType: true, score: true, imageMimeType: true } }),
-    prisma.featureFlag.findMany({ where: { status: "ON", key: { in: ["question-search", "weighted-grade", "study-timer", "unit-converter", "periodic-table"] } }, select: { key: true } }),
+    prisma.featureFlag.findMany({ where: { status: "ON", key: { in: ["question-search", "weighted-grade", "study-timer", "unit-converter", "periodic-table", "ai-tools"] } }, select: { key: true } }),
     getTranslations({ locale: "ar", namespace: "MyContent" }),
     getTranslations({ locale: "en", namespace: "MyContent" }),
   ]);
   const english = locale !== "ar";
   const onTools = new Set(enabledFlags.map((flag) => flag.key));
   const activeCourseIds = user ? new Set((await prisma.activatedCourses.findMany({ where: { userId: user.id, isActive: true }, select: { courseId: true } })).map((entry) => entry.courseId)) : new Set<string>();
-  const viewProducts: StoreProductView[] = products.filter((product) => getStoreProductTitle(product.course.shortCode) !== null).map((product) => ({
-    ...deriveStoreCourseDetails(product.course),
-    ...resolveStorePrice(product, activeCourseIds),
-    id: product.id,
-    shortCode: product.course.shortCode,
-    title: getStoreProductTitle(product.course.shortCode)!,
-    displayName: getCourseDisplayName(product.course.shortCode, (key) => parseCourseShortCode(product.course.shortCode)?.language === "en" ? courseNameEn(key) : courseNameAr(key)),
-    subtitle: english ? product.subtitleEn : product.subtitleAr,
-    bookCount: deriveStoreCourseDetails(product.course).availableCount,
-    accessMessage: storeAccessNotice(product.accessEndMode, product.accessEndAt, locale),
-    cover: "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime(),
-    features: product.features.map((feature) => english ? feature.labelEn : feature.labelAr),
-    samples: product.pdfSamples.map((sample) => ({ id: sample.id, title: sample.title, subject: sample.subject, pageLimit: sample.pageLimit, cover: null })),
-    tools: FEATURE_FLAG_CATALOG.filter((feature) => onTools.has(feature.key)).map((feature) => feature.key),
-
-  }));
+  const viewProducts: StoreProductView[] = products.filter((product) => getStoreProductTitle(product.course.shortCode) !== null).map((product) => {
+    const contentLocale = parseCourseShortCode(product.course.shortCode)!.language;
+    return {
+      ...deriveStoreCourseDetails(product.course),
+      ...resolveStorePrice(product, activeCourseIds),
+      id: product.id,
+      shortCode: product.course.shortCode,
+      contentLocale,
+      contentMessages: contentLocale === "en" ? enMessages.StoreProductDetails : arMessages.StoreProductDetails,
+      title: getStoreProductTitle(product.course.shortCode)!,
+      displayName: getCourseDisplayName(product.course.shortCode, (key) => contentLocale === "en" ? courseNameEn(key) : courseNameAr(key)),
+      subtitle: contentLocale === "en" ? product.subtitleEn : product.subtitleAr,
+      bookCount: deriveStoreCourseDetails(product.course).availableCount,
+      accessMessage: storeAccessNotice(product.accessEndMode, product.accessEndAt, contentLocale),
+      cover: "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime(),
+      features: product.features.map((feature) => contentLocale === "en" ? feature.labelEn : feature.labelAr),
+      samples: product.pdfSamples.map((sample) => ({ id: sample.id, title: sample.title, subject: sample.subject, pageLimit: sample.pageLimit, cover: null })),
+      tools: FEATURE_FLAG_CATALOG.filter((feature) => onTools.has(feature.key)).map((feature) => feature.key),
+    };
+  });
   return <Storefront
     products={viewProducts}
     testimonials={media.filter((item) => item.kind === "TESTIMONIAL").map((item) => ({ kind: "review" as const, id: item.id, src: item.imageMimeType ? `/api/store/media/${item.id}` : null, alt: socialT("reviewImageAlt", { name: item.studentName || socialT("studentFallback") }), studentName: item.studentName || socialT("studentFallback"), quote: (english ? item.reviewTextEn || item.reviewTextAr : item.reviewTextAr) || "", rating: item.rating ?? 0 }))}

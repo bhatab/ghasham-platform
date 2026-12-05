@@ -3944,7 +3944,7 @@
     "testsTitle": "Practice and tests",
     "testsDescription": "Practise with online tests available for your course and track your progress.",
     "teachersTitle": "Course teachers",
-    "teachersDescription": "Meet the teachers assigned to your course subjects and content."
+    "teachersDescription": "Explore a selection of teachers inside your course content."
   },
   "StoreProductDetails": {
     "courses": "Available courses",
@@ -3966,6 +3966,9 @@
     "noTeachers": "No teacher assigned to this subject yet",
     "features": "More course benefits",
     "leaderboard": "Student leaderboard and competition",
+    "badges": "Achievement badges that mark your learning progress",
+    "offlineStudy": "Download available books and questions for offline study",
+    "ai-tools": "An AI assistant to help you understand questions",
     "question-search": "Search available questions",
     "accessTitle": "Course access period",
     "currency": "Saudi riyals",
