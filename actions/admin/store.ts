@@ -31,6 +31,7 @@ export async function saveStoreProduct(formData: FormData) {
   const course = courseId ? await prisma.availableCourses.findUnique({ where: { id: courseId }, select: { id: true, shortCode: true } }) : null;
   if (!course) return { ok: false as const, error: "invalid" as const };
   const titleAr = getStoreProductTitle(course.shortCode);
+  if (!titleAr) return { ok: false as const, error: "invalidCode" as const };
   const titleEn = titleAr;
   const totalUploadBytes = [...formData.values()].reduce((sum, value) => sum + (value instanceof File ? value.size : 0), 0);
   if (totalUploadBytes > 20_000_000) return { ok: false as const, error: "invalid" as const };

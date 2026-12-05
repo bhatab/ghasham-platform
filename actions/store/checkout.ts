@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { resolveStorePrice } from "@/lib/store-pricing";
+import { getStoreProductTitle } from "@/lib/store-product-title";
 
 export type FreeCheckoutResult = { ok: true; invoiceNumber: string } | { ok: false; error: string };
 
@@ -28,6 +29,8 @@ export async function completeFreeStoreCheckout(shortCodeRaw: string, couponRaw:
         select: { id: true, courseId: true, titleAr: true, priceHalalas: true, compareAtHalalas: true, existingStudentPriceHalalas: true, audiencePrices: { select: { audienceCourseId: true, priceHalalas: true, compareAtHalalas: true } }, course: { select: { shortCode: true } } },
       });
       if (!product) throw new Error("PRODUCT_NOT_AVAILABLE");
+      const productTitle = getStoreProductTitle(product.course.shortCode);
+      if (!productTitle) throw new Error("PRODUCT_NOT_AVAILABLE");
       await tx.$queryRaw`SELECT id FROM store_products WHERE id = ${product.id} FOR UPDATE`;
 
       const alreadyOwns = await tx.activatedCourses.findUnique({ where: { userId_courseId: { userId: user.id, courseId: product.courseId } }, select: { isActive: true } });
@@ -63,7 +66,7 @@ export async function completeFreeStoreCheckout(shortCodeRaw: string, couponRaw:
       const created = await tx.storeOrder.create({
         data: {
           invoiceNumber, userId: user.id, productId: product.id,
-          productTitle: product.titleAr, courseShortCode: product.course.shortCode,
+          productTitle, courseShortCode: product.course.shortCode,
           priceHalalas: basePrice, discountHalalas, totalHalalas,
           couponCode: appliedCode, status: "FREE", acceptedPolicyAt: now,
           policyVersion: POLICY_VERSION,

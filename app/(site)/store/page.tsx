@@ -8,6 +8,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { resolveStorePrice } from "@/lib/store-pricing";
 import { getStoreProductTitle } from "@/lib/store-product-title";
 import { storeAccessNotice } from "@/lib/store-access-notice";
+import { FEATURE_FLAG_CATALOG } from "@/lib/feature-flag-catalog";
+import { deriveStoreCourseDetails } from "@/lib/store-course-details";
 
 export const metadata: Metadata = {
   title: { default: "المتجر التعليمي", template: "%s | منصة أ. غشام التعليمية" },
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
 
 export default async function StorePage() {
   const now = new Date();
-  const [locale, socialT, products, user, media] = await Promise.all([
+  const [locale, socialT, products, user, media, enabledFlags] = await Promise.all([
     getLocale(),
     getTranslations("StoreSocial"),
     prisma.storeProduct.findMany({
@@ -33,31 +35,34 @@ export default async function StorePage() {
         course: {
           select: {
             shortCode: true,
-            books: { where: { isVisible: true }, orderBy: [{ subject: "asc" }, { sortOrder: "asc" }], select: { title: true, subject: true, filePath: true, curriculum: { select: { name: true } } } },
-            instructors: { where: { isActive: true }, orderBy: [{ subject: "asc" }, { sortOrder: "asc" }], select: { name: true, subject: true } },
+            books: { where: { isVisible: true, curriculumId: null }, orderBy: [{ subject: "asc" }, { sortOrder: "asc" }], select: { title: true, subject: true, filePath: true } },
+            curricula: { where: { isVisible: true }, orderBy: [{ subject: "asc" }, { bookSortOrder: "asc" }], select: { name: true, subject: true, hasBooks: true, bookVisible: true, hasOnlineTests: true, book: { select: { title: true, filePath: true, isVisible: true } } } },
+            instructors: { where: { isActive: true }, orderBy: [{ subject: "asc" }, { sortOrder: "asc" }], select: { name: true, phone: true, subject: true } },
           },
         },
       },
     }),
     getCurrentUser(),
     prisma.storeProductMedia.findMany({ where: { isVisible: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }], select: { id: true, kind: true, titleAr: true, titleEn: true, studentName: true, reviewTextAr: true, reviewTextEn: true, rating: true, examType: true, score: true, imageMimeType: true } }),
+    prisma.featureFlag.findMany({ where: { status: "ON", key: { in: ["weighted-grade", "study-timer", "unit-converter", "periodic-table"] } }, select: { key: true } }),
   ]);
   const english = locale !== "ar";
+  const onTools = new Set(enabledFlags.map((flag) => flag.key));
   const activeCourseIds = user ? new Set((await prisma.activatedCourses.findMany({ where: { userId: user.id, isActive: true }, select: { courseId: true } })).map((entry) => entry.courseId)) : new Set<string>();
-  const viewProducts: StoreProductView[] = products.map((product) => ({
+  const viewProducts: StoreProductView[] = products.filter((product) => getStoreProductTitle(product.course.shortCode) !== null).map((product) => ({
+    ...deriveStoreCourseDetails(product.course),
     ...resolveStorePrice(product, activeCourseIds),
     id: product.id,
     shortCode: product.course.shortCode,
-    title: getStoreProductTitle(product.course.shortCode),
+    title: getStoreProductTitle(product.course.shortCode)!,
     subtitle: english ? product.subtitleEn : product.subtitleAr,
     description: english ? product.descriptionEn : product.descriptionAr,
-    bookCount: product.course.books.filter((book) => book.filePath).length,
+    bookCount: deriveStoreCourseDetails(product.course).availableCount,
     accessMessage: storeAccessNotice(product.accessEndMode, product.accessEndAt, product.accessCanBeExtended, locale),
     cover: product.coverMimeType ? "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime() : null,
     features: product.features.map((feature) => english ? feature.labelEn : feature.labelAr),
-    books: product.course.books.map((book) => ({ subject: book.subject, title: book.title, curriculum: book.curriculum?.name ?? null })),
     samples: product.samples.map((sample) => ({ id: sample.id, title: sample.title || sample.book.title, subject: sample.book.subject, pageLimit: sample.pageLimit, cover: sample.coverMimeType ? `/api/store/samples/${sample.id}/cover` : null })),
-    instructors: product.course.instructors.map((instructor) => ({ name: instructor.name, subject: instructor.subject })),
+    tools: FEATURE_FLAG_CATALOG.filter((feature) => onTools.has(feature.key)).map((feature) => feature.key),
 
   }));
   return <Storefront

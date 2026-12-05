@@ -11,6 +11,7 @@ import prisma from "@/lib/prisma";
 import { resolveStoredBookPath } from "@/lib/book-files";
 import { logEvent } from "@/lib/logger";
 import { notifySupervisorBots } from "@/lib/authentica";
+import { getStoreProductTitle } from "@/lib/store-product-title";
 
 export type CourseActionResult = { ok: boolean; error?: string };
 
@@ -878,7 +879,8 @@ export async function updateCourse(formData: FormData): Promise<void> {
     if (duplicate) return;
   }
 
-  await prisma.availableCourses.update({
+  await prisma.$transaction(async (tx) => {
+  await tx.availableCourses.update({
     where: { id: courseId },
     data: {
       shortCode,
@@ -898,6 +900,11 @@ export async function updateCourse(formData: FormData): Promise<void> {
       mockTestCurriculumGroupId,
       isActive,
     },
+  });
+  if (shortCode !== existing.shortCode) {
+    const title = getStoreProductTitle(shortCode);
+    if (title) await tx.storeProduct.updateMany({ where: { courseId }, data: { titleAr: title, titleEn: title } });
+  }
   });
 
   if (
@@ -939,6 +946,9 @@ export async function updateCourse(formData: FormData): Promise<void> {
 
   revalidatePath("/admin/courses");
   revalidatePath("/admin/content");
+  revalidatePath("/admin/store/products");
+  revalidatePath(`/admin/store/products/${courseId}`);
+  revalidatePath("/store");
   revalidatePath(`/admin/courses/${courseId}`);
   revalidatePath("/admin");
   revalidatePath("/my-content");

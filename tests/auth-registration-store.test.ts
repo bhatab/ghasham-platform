@@ -26,12 +26,14 @@ test("registration defaults Saudi phones to SMS and other supported countries to
   assert.doesNotMatch(form, /stepLabels = \[t\("stepPhone"\)/);
 });
 
-test("store lists every published course inline and sends buy-now directly to checkout", () => {
+test("store shows published courses in tabs and retains checkout and social sections", () => {
   const page = source("app/(site)/store/page.tsx");
   const storefront = source("components/store/Storefront.tsx");
+  const tabs = source("components/store/StoreProductTabs.tsx");
   assert.match(page, /storeProduct\.findMany/);
-  assert.match(storefront, /products\.map\(\(product, index\) => <ProductCard/);
-  assert.match(storefront, /href=\{`\/store\/\$\{encodeURIComponent\(product\.shortCode\)\}\/checkout`\}/);
+  assert.match(storefront, /<StoreProductTabs products=\{products\}/);
+  assert.match(tabs, /role="tablist"/);
+  assert.match(tabs, /href=\{`\/store\/\$\{encodeURIComponent\(product\.shortCode\)\}\/checkout`\}/);
   assert.match(storefront, /socialT\("reviewsTitle"\)/);
   assert.match(storefront, /socialT\("scoresTitle"\)/);
   const social = JSON.parse(source("messages/ar.json")).StoreSocial;

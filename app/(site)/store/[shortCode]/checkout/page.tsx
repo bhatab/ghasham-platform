@@ -9,6 +9,7 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveStorePrice } from "@/lib/store-pricing";
 import { storeAccessNotice } from "@/lib/store-access-notice";
+import { getStoreProductTitle } from "@/lib/store-product-title";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -31,7 +32,8 @@ export default async function StoreCheckoutPage({ params }: { params: Promise<{ 
       audiencePrices: { select: { audienceCourseId: true, priceHalalas: true, compareAtHalalas: true } },
     },
   });
-  if (!product) notFound();
+  const title = getStoreProductTitle(shortCode);
+  if (!product || !title) notFound();
   const activeCourses = user ? await prisma.activatedCourses.findMany({ where: { userId: user.id, isActive: true }, select: { courseId: true } }) : [];
   const resolvedPrice = resolveStorePrice(product, activeCourses.map((course) => course.courseId));
   const currentPrice = resolvedPrice.priceHalalas;
@@ -43,7 +45,7 @@ export default async function StoreCheckoutPage({ params }: { params: Promise<{ 
       <CheckoutPanel
         locale={locale}
         shortCode={shortCode}
-        title={english ? product.titleEn : product.titleAr}
+        title={title}
         cover={product.coverMimeType ? "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime() : null}
         priceHalalas={currentPrice}
         compareAtHalalas={resolvedPrice.compareAtHalalas}

@@ -12,7 +12,7 @@ export function StoreProductForm({ children }: { children: ReactNode }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
-  const [status, setStatus] = useState<"saved" | "invalid" | "forbidden" | "failed" | null>(null);
+  const [status, setStatus] = useState<"saved" | "invalid" | "invalidCode" | "forbidden" | "failed" | null>(null);
   return <form ref={form} className="grid gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:grid-cols-2" onSubmit={(event) => {
     event.preventDefault();
     if (pending) return;

@@ -8,7 +8,7 @@ export type CourseNameTranslationKey =
 export type CourseNameTranslator = (key: CourseNameTranslationKey) => string;
 
 export interface ParsedCourseShortCode {
-  examType: "saat" | "tahsili";
+  language: "ar" | "en";
   isEarly: boolean;
   year: string;
 }
@@ -21,7 +21,7 @@ export function parseCourseShortCode(
   if (!match) return null;
 
   return {
-    examType: match[1].toLowerCase() === "e" ? "saat" : "tahsili",
+    language: match[1].toLowerCase() === "e" ? "en" : "ar",
     isEarly: match[2].toLowerCase() === "e",
     year: match[3],
   };
@@ -36,5 +36,5 @@ export function getCourseDisplayName(
   if (!parsed) return translate("course");
 
   const early = parsed.isEarly ? ` ${translate("early")}` : "";
-  return `${translate("bundleFor")} ${translate(parsed.examType)}${early} ${parsed.year}`;
+  return `${translate("bundleFor")} ${translate(parsed.language === "en" ? "saat" : "tahsili")}${early} ${parsed.year}`;
 }
