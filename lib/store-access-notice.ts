@@ -3,11 +3,11 @@ export function storeAccessNotice(mode: Mode, date: Date | null, canExtend: bool
   const english = locale !== "ar";
   if (mode === "OPEN") return null;
   if (mode === "NEXT_COURSE") {
-    if (english) return `Course access is expected to continue until the next course begins.${canExtend ? " The period may be extended." : ""} Access is ended manually.`;
-    return `الإتاحة متوقعة حتى بدء الدورة القادمة.${canExtend ? " وقد يتم تمديد المدة." : ""} إنهاء التفعيل يتم يدوياً.`;
+    if (english) return `This course is planned to remain available until the next course begins.${canExtend ? " The period may be extended." : ""} Access is ended manually by the administration.`;
+    return `من المخطط أن تبقى الدورة متاحة حتى بدء الدورة القادمة.${canExtend ? " وقد تُمدد هذه المدة." : ""} تنهي الإدارة الوصول يدوياً.`;
   }
   if (!date) return null;
   const expectedDate = new Intl.DateTimeFormat(english ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn", { dateStyle: "long", timeZone: "Asia/Riyadh" }).format(date);
-  if (english) return `Expected access date: ${expectedDate}.${canExtend ? " The period may be extended." : ""} Access is ended manually.`;
-  return `تاريخ الإتاحة المتوقع: ${expectedDate}.${canExtend ? " وقد يتم تمديد المدة." : ""} إنهاء التفعيل يتم يدوياً.`;
+  if (english) return `This course is planned to remain available until ${expectedDate}.${canExtend ? " The period may be extended." : ""} Access is ended manually by the administration.`;
+  return `من المخطط أن تبقى الدورة متاحة حتى ${expectedDate}.${canExtend ? " وقد تُمدد هذه المدة." : ""} تنهي الإدارة الوصول يدوياً.`;
 }

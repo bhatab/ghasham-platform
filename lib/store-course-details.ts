@@ -8,5 +8,6 @@ export function deriveStoreCourseDetails(input: { books: Book[]; curricula: Curr
     ...input.books.map((item) => ({ subject: item.subject, title: item.title, available: Boolean(item.filePath) })),
   ];
   const instructors = input.instructors.filter((item, index, all) => all.findIndex((other) => other.subject === item.subject && (other.phone && item.phone ? other.phone === item.phone : other.name === item.name)) === index).map(({ name, subject }) => ({ name, subject }));
-  return { books, availableCount: books.filter((book) => book.available).length, instructors, onlineTests: input.curricula.some((item) => item.hasOnlineTests) };
+  const instructorCount = new Set(input.instructors.map((item) => item.phone || item.name.trim())).size;
+  return { books, availableCount: books.filter((book) => book.available).length, instructors, instructorCount, onlineTests: input.curricula.some((item) => item.hasOnlineTests) };
 }

@@ -8,8 +8,8 @@ import { StoreCarousel, type StoreSlide } from "@/components/store/StoreCarousel
 import { StoreMetric, StoreReveal } from "@/components/store/StoreMetric";
 
 export type StoreProductView = {
-  id: string; shortCode: string; title: string; subtitle: string | null; description: string | null;
-  bookCount: number; priceHalalas: number; compareAtHalalas: number | null; cover: string | null;
+  id: string; shortCode: string; title: string; displayName: string; subtitle: string | null;
+  bookCount: number; instructorCount: number; priceHalalas: number; compareAtHalalas: number | null; cover: string | null;
   accessMessage: string | null;
   features: string[]; books: { subject: string; title: string; available: boolean }[]; onlineTests: boolean; tools: string[];
   samples: { id: string; title: string; subject: string; pageLimit: number; cover: string | null }[];

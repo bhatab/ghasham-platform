@@ -23,6 +23,7 @@ test("planned books, available PDFs, teachers and online tests reflect course re
   ]);
   assert.equal(details.availableCount, 1);
   assert.equal(details.instructors.length, 2);
+  assert.equal(details.instructorCount, 2);
   assert.equal(details.onlineTests, true);
 });
 

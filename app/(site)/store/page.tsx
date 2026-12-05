@@ -7,6 +7,7 @@ import { siteConfig } from "@/lib/site-config";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveStorePrice } from "@/lib/store-pricing";
 import { getStoreProductTitle } from "@/lib/store-product-title";
+import { getCourseDisplayName, parseCourseShortCode } from "@/lib/course-code";
 import { storeAccessNotice } from "@/lib/store-access-notice";
 import { FEATURE_FLAG_CATALOG } from "@/lib/feature-flag-catalog";
 import { deriveStoreCourseDetails } from "@/lib/store-course-details";
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 
 export default async function StorePage() {
   const now = new Date();
-  const [locale, socialT, products, user, media, enabledFlags] = await Promise.all([
+  const [locale, socialT, products, user, media, enabledFlags, courseNameAr, courseNameEn] = await Promise.all([
     getLocale(),
     getTranslations("StoreSocial"),
     prisma.storeProduct.findMany({
@@ -26,7 +27,7 @@ export default async function StorePage() {
       orderBy: [{ course: { shortCode: "desc" } }, { updatedAt: "desc" }],
       select: {
         id: true, courseId: true, titleAr: true, titleEn: true, subtitleAr: true, subtitleEn: true,
-        descriptionAr: true, descriptionEn: true, priceHalalas: true, existingStudentPriceHalalas: true,
+        priceHalalas: true, existingStudentPriceHalalas: true,
         compareAtHalalas: true, coverMimeType: true, accessEndMode: true, accessEndAt: true, accessCanBeExtended: true,
         audiencePrices: { select: { audienceCourseId: true, priceHalalas: true, compareAtHalalas: true } },
         updatedAt: true,
@@ -45,6 +46,8 @@ export default async function StorePage() {
     getCurrentUser(),
     prisma.storeProductMedia.findMany({ where: { isVisible: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }], select: { id: true, kind: true, titleAr: true, titleEn: true, studentName: true, reviewTextAr: true, reviewTextEn: true, rating: true, examType: true, score: true, imageMimeType: true } }),
     prisma.featureFlag.findMany({ where: { status: "ON", key: { in: ["weighted-grade", "study-timer", "unit-converter", "periodic-table"] } }, select: { key: true } }),
+    getTranslations({ locale: "ar", namespace: "MyContent" }),
+    getTranslations({ locale: "en", namespace: "MyContent" }),
   ]);
   const english = locale !== "ar";
   const onTools = new Set(enabledFlags.map((flag) => flag.key));
@@ -55,8 +58,8 @@ export default async function StorePage() {
     id: product.id,
     shortCode: product.course.shortCode,
     title: getStoreProductTitle(product.course.shortCode)!,
+    displayName: getCourseDisplayName(product.course.shortCode, (key) => parseCourseShortCode(product.course.shortCode)?.language === "en" ? courseNameEn(key) : courseNameAr(key)),
     subtitle: english ? product.subtitleEn : product.subtitleAr,
-    description: english ? product.descriptionEn : product.descriptionAr,
     bookCount: deriveStoreCourseDetails(product.course).availableCount,
     accessMessage: storeAccessNotice(product.accessEndMode, product.accessEndAt, product.accessCanBeExtended, locale),
     cover: "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime(),

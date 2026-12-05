@@ -230,14 +230,14 @@ export default function Header({ user, hasActiveCourse = false, isTeacher = fals
                   <BookCopy className="h-4 w-4 text-muted-foreground" />
                   <span>{t("learningContent")}</span>
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => router.push("/store")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/store" || pathname.startsWith("/store/") ? "bg-accent text-accent-foreground" : ""}`}>
+                  <ShoppingBag className="h-4 w-4 text-muted-foreground" />
+                  <span>{t("shop")}</span>
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => router.push("/my-orders")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname.startsWith("/my-orders") ? "bg-accent text-accent-foreground" : ""}`}>
                   <ShoppingBag className="h-4 w-4 text-muted-foreground" />
                   <span>{locale === "ar" ? "طلباتي" : "My orders"}</span>
                 </DropdownMenuItem>
-                {!hasActiveCourse && <DropdownMenuItem onSelect={() => router.push("/store")} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/store" || pathname.startsWith("/store/") ? "bg-accent text-accent-foreground" : ""}`}>
-                  <ShoppingBag className="h-4 w-4 text-muted-foreground" />
-                  <span>{t("shop")}</span>
-                </DropdownMenuItem>}
                 <DropdownMenuItem onSelect={openOfflineMode} className={`flex items-center gap-2 rounded-lg p-2 ${pathname === "/offline" ? "bg-accent text-accent-foreground" : ""}`}>
                   <CloudDownload className="h-4 w-4 text-muted-foreground" />
                   <span>{t("offlineMode")}</span>
