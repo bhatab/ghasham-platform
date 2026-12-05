@@ -9,22 +9,25 @@ export function detectStoreImageMime(bytes: Uint8Array): StoreImageMimeType | nu
   return null;
 }
 
-/** Assemble a square product image only after every uploaded book has a cover. */
+/** Assemble the eight fixed book-cover slots into a square storefront image. */
 export async function composeStoreCover(covers: Uint8Array<ArrayBuffer>[]): Promise<Uint8Array<ArrayBuffer>> {
+  if (covers.length !== 8) throw new Error("Eight book covers are required");
   const sharp = (await import("sharp")).default;
   const side = 1200;
-  const columns = Math.ceil(Math.sqrt(covers.length));
-  const rows = Math.ceil(covers.length / columns);
-  const tiles = [];
+  const positions = covers.map((_, index) => ({ left: 85 + (index % 4) * 258, top: 165 + Math.floor(index / 4) * 420 }));
+  const backdrop = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#082b58"/><stop offset="1" stop-color="#13629b"/></linearGradient><filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="12"/></filter></defs><rect width="1200" height="1200" fill="url(#bg)"/><circle cx="1050" cy="90" r="340" fill="#ffffff" opacity=".035"/><circle cx="80" cy="1150" r="360" fill="#ffffff" opacity=".035"/><path d="M85 121h1030M85 1058h1030" stroke="#ffffff" opacity=".35" stroke-width="2"/>${positions.map(({ left, top }) => `<rect x="${left + 11}" y="${top + 17}" width="234" height="366" rx="9" fill="#001b38" opacity=".65" filter="url(#shadow)"/><rect x="${left}" y="${top}" width="234" height="366" rx="7" fill="#f6f1e7"/><rect x="${left}" y="${top}" width="11" height="366" fill="#d7d0c4"/>`).join("")}</svg>`;
+  const tiles: { input: Buffer; left: number; top: number }[] = [];
   for (const [index, cover] of covers.entries()) {
-    const left = Math.floor(index % columns * side / columns);
-    const top = Math.floor(Math.floor(index / columns) * side / rows);
-    const right = Math.floor((index % columns + 1) * side / columns);
-    const bottom = Math.floor((Math.floor(index / columns) + 1) * side / rows);
-    const input = await sharp(Buffer.from(cover)).resize(right - left, bottom - top, { fit: "cover" }).toBuffer();
-    tiles.push({ input, left, top });
+    const input = await sharp(Buffer.from(cover)).rotate().resize(213, 346, { fit: "cover" }).webp({ quality: 90 }).toBuffer();
+    tiles.push({ input, left: positions[index].left + 13, top: positions[index].top + 10 });
   }
-  const output = await sharp({ create: { width: side, height: side, channels: 3, background: "#0b4388" } }).composite(tiles).webp({ quality: 88 }).toBuffer();
+  try {
+    const { readFile } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    const logo = await sharp(await readFile(join(process.cwd(), "public/brand/logo-icon-white.svg"))).resize(74, 74).png().toBuffer();
+    tiles.push({ input: logo, left: 563, top: 24 });
+  } catch { /* The collage remains usable if the optional brand asset is unavailable. */ }
+  const output = await sharp(Buffer.from(backdrop)).resize(side, side).composite(tiles).webp({ quality: 88 }).toBuffer();
   return new Uint8Array(output);
 }
 

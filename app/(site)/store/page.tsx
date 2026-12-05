@@ -59,7 +59,7 @@ export default async function StorePage() {
     description: english ? product.descriptionEn : product.descriptionAr,
     bookCount: deriveStoreCourseDetails(product.course).availableCount,
     accessMessage: storeAccessNotice(product.accessEndMode, product.accessEndAt, product.accessCanBeExtended, locale),
-    cover: product.coverMimeType ? "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime() : null,
+    cover: "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime(),
     features: product.features.map((feature) => english ? feature.labelEn : feature.labelAr),
     samples: product.pdfSamples.map((sample) => ({ id: sample.id, title: sample.title, subject: sample.subject, pageLimit: sample.pageLimit, cover: null })),
     tools: FEATURE_FLAG_CATALOG.filter((feature) => onTools.has(feature.key)).map((feature) => feature.key),

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
-import { composeStoreCover, detectStoreImageMime, squareStoreImage, STORE_IMAGE_MAX_BYTES } from "@/lib/store-images";
+import { detectStoreImageMime, squareStoreImage, STORE_IMAGE_MAX_BYTES } from "@/lib/store-images";
 import { getStoreProductTitle } from "@/lib/store-product-title";
 import prisma from "@/lib/prisma";
 
@@ -62,21 +62,6 @@ export async function saveStoreProduct(formData: FormData) {
   const featuresAr = formData.getAll("featuresAr").map((value) => String(value).trim()).filter(Boolean).slice(0, 20);
   const featuresEn = formData.getAll("featuresEn").map((value) => String(value).trim()).filter(Boolean).slice(0, 20);
   if (featuresAr.length !== featuresEn.length) return { ok: false as const, error: "invalid" as const };
-  const sampleBookIds = [...new Set(formData.getAll("sampleBookIds").map(String).filter(Boolean))].slice(0, 80);
-  const validSampleBooks = sampleBookIds.length ? await prisma.books.findMany({ where: { id: { in: sampleBookIds }, courseId, isVisible: true, filePath: { not: null } }, select: { id: true } }) : [];
-  if (validSampleBooks.length !== sampleBookIds.length) return { ok: false as const, error: "invalid" as const };
-  const sampleCovers = new Map<string, Exclude<Awaited<ReturnType<typeof readImage>>, null | false>>();
-  for (const bookId of sampleBookIds) {
-    const cover = await readImage(formData.get(`sampleCover-${bookId}`));
-    if (cover === false) return { ok: false as const, error: "invalid" as const };
-    if (cover) sampleCovers.set(bookId, cover);
-  }
-  const allBooks = await prisma.books.findMany({ where: { courseId, isVisible: true, filePath: { not: null } }, select: { id: true }, orderBy: [{ subject: "asc" }, { sortOrder: "asc" }] });
-  const savedCovers = await prisma.storeProductSample.findMany({ where: { product: { courseId }, bookId: { in: sampleBookIds } }, select: { bookId: true, coverData: true } });
-  const covers = new Map(savedCovers.filter((item) => item.coverData).map((item) => [item.bookId, new Uint8Array(item.coverData!)]));
-  for (const [bookId, cover] of sampleCovers) covers.set(bookId, cover.bytes);
-  const completeCovers = allBooks.length > 0 && allBooks.every((book) => sampleBookIds.includes(book.id) && covers.has(book.id));
-  const composite = completeCovers ? await composeStoreCover(allBooks.map((book) => covers.get(book.id)!)) : null;
   await prisma.$transaction(async (tx) => {
     const product = await tx.storeProduct.upsert({
     where: { courseId },
@@ -96,7 +81,6 @@ export async function saveStoreProduct(formData: FormData) {
       accessEndMode,
       accessEndAt: accessEndMode === "DATE" ? accessEndAt : null,
       accessCanBeExtended,
-      coverData: composite, coverMimeType: composite ? "image/webp" : null, coverFileName: composite ? "course-books.webp" : null,
     },
     update: {
       titleAr,
@@ -113,7 +97,6 @@ export async function saveStoreProduct(formData: FormData) {
       accessEndMode,
       accessEndAt: accessEndMode === "DATE" ? accessEndAt : null,
       accessCanBeExtended,
-      coverData: composite, coverMimeType: composite ? "image/webp" : null, coverFileName: composite ? "course-books.webp" : null,
     },
     select: { id: true },
   });
@@ -122,15 +105,7 @@ export async function saveStoreProduct(formData: FormData) {
     await tx.storeProductFeature.deleteMany({ where: { productId: product.id } });
     await tx.storeProductAudiencePrice.deleteMany({ where: { productId: product.id } });
     if (tiers.length) await tx.storeProductAudiencePrice.createMany({ data: tiers.map(({ audienceCourseId, priceHalalas, compareAtHalalas }) => ({ productId: product.id, audienceCourseId, priceHalalas: priceHalalas!, compareAtHalalas })) });
-    await tx.storeProductSample.deleteMany({ where: { productId: product.id, ...(sampleBookIds.length ? { bookId: { notIn: sampleBookIds } } : {}) } });
-    for (const [index, bookId] of sampleBookIds.entries()) {
-      const cover = sampleCovers.get(bookId);
-      await tx.storeProductSample.upsert({
-        where: { productId_bookId: { productId: product.id, bookId } },
-        create: { productId: product.id, bookId, sortOrder: index, ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
-        update: { sortOrder: index, ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
-      });
-    }
+    await tx.storeProductCoverSlot.createMany({ data: (["math", "physics", "chemistry", "biology"] as const).flatMap((subject) => (["FOUNDATION", "COLLECTIONS"] as const).map((kind) => ({ productId: product.id, subject, kind }))), skipDuplicates: true });
     if (featuresAr.length) {
       await tx.storeProductFeature.createMany({ data: featuresAr.map((labelAr, index) => ({ productId: product.id, labelAr: labelAr.slice(0, 180), labelEn: (featuresEn[index] || labelAr).slice(0, 180), sortOrder: index })) });
     }

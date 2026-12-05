@@ -10,6 +10,18 @@ const en = JSON.parse(readFileSync("messages/en.json", "utf8")) as Catalog;
 const namespaces = ["AdminStoreOverview", "AdminStoreProducts", "AdminStoreProductEditor", "AdminStore", "AdminCoupons", "AdminStoreOrders", "AdminStoreMedia"];
 const read = (path: string) => readFileSync(path, "utf8");
 const variables = (value: string) => [...value.matchAll(/\{([A-Za-z][A-Za-z0-9_]*)\b/gu)].map((match) => match[1]).sort();
+const lookup = (catalog: typeof ar, namespace: string, key: string) => key.split(".").reduce<unknown>((value, part) => value && typeof value === "object" ? (value as Record<string, unknown>)[part] : undefined, catalog[namespace]);
+
+test("product-cover messages have matching keys and variables", () => {
+  const flatten = (value: Record<string, unknown>, prefix = ""): Record<string, string> => Object.fromEntries(Object.entries(value).flatMap(([key, entry]) => {
+    const path = prefix ? `${prefix}.${key}` : key;
+    return typeof entry === "string" ? [[path, entry]] : Object.entries(flatten(entry as Record<string, unknown>, path));
+  }));
+  const arabic = flatten(ar.AdminStoreCovers as unknown as Record<string, unknown>);
+  const english = flatten(en.AdminStoreCovers as unknown as Record<string, unknown>);
+  assert.deepEqual(Object.keys(arabic).sort(), Object.keys(english).sort());
+  for (const key of Object.keys(arabic)) assert.deepEqual(variables(arabic[key]), variables(english[key]), key);
+});
 
 test("store catalog leaves and interpolation variables match across Arabic and English", () => {
   for (const namespace of namespaces) {
@@ -59,6 +71,8 @@ test("store UI literal translation calls resolve and nested products keep the co
     ["app/admin/(panel)/store/products/[courseId]/page.tsx", "AdminStoreProductEditor", "t"],
     ["app/admin/(panel)/store/products/[courseId]/samples/page.tsx", "AdminStoreSamples", "t"],
     ["components/admin/StorePdfSamplesManager.tsx", "AdminStoreSamples", "t"],
+    ["app/admin/(panel)/store/products/[courseId]/covers/page.tsx", "AdminStoreCovers", "t"],
+    ["components/admin/StoreCoverManager.tsx", "AdminStoreCovers", "t"],
     ["app/admin/(panel)/store/coupons/page.tsx", "AdminCoupons", "t"],
     ["app/admin/(panel)/store/orders/page.tsx", "AdminStoreOrders", "t"],
     ["components/admin/StoreOrdersList.tsx", "AdminStoreOrders", "t"],
@@ -68,7 +82,6 @@ test("store UI literal translation calls resolve and nested products keep the co
     ["components/admin/StoreFeatureEditor.tsx", "AdminStoreProductEditor", "t"],
     ["components/admin/StorePricingTiers.tsx", "AdminStore", "t"],
     ["components/admin/StoreAccessNoticeEditor.tsx", "AdminStore", "t"],
-    ["components/store/StoreSampleCoverDesigner.tsx", "AdminStoreProductEditor", "t"],
   ] as const;
   for (const [path, namespace, translator] of sources) {
     const source = read(path);
@@ -76,11 +89,11 @@ test("store UI literal translation calls resolve and nested products keep the co
     const references = [...source.matchAll(new RegExp(`\\b${translator}\\("([^"]+)"`, "gu"))];
     assert.ok(references.length > 0, `${path}: no literal translation references were checked`);
     for (const match of references) {
-      assert.ok(ar[namespace][match[1]] && en[namespace][match[1]], `${path}: ${namespace}.${match[1]}`);
+      assert.ok(lookup(ar, namespace, match[1]) && lookup(en, namespace, match[1]), `${path}: ${namespace}.${match[1]}`);
     }
   }
   const editor = read("app/admin/(panel)/store/products/[courseId]/page.tsx");
-  assert.match(editor, /const \[t, courseT, subjectT, coverTAr, coverTEn, locale, courses\] = await Promise\.all\(\[\s*getTranslations\("AdminStoreProductEditor"\),\s*getTranslations\("MyContent"\)/u);
+  assert.match(editor, /const \[t, courseT, subjectT, locale, courses\] = await Promise\.all\(\[\s*getTranslations\("AdminStoreProductEditor"\),\s*getTranslations\("MyContent"\)/u);
   assert.match(editor, /<AdminBackButton href="\/admin\/store\/products"/u);
   for (const key of ["saved", "invalid", "forbidden", "failed", "blue", "purple", "green", "coverBrand", "coverCaption", "unknownSubject"]) {
     assert.ok(ar.AdminStoreProductEditor[key] && en.AdminStoreProductEditor[key], key);
