@@ -22,8 +22,8 @@ export function StoreCarousel({ slides, label, emptyLabel }: { slides: StoreSlid
   if (!slides.length) return <div className="grid min-h-40 place-items-center rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center text-sm text-muted-foreground">{emptyLabel}</div>;
   // Each half must cover the widest storefront column so the loop has no empty gap.
   const loopSlides = Array.from({ length: Math.max(4, slides.length) }, (_, index) => slides[index % slides.length]);
-  return <div className="store-marquee overflow-x-auto" role="region" tabIndex={slides.length > 1 ? 0 : undefined} aria-label={label}>
-    <div dir="ltr" className="store-marquee-track store-marquee-animated flex w-max">
+  return <div dir="ltr" className="store-marquee overflow-hidden motion-reduce:overflow-x-auto" role="region" tabIndex={slides.length > 1 ? 0 : undefined} aria-label={label}>
+    <div className="store-marquee-track store-marquee-animated flex w-max">
       {[0, 1].map((copy) => <div key={copy} className={`flex shrink-0 gap-4 pe-4 ${copy ? "store-marquee-copy" : ""}`} aria-hidden={copy === 1}>{loopSlides.map((slide, index) => <SlideCard key={`${slide.id}-${index}`} slide={slide} />)}</div>)}
     </div>
   </div>;
