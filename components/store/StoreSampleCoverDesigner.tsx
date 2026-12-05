@@ -10,7 +10,7 @@ const palettes = [
   { name: "green", from: "#064e3b", to: "#10b981", accent: "#d1fae5" },
 ];
 
-export function StoreSampleCoverDesigner({ bookId, title }: { bookId: string; title: string }) {
+export function StoreSampleCoverDesigner({ bookId, title, coverBrand, coverCaption, coverDirection }: { bookId: string; title: string; coverBrand: string; coverCaption: string; coverDirection: "rtl" | "ltr" }) {
   const t = useTranslations("AdminStoreProductEditor");
   const [preview, setPreview] = useState<string | null>(null);
   const [chosen, setChosen] = useState(0);
@@ -35,11 +35,11 @@ export function StoreSampleCoverDesigner({ bookId, title }: { bookId: string; ti
     context.beginPath(); context.arc(60, 990, 390, 0, Math.PI * 2); context.fill();
     context.strokeStyle = "rgba(255,255,255,.24)"; context.lineWidth = 2;
     context.beginPath(); context.arc(880, 110, 245, 0, Math.PI * 2); context.stroke();
-    context.direction = "rtl";
+    context.direction = coverDirection;
     context.textAlign = "center";
     context.fillStyle = palette.accent;
     context.font = "bold 38px Tajawal, sans-serif";
-    context.fillText("منصة أ. غشام التعليمية", 500, 275, 800);
+    context.fillText(coverBrand, 500, 275, 800);
     context.fillStyle = "#ffffff";
     context.font = "bold 76px Tajawal, sans-serif";
     const words = title.split(/\s+/);
@@ -54,7 +54,7 @@ export function StoreSampleCoverDesigner({ bookId, title }: { bookId: string; ti
     lines.slice(0, 4).forEach((text, lineIndex) => context.fillText(text, 500, 470 + lineIndex * 100, 800));
     context.fillStyle = "rgba(255,255,255,.82)";
     context.font = "bold 30px Tajawal, sans-serif";
-    context.fillText("ملف تعليمي إلكتروني", 500, 880, 800);
+    context.fillText(coverCaption, 500, 880, 800);
     canvas.toBlob((blob) => {
       if (!blob) return;
       const file = new File([blob], `ghasham-${bookId}-cover.png`, { type: "image/png" });

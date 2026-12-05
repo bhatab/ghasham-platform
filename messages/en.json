@@ -484,7 +484,7 @@
     "dashboardAll": "View all",
     "dashboardOpen": "Open details",
     "storeOverview": "Overview",
-    "storeCoupons": "Private coupons",
+    "storeCoupons": "Special codes",
     "storeProducts": "Store products",
     "storeOrders": "Orders and invoices",
     "storeReviews": "Student reviews",
@@ -3912,6 +3912,7 @@
     "imageAlt": "Product image",
     "teachersHeading": "Teachers by subject",
     "teachersHint": "Names come from course assignments.",
+    "unknownSubject": "Unspecified subject",
     "noTeachers": "No teachers assigned yet.",
     "derivedName": "The product name is derived from the course.",
     "subtitleAr": "Short Arabic subtitle",
@@ -3949,6 +3950,8 @@
     "green": "Green",
     "generateCover": "Generate {color} cover",
     "coverHint": "Generate or upload a cover for each book.",
-    "coverPreview": "Preview cover for {title}"
+    "coverPreview": "Preview cover for {title}",
+    "coverBrand": "GHASHAM EDUCATIONAL PLATFORM",
+    "coverCaption": "Digital learning resource"
   }
 }
