@@ -1,7 +1,9 @@
-import { getTranslations } from "next-intl/server";
+"use client";
 
-export default async function SiteLoading() {
-  const t = await getTranslations("Common");
+import { useTranslations } from "next-intl";
+
+export default function SiteLoading() {
+  const t = useTranslations("Common");
   return (
     <main className="container mx-auto px-4 py-10 md:px-8 md:py-14" aria-busy="true" aria-label={t("loading")}>
       <div className="mx-auto max-w-6xl animate-pulse">

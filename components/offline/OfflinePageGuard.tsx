@@ -10,6 +10,7 @@ type Policy = "books" | "lessons" | "leaderboard" | "online-tool" | "profile";
 
 export function OfflinePageGuard({ policy, userId, children }: { policy: Policy; userId: string; children: ReactNode }) {
   const t = useTranslations("Offline");
+  const commonT = useTranslations("Common");
   const [online, setOnline] = useState(true);
   const [ready, setReady] = useState(false);
   const [contentAvailable, setContentAvailable] = useState(false);
@@ -46,11 +47,16 @@ export function OfflinePageGuard({ policy, userId, children }: { policy: Policy;
       setReady(true);
       return;
     }
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
-      const [preference, records] = await Promise.all([getModePreference(), listRecords()]);
-      setContentAvailable(Boolean(preference?.enabled && preference.ownerUserId === userId && records.some((record) => record.kind === "book")));
+      const recordsPromise = Promise.all([getModePreference(), listRecords()]);
+      const timeout = new Promise<null>((resolve) => { timeoutId = setTimeout(() => resolve(null), 5000); });
+      const result = await Promise.race([recordsPromise, timeout]);
+      setContentAvailable(Boolean(result && result[0]?.enabled && result[0].ownerUserId === userId && result[1].some((record) => record.kind === "book")));
     } catch {
       setContentAvailable(false);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
     setReady(true);
   }, [policy, userId]);
@@ -67,7 +73,7 @@ export function OfflinePageGuard({ policy, userId, children }: { policy: Policy;
     };
   }, [updateAvailability]);
 
-  if (!ready) return null;
+  if (!ready) return <section role="status" aria-busy="true" className="grid min-h-40 place-items-center rounded-2xl border border-border bg-card p-6 text-center text-sm text-muted-foreground shadow-sm"><span className="animate-pulse">{commonT("loading")}</span></section>;
 
   if (online || contentAvailable) {
     return <>
