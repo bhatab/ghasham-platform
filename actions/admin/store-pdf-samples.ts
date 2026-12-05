@@ -21,7 +21,7 @@ export async function saveStorePdfSample(data: FormData): Promise<Result> {
   const title = read(data, "title");
   const pageLimit = Number(read(data, "pageLimit"));
   const sortOrder = Number(read(data, "sortOrder"));
-  if (!subjects.some((value) => value === subject) || !title || title.length > 180 || !Number.isInteger(pageLimit) || pageLimit < 1 || pageLimit > 10 || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000) return { ok: false, error: "invalid" };
+  if (!subjects.some((value) => value === subject) || !title || title.length > 191 || !Number.isInteger(pageLimit) || pageLimit < 1 || pageLimit > 10 || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000) return { ok: false, error: "invalid" };
   const file = data.get("file");
   if ((!file || !(file instanceof File) || !file.size) && !existing) return { ok: false, error: "fileRequired" };
   let upload: { previewData: Uint8Array<ArrayBuffer>; previewFileName: string } | undefined;

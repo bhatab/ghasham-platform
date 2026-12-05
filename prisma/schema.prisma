@@ -385,7 +385,7 @@ model StorePdfSample {
   id              String      @id @default(cuid())
   productId       String
   subject         BookSubject
-  title           String      @db.VarChar(180)
+  title           String      @db.VarChar(191)
   previewData     Bytes       @db.LongBlob
   previewFileName String      @db.VarChar(255)
   pageLimit       Int         @default(5)
@@ -396,7 +396,7 @@ model StorePdfSample {
 
   product StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  @@index([productId, isVisible, subject, sortOrder])
+  @@index([productId, isVisible, subject, sortOrder], map: "store_pdf_sample_scope_idx")
   @@map("store_product_pdf_samples")
 }
 

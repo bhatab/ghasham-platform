@@ -35,7 +35,7 @@ function SampleForm({ courseId, subject, sample }: { courseId: string; subject: 
     <input type="hidden" name="courseId" value={courseId} />
     <input type="hidden" name="subject" value={subject} />
     {sample && <input type="hidden" name="id" value={sample.id} />}
-    <label className="grid gap-1 text-sm font-bold">{t("name")}<Input name="title" required maxLength={180} defaultValue={sample?.title ?? ""} /></label>
+    <label className="grid gap-1 text-sm font-bold">{t("name")}<Input name="title" required maxLength={191} defaultValue={sample?.title ?? ""} /></label>
     <label className="grid gap-1 text-sm font-bold">{t("order")}<Input name="sortOrder" type="number" min={0} max={10000} required defaultValue={sample?.sortOrder ?? 0} /></label>
     <label className="grid gap-1 text-sm font-bold">{t("pageLimit")}<Input name="pageLimit" type="number" min={1} max={10} required defaultValue={sample?.pageLimit ?? 5} /></label>
     <AdminSelectField name="isVisible" label={t("visibility")} defaultValue={sample?.isVisible === false ? "false" : "true"} options={[{ value: "true", label: t("visible") }, { value: "false", label: t("hidden") }]} />

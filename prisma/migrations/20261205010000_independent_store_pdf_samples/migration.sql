@@ -2,7 +2,7 @@ CREATE TABLE `store_product_pdf_samples` (
   `id` VARCHAR(191) NOT NULL,
   `productId` VARCHAR(191) NOT NULL,
   `subject` ENUM('math','physics','chemistry','biology') NOT NULL,
-  `title` VARCHAR(180) NOT NULL,
+  `title` VARCHAR(191) NOT NULL,
   `previewData` LONGBLOB NOT NULL,
   `previewFileName` VARCHAR(255) NOT NULL,
   `pageLimit` INTEGER NOT NULL DEFAULT 5,
@@ -11,7 +11,7 @@ CREATE TABLE `store_product_pdf_samples` (
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updatedAt` DATETIME(3) NOT NULL,
   PRIMARY KEY (`id`),
-  INDEX `store_product_pdf_samples_productId_isVisible_subject_sortOrder_idx` (`productId`,`isVisible`,`subject`,`sortOrder`),
+  INDEX `store_pdf_sample_scope_idx` (`productId`,`isVisible`,`subject`,`sortOrder`),
   CONSTRAINT `store_product_pdf_samples_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `store_products`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
