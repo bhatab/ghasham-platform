@@ -1,4 +1,6 @@
 import Image from "next/image";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { AdminBackButton } from "@/components/admin/AdminBackButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
@@ -48,7 +50,7 @@ export default async function AdminStoreProductPage({ params }: { params: Promis
           compareAtHalalas: true, isPublished: true, unpublishAt: true, accessEndMode: true, accessEndAt: true, accessCanBeExtended: true, coverMimeType: true, updatedAt: true,
           audiencePrices: { select: { audienceCourseId: true, priceHalalas: true, compareAtHalalas: true } },
           features: { orderBy: { sortOrder: "asc" }, select: { labelAr: true, labelEn: true } },
-          samples: { select: { bookId: true, title: true, pageLimit: true, previewFileName: true, coverMimeType: true } },
+          samples: { select: { bookId: true, coverMimeType: true } },
         } },
       },
     }),
@@ -63,7 +65,7 @@ export default async function AdminStoreProductPage({ params }: { params: Promis
   const listFormat = new Intl.ListFormat(locale === "ar" ? "ar-SA" : "en-US");
 
   return <div className="space-y-6">
-    <PageHeader title={t("title")} description={t("description")} actions={<AdminBackButton href="/admin/store/products" label={t("back")} />} />
+    <PageHeader title={t("title")} description={t("description")} actions={<div className="flex flex-wrap gap-2"><AdminBackButton href="/admin/store/products" label={t("back")} /><Button asChild><Link href={`/admin/store/products/${courseId}/samples`}>{t("manageSamples")}</Link></Button></div>} />
     {!courses.length && <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">{t("empty")}</p>}
     {courses.filter((course) => course.id === courseId).map((course) => {
       const product = course.storeProduct;
@@ -87,7 +89,7 @@ export default async function AdminStoreProductPage({ params }: { params: Promis
           <label className={labelClass}>{t("compareAt")}<Input name="compareAtPrice" type="number" min="0.01" step="0.01" inputMode="decimal" defaultValue={product?.compareAtHalalas ? (product.compareAtHalalas / 100).toFixed(2) : ""} dir="ltr" className={fieldClass} /></label>
           <StorePricingTiers courses={courses.filter((candidate) => candidate.id !== course.id).map((candidate) => ({ id: candidate.id, name: `${getCourseDisplayName(candidate.shortCode, (key) => courseT(key))} · ${candidate.shortCode.toUpperCase()}` }))} initial={product?.audiencePrices ?? []} />
           <p className="text-sm font-bold text-muted-foreground">{t("bookCount", {count: course.books.length})}</p>
-          <div className="grid gap-4 rounded-xl border border-border p-4 sm:col-span-2"><div><p className="text-sm font-black">{t("samplesHeading")}</p><p className="mt-1 text-xs text-muted-foreground">{t("samplesHint")}</p></div>{booksBySubject.map(({ subject, books }) => <section key={subject} className="grid gap-3 rounded-xl bg-muted/20 p-3"><h3 className="font-black">{subjectName(subject)}</h3><div className="grid gap-3 sm:grid-cols-2">{books.map((book) => <div key={book.id} className="grid gap-2 rounded-xl border border-border bg-card p-3"><label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="sampleBookIds" value={book.id} defaultChecked={product?.samples.some((sample) => sample.bookId === book.id) ?? false} className="size-4 accent-brand" /><span>{book.title}</span>{product?.samples.some((sample) => sample.bookId === book.id && sample.coverMimeType) && <span className="text-[10px] text-success">{t("coverUploaded")}</span>}</label><label className={labelClass}>{t("sampleTitle")}<Input name={`sampleTitle-${book.id}`} maxLength={180} defaultValue={product?.samples.find((sample) => sample.bookId === book.id)?.title ?? book.title}/></label><label className={labelClass}>{t("samplePdf")}<Input name={`samplePreview-${book.id}`} type="file" accept="application/pdf" className={fieldClass}/><span>{product?.samples.find((sample) => sample.bookId === book.id)?.previewFileName ?? t("noPreview")}</span></label><label className={labelClass}>{t("pageLimit")}<Input name={`samplePageLimit-${book.id}`} type="number" min="1" max="10" defaultValue={product?.samples.find((sample) => sample.bookId === book.id)?.pageLimit ?? 5}/></label><StoreSampleCoverDesigner bookId={book.id} title={book.title} coverBrand={coverT("coverBrand")} coverCaption={coverT("coverCaption")} coverDirection={englishCover ? "ltr" : "rtl"} /></div>)}</div></section>)}{!course.books.length && <p className="text-sm text-muted-foreground">{t("noBooks")}</p>}</div>
+          <div className="grid gap-4 rounded-xl border border-border p-4 sm:col-span-2"><div><p className="text-sm font-black">{t("samplesHeading")}</p><p className="mt-1 text-xs text-muted-foreground">{t("samplesHint")}</p></div>{booksBySubject.map(({ subject, books }) => <section key={subject} className="grid gap-3 rounded-xl bg-muted/20 p-3"><h3 className="font-black">{subjectName(subject)}</h3><div className="grid gap-3 sm:grid-cols-2">{books.map((book) => <div key={book.id} className="grid gap-2 rounded-xl border border-border bg-card p-3"><label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="sampleBookIds" value={book.id} defaultChecked={product?.samples.some((sample) => sample.bookId === book.id) ?? false} className="size-4 accent-brand" /><span>{book.title}</span>{product?.samples.some((sample) => sample.bookId === book.id && sample.coverMimeType) && <span className="text-[10px] text-success">{t("coverUploaded")}</span>}</label><StoreSampleCoverDesigner bookId={book.id} title={book.title} coverBrand={coverT("coverBrand")} coverCaption={coverT("coverCaption")} coverDirection={englishCover ? "ltr" : "rtl"} /></div>)}</div></section>)}{!course.books.length && <p className="text-sm text-muted-foreground">{t("noBooks")}</p>}</div>
           <p className="text-sm text-muted-foreground sm:col-span-2">{t("automaticImage")}</p>
           <AdminToggleField name="isPublished" label={t("publish")} defaultChecked={product?.isPublished ?? false} />
           <label className={labelClass}>{t("unpublishAt")}<Input name="unpublishAt" type="datetime-local" defaultValue={product?.unpublishAt ? new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(product.unpublishAt).replace(" ", "T") : ""} className={fieldClass} /><span>{t("unpublishHint")}</span></label>

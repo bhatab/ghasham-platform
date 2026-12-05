@@ -57,6 +57,8 @@ test("store UI literal translation calls resolve and nested products keep the co
     ["app/admin/(panel)/store/page.tsx", "AdminStoreOverview", "storeT"],
     ["app/admin/(panel)/store/products/page.tsx", "AdminStoreProducts", "t"],
     ["app/admin/(panel)/store/products/[courseId]/page.tsx", "AdminStoreProductEditor", "t"],
+    ["app/admin/(panel)/store/products/[courseId]/samples/page.tsx", "AdminStoreSamples", "t"],
+    ["components/admin/StorePdfSamplesManager.tsx", "AdminStoreSamples", "t"],
     ["app/admin/(panel)/store/coupons/page.tsx", "AdminCoupons", "t"],
     ["app/admin/(panel)/store/orders/page.tsx", "AdminStoreOrders", "t"],
     ["components/admin/StoreOrdersList.tsx", "AdminStoreOrders", "t"],
@@ -79,7 +81,7 @@ test("store UI literal translation calls resolve and nested products keep the co
   }
   const editor = read("app/admin/(panel)/store/products/[courseId]/page.tsx");
   assert.match(editor, /const \[t, courseT, subjectT, coverTAr, coverTEn, locale, courses\] = await Promise\.all\(\[\s*getTranslations\("AdminStoreProductEditor"\),\s*getTranslations\("MyContent"\)/u);
-  assert.match(editor, /actions=\{<AdminBackButton href="\/admin\/store\/products"/u);
+  assert.match(editor, /<AdminBackButton href="\/admin\/store\/products"/u);
   for (const key of ["saved", "invalid", "forbidden", "failed", "blue", "purple", "green", "coverBrand", "coverCaption", "unknownSubject"]) {
     assert.ok(ar.AdminStoreProductEditor[key] && en.AdminStoreProductEditor[key], key);
   }

@@ -272,6 +272,7 @@ model StoreProduct {
   couponProductAssignments StoreCouponProduct[]
   audiencePrices           StoreProductAudiencePrice[]
   samples                  StoreProductSample[]
+  pdfSamples               StorePdfSample[]
   orders                   StoreOrder[]
 
   @@index([isPublished, updatedAt])
@@ -336,10 +337,6 @@ model StoreProductSample {
   id            String   @id @default(cuid())
   productId     String
   bookId        String
-  title         String?  @db.VarChar(180)
-  previewData   Bytes?   @db.LongBlob
-  previewFileName String? @db.VarChar(255)
-  pageLimit     Int      @default(5)
   coverData     Bytes?   @db.LongBlob
   coverMimeType String?  @db.VarChar(40)
   coverFileName String?  @db.VarChar(255)
@@ -353,6 +350,25 @@ model StoreProductSample {
   @@unique([productId, bookId])
   @@index([bookId])
   @@map("store_product_samples")
+}
+
+model StorePdfSample {
+  id              String      @id @default(cuid())
+  productId       String
+  subject         BookSubject
+  title           String      @db.VarChar(180)
+  previewData     Bytes       @db.LongBlob
+  previewFileName String      @db.VarChar(255)
+  pageLimit       Int         @default(5)
+  sortOrder       Int         @default(0)
+  isVisible       Boolean     @default(true)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  product StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, isVisible, subject, sortOrder])
+  @@map("store_product_pdf_samples")
 }
 
 model StoreCoupon {

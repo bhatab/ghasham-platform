@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { PDFDocument } from "pdf-lib";
 
 import { getAdminActor, getAdminCourseActor } from "@/lib/admin";
 import { composeStoreCover, detectStoreImageMime, squareStoreImage, STORE_IMAGE_MAX_BYTES } from "@/lib/store-images";
@@ -67,28 +66,10 @@ export async function saveStoreProduct(formData: FormData) {
   const validSampleBooks = sampleBookIds.length ? await prisma.books.findMany({ where: { id: { in: sampleBookIds }, courseId, isVisible: true, filePath: { not: null } }, select: { id: true } }) : [];
   if (validSampleBooks.length !== sampleBookIds.length) return { ok: false as const, error: "invalid" as const };
   const sampleCovers = new Map<string, Exclude<Awaited<ReturnType<typeof readImage>>, null | false>>();
-  const samplePreviews = new Map<string, { bytes: Uint8Array<ArrayBuffer>; name: string }>();
-  const sampleLimits = new Map<string, number>();
-  const sampleTitles = new Map<string, string>();
   for (const bookId of sampleBookIds) {
     const cover = await readImage(formData.get(`sampleCover-${bookId}`));
     if (cover === false) return { ok: false as const, error: "invalid" as const };
     if (cover) sampleCovers.set(bookId, cover);
-    const limit = Number(read(formData, `samplePageLimit-${bookId}`) || 5);
-    const title = read(formData, `sampleTitle-${bookId}`).slice(0, 180);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 10 || !title) return { ok: false as const, error: "invalid" as const };
-    sampleLimits.set(bookId, limit);
-    sampleTitles.set(bookId, title);
-    const file = formData.get(`samplePreview-${bookId}`);
-    if (!(file instanceof File) || !file.size) continue;
-    if (file.size > 10_000_000 || file.type !== "application/pdf") return { ok: false as const, error: "invalid" as const };
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") return { ok: false as const, error: "invalid" as const };
-    try {
-      const pdf = await PDFDocument.load(bytes, { ignoreEncryption: false });
-      if (pdf.getPageCount() < 1) return { ok: false as const, error: "invalid" as const };
-    } catch { return { ok: false as const, error: "invalid" as const }; }
-    samplePreviews.set(bookId, { bytes, name: file.name.replace(/[\\/\0]/g, "_").slice(0, 255) });
   }
   const allBooks = await prisma.books.findMany({ where: { courseId, isVisible: true, filePath: { not: null } }, select: { id: true }, orderBy: [{ subject: "asc" }, { sortOrder: "asc" }] });
   const savedCovers = await prisma.storeProductSample.findMany({ where: { product: { courseId }, bookId: { in: sampleBookIds } }, select: { bookId: true, coverData: true } });
@@ -144,13 +125,10 @@ export async function saveStoreProduct(formData: FormData) {
     await tx.storeProductSample.deleteMany({ where: { productId: product.id, ...(sampleBookIds.length ? { bookId: { notIn: sampleBookIds } } : {}) } });
     for (const [index, bookId] of sampleBookIds.entries()) {
       const cover = sampleCovers.get(bookId);
-      const preview = samplePreviews.get(bookId);
-      const title = sampleTitles.get(bookId)!;
-      const pageLimit = sampleLimits.get(bookId)!;
       await tx.storeProductSample.upsert({
         where: { productId_bookId: { productId: product.id, bookId } },
-        create: { productId: product.id, bookId, title, pageLimit, sortOrder: index, ...(preview ? { previewData: preview.bytes, previewFileName: preview.name } : {}), ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
-        update: { title, pageLimit, sortOrder: index, ...(preview ? { previewData: preview.bytes, previewFileName: preview.name } : {}), ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
+        create: { productId: product.id, bookId, sortOrder: index, ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
+        update: { sortOrder: index, ...(cover ? { coverData: cover.bytes, coverMimeType: cover.mimeType, coverFileName: cover.name } : {}) },
       });
     }
     if (featuresAr.length) {

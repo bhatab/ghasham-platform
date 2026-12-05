@@ -31,7 +31,7 @@ export default async function StorePage() {
         audiencePrices: { select: { audienceCourseId: true, priceHalalas: true, compareAtHalalas: true } },
         updatedAt: true,
         features: { orderBy: { sortOrder: "asc" }, select: { labelAr: true, labelEn: true } },
-        samples: { where: { previewData: { not: null } }, orderBy: { sortOrder: "asc" }, select: { id: true, title: true, pageLimit: true, coverMimeType: true, book: { select: { title: true, subject: true } } } },
+        pdfSamples: { where: { isVisible: true }, orderBy: [{ subject: "asc" }, { sortOrder: "asc" }], select: { id: true, title: true, pageLimit: true, subject: true } },
         course: {
           select: {
             shortCode: true,
@@ -61,7 +61,7 @@ export default async function StorePage() {
     accessMessage: storeAccessNotice(product.accessEndMode, product.accessEndAt, product.accessCanBeExtended, locale),
     cover: product.coverMimeType ? "/api/store/products/" + product.id + "/image?v=" + product.updatedAt.getTime() : null,
     features: product.features.map((feature) => english ? feature.labelEn : feature.labelAr),
-    samples: product.samples.map((sample) => ({ id: sample.id, title: sample.title || sample.book.title, subject: sample.book.subject, pageLimit: sample.pageLimit, cover: sample.coverMimeType ? `/api/store/samples/${sample.id}/cover` : null })),
+    samples: product.pdfSamples.map((sample) => ({ id: sample.id, title: sample.title, subject: sample.subject, pageLimit: sample.pageLimit, cover: null })),
     tools: FEATURE_FLAG_CATALOG.filter((feature) => onTools.has(feature.key)).map((feature) => feature.key),
 
   }));
